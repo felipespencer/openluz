@@ -137,7 +137,8 @@ imagem automaticamente; licença de cada modelo de `ai-models/` antes de embarca
 - [x] 02-10: Distortion (3,52 → 0,00) e Tunnel (21,6 → 3,63) pelas sondas — fechado em 2026-11-13 ("aprovado"); o CRT não coube (28,86 medido) e foi para o 02-11
 - [ ] 02-11: CRT em plano próprio (sondas em resolução cheia, controle por controle) — aprovado e PAUSADO em 2026-11-13 na Tarefa 1 ("vamos deixar esses efeitos pra depois"); retoma depois do pente fino
 - [x] 02-12: Strokes refeito pelas medidas (33 de 33 na folga, seis presets, controle Pincel); WarpSpeed 2,09 → 1,59; Tunnel 3,63 → 2,94 — fechado em 2026-11-22 ("Faz"); Bloom não melhorou (voltas 4 e 5 e Knee em aberto), Twist do Tunnel em aberto
-- [ ] 02-13: Triangulate, Sphere, Stingy Sphere (malha 3D no motor) — abre depois do 02-12; sorteados aprovados a olho. **Fora da v0.3 (decisão do Felipe, 2026-11-13): os seis Depth e o Slice Delay**
+- [x] 02-13: Triangulate, Sphere, Stingy Sphere (malha 3D no motor) — FECHADO em 2026-11-26 (Triangulate 0,51; Stingy 2,22; Sphere 41,21 com pontas nossas); plano criado em 2026-11-25; sorteados aprovados a olho. **Fora da v0.3 (decisão do Felipe, 2026-11-13): os seis Depth e o Slice Delay**
+- [ ] 02-14: modos de mistura entre as camadas (Add, Multiply, Screen etc.) iguais ao Resolume — pedido do Felipe em 2026-11-27: "tentei usar os modos de mistura entre as layer e ta tudo errado, nao funciona". Medir cada modo no Resolume pelo gabarito (duas camadas, opacidade 100 e 50) antes de mexer; PRÓXIMO a planejar
 
 ### Phase 3: Celular e plugins
 
@@ -299,7 +300,7 @@ modelo novo Fable 5.2). Primeiro só leitura; conserto depois, com as baterias r
 - [x] 12-19: teste de carga com vídeos de verdade e efeitos, duas saídas ao mesmo tempo — fechado em 2026-11-17, só teste: três camadas (1080p, 4K h264, 4K HEVC) com seis efeitos seguram 27,6–30 qps no motor e 59–60 nas saídas, dez minutos sem inchar, dev e beta.3 instalada
 - [x] 12-20: arestas com os dois projetores ligados — fechado em 2026-11-20: seletor guarda o foco; projetor em pé igual ao Resolume; queda de quadros sem causa; baterias firmes
 - [x] 12-21: Prévia e Composição na forma da composição, vista de todos os projetores (maquete antes) e 0.3.0-beta.4 publicada — fechado em 2026-11-20, beta.4 publicada
-- [ ] 12-22: divisórias entre Composição, Prévia e Projetores e vista Projetores na posição do Windows (pedido de 2026-11-24; maquete antes) — plano criado
+- [ ] 12-22: divisórias entre Composição, Prévia e Projetores e vista Projetores na posição do Windows (pedido de 2026-11-24; maquete antes) — fechado em 2026-11-25, 0.3.0-beta.5 publicada
 - [ ] parado no "risco 1" (decisão do Felipe, 2026-11-14): C2, D, E, F só se ele pedir
 
 ### Phase 13: Porta de entrada

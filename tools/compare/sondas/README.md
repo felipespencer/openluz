@@ -36,3 +36,17 @@ O que saiu: rodadas (Frequency por segundo ou por minuto), fundo × raiz(1 − (
 fundo, direção pelo gradiente do brilho desfocado (raio 5 + 101 × Swirl px), Flow empurra o fundo ao longo das bordas, tamanho
 169,5 px × |Size + Variation × sorteio normal|, modo Brightness × (0,1 + 0,9 × maior canal). A marca d'água do demo estraga rajadas
 (vêm com dezenas de quadros em vez de uns oito): repetir.
+
+## Triangulate (plano 02-13)
+
+| Script | O que faz |
+|---|---|
+| `triangulate.py rot imagem [Controle=valor ...]` | uma foto do Triangulate no Resolume (`saida/tri/R-<rot>.png`); repete se a marca d'água do demo aparecer |
+| `triangulate.py --gera` | imagens de prova em `saida/tri/prova/`: cinza, rampa, degraus, borda, pontos (e à mão: blocos coloridos, `posgrosso`/`posfino`, que dão a posição pela cor) |
+| `triangulate_modelo.py [json] [casos]` | o modelo em numpy, medido contra o gabarito (960×540) |
+
+O que saiu: lado Scale × altura × (2/3)^nível, vértice no centro; amostra interpolada no meio da altura da fileira, na
+vertical do centro do triângulo (medida com `posgrosso`/`posfino`, a cor diz a posição); brilho (2R + 3G + B)/6 (40 blocos
+coloridos, três limiares, zero erro); d = ceil(1/brilho) − 2; Flip Direction: desce enquanto min(d, Levels − 1) > nível;
+sem Flip: alvo Levels − 1 − min(d, Levels − 1) somado ao nível e limitado pelo de cima; escurecimento só nas arestas
+inclinadas. Gabarito 28,5 → 0,51.

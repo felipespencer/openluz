@@ -276,8 +276,8 @@ export class Engine {
     if (!pr) {
       // Opacidade do efeito (como no Resolume, todo efeito tem): mistura o resultado com o que entrou
       // efeito com { ring: true } (Delay RGB): recebe três quadros mais antigos da própria entrada, um por canal
-      const fs = FX_HEAD + 'uniform float uFxOp;\n' + (def.ring ? 'uniform sampler2D uDelR; uniform sampler2D uDelG; uniform sampler2D uDelB;\n' : '') + (def.stage ? 'uniform sampler2D uMid;\n' : '') + (def.strokes ? 'uniform sampler2D uFld; uniform vec2 uFldRes; uniform sampler2D uStk;\n' : '') + (def.hist ? 'uniform highp sampler2DArray uHist; uniform float uHistI; uniform float uHistN; uniform float uHistL;\n' : '') + (def.lut ? 'uniform highp sampler3D uLut; uniform float uLutN;\n' : '') + def.params.map(uDecl).join('\n') + '\n' + EFFECT_HELPERS + def.glsl + '\nvoid main(){ vec4 r = fx(v); o = uFxOp >= 1.0 ? r : mix(texture(uTex, v), r, uFxOp); }';
-      pr = this.program(VS_QUAD, fs, ['uTex', 'uPrev', 'uMid', 'uFld', 'uFldRes', 'uStk', 'uRes', 'uTime', 'uFxOp', ...(def.ring ? ['uDelR', 'uDelG', 'uDelB'] : []), ...(def.hist ? ['uHist', 'uHistI', 'uHistN', 'uHistL'] : []), ...(def.lut ? ['uLut', 'uLutN'] : []), ...def.params.map(p => p.key)]); this.fxProg.set(def.id, pr);
+      const fs = FX_HEAD + 'uniform float uFxOp;\n' + (def.ring ? 'uniform sampler2D uDelR; uniform sampler2D uDelG; uniform sampler2D uDelB;\n' : '') + (def.stage ? 'uniform sampler2D uMid;\n' : '') + (def.strokes ? 'uniform sampler2D uFld; uniform vec2 uFldRes; uniform sampler2D uStk;\n' : '') + (def.mesh ? 'uniform sampler2D uMesh;\n' : '') + (def.hist ? 'uniform highp sampler2DArray uHist; uniform float uHistI; uniform float uHistN; uniform float uHistL;\n' : '') + (def.lut ? 'uniform highp sampler3D uLut; uniform float uLutN;\n' : '') + def.params.map(uDecl).join('\n') + '\n' + EFFECT_HELPERS + def.glsl + '\nvoid main(){ vec4 r = fx(v); o = uFxOp >= 1.0 ? r : mix(texture(uTex, v), r, uFxOp); }';
+      pr = this.program(VS_QUAD, fs, ['uTex', 'uPrev', 'uMid', 'uFld', 'uFldRes', 'uStk', 'uMesh', 'uRes', 'uTime', 'uFxOp', ...(def.ring ? ['uDelR', 'uDelG', 'uDelB'] : []), ...(def.hist ? ['uHist', 'uHistI', 'uHistN', 'uHistL'] : []), ...(def.lut ? ['uLut', 'uLutN'] : []), ...def.params.map(p => p.key)]); this.fxProg.set(def.id, pr);
       // efeito com { stage }: um primeiro passe gera uma imagem intermediária (uMid), que o { gauss } desfoca para o uPrev (CRT: a máscara de fósforo e o bloom dela)
       if (def.stage) pr.stage = this.program(VS_QUAD, FX_HEAD + def.params.map(uDecl).join('\n') + '\n' + EFFECT_HELPERS + 'uniform float uPass;\n' + def.stage + '\nvoid main(){ o = fx(v); }', ['uTex', 'uPrev', 'uPass', 'uRes', 'uTime', ...def.params.map(p => p.key)]);
     }
@@ -450,6 +450,49 @@ void main(){
     gl.disable(gl.BLEND);
     return Y.t;
   }
+  // Malha 3D de um efeito (02-13): def.mesh = { chave(V) -> texto que muda quando a malha muda, gera(V) -> { pos, aux }
+  // (Float32Array, 3 números por vértice, triângulos soltos), vs, fs }. Desenha com profundidade num alvo próprio, do
+  // tamanho da composição, e o fx do efeito lê o resultado em uMesh. aPos vai no local 0 e aAux no 1; os controles do efeito
+  // chegam como uniforms com o mesmo nome, mais uTex, uRes e uTime.
+  meshPass(f, def, src, w, h) {
+    const gl = this.gl, V = Object.fromEntries(def.params.map(p => [p.key, this.paramValue(f, p)])), M = def.mesh;
+    let A = this.meshAlvo;
+    if (!A || A.w !== w || A.h !== h) {
+      if (A) { gl.deleteFramebuffer(A.fb); gl.deleteTexture(A.t); gl.deleteRenderbuffer(A.z); }
+      A = this.meshAlvo = this.fbo(w, h); A.z = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, A.z); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, A.fb); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, A.z);
+    }
+    this.meshProg = this.meshProg || new Map();
+    let P = this.meshProg.get(def.id);
+    if (!P) {
+      const cab = '#version 300 es\nprecision highp float;\nuniform sampler2D uTex; uniform vec2 uRes; uniform float uTime;\n' + def.params.map(uDecl).join('\n');
+      P = this.program(M.vs.replace('#version 300 es', cab), M.fs.replace('#version 300 es', cab), ['uTex', 'uRes', 'uTime', ...def.params.map(p => p.key)]);
+      this.meshProg.set(def.id, P);
+    }
+    // a malha fica guardada no efeito enquanto a chave (resolução, ruído...) não muda
+    const k = M.chave(V);
+    let G = f._mesh;
+    if (!G || G.k !== k) {
+      if (G) { gl.deleteVertexArray(G.vao); gl.deleteBuffer(G.b0); gl.deleteBuffer(G.b1); }
+      const d = M.gera(V), vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+      const b0 = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b0); gl.bufferData(gl.ARRAY_BUFFER, d.pos, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      const b1 = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b1); gl.bufferData(gl.ARRAY_BUFFER, d.aux || d.pos, gl.STATIC_DRAW); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+      G = f._mesh = { k, vao, b0, b1, n: d.pos.length / 3 };
+    }
+    gl.useProgram(P.p); gl.bindVertexArray(G.vao);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src); gl.uniform1i(P.u.uTex, 0);
+    if (M.mip) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }   // { mip }: a malha lê a imagem reduzida (o Stingy Sphere do Resolume desfoca assim)
+    gl.uniform2f(P.u.uRes, w, h); gl.uniform1f(P.u.uTime, this.time);
+    for (const p of def.params) this.setParam(P, p, this.paramValue(f, p));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, A.fb); gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
+    gl.drawArrays(gl.TRIANGLES, 0, G.n);
+    if (M.mip) { gl.bindTexture(gl.TEXTURE_2D, src); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); }   // a textura é dos outros efeitos também: o filtro volta ao normal
+    gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.quadVao);
+    return A.t;
+  }
   // a textura 3D da LUT de um efeito LUT (lut.js): refeita quando a LUT muda
   lutTex(f) {
     const L = lutOf(f), gl = this.gl;
@@ -528,9 +571,11 @@ void main(){
       }
       const fld = def.strokes ? this.strokesField(src, w, h, +this.paramValue(f, def.params.find(p => p.key === 'swirl'))) : null;   // Strokes: o campo de direção (brilho desfocado)
       const stk = def.strokes ? this.strokesPass(f, def, src, w, h, fld) : null;   // e a camada com as pinceladas da rodada
+      const msh = def.mesh ? this.meshPass(f, def, src, w, h) : null;   // Sphere, Stingy Sphere: a malha 3D desenhada com profundidade (02-13)
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fb); gl.viewport(0, 0, w, h);
       gl.useProgram(pr.p);
       if (fld) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, fld.t); gl.uniform1i(pr.u.uFld, 7); gl.uniform2f(pr.u.uFldRes, fld.w, fld.h); gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, stk); gl.uniform1i(pr.u.uStk, 8); }
+      if (msh) { gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, msh); gl.uniform1i(pr.u.uMesh, 9); }
       if (ring) for (let k = 0; k < 3; k++) { gl.activeTexture(gl.TEXTURE2 + k); gl.bindTexture(gl.TEXTURE_2D, ring[k]); gl.uniform1i(pr.u[['uDelR', 'uDelG', 'uDelB'][k]], 2 + k); }
       if (midTex) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, midTex); gl.uniform1i(pr.u.uMid, 2); }
       if (def.lut) { const T = this.lutTex(f); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_3D, T ? T.t : this.lutVazio()); gl.uniform1i(pr.u.uLut, 6); gl.uniform1f(pr.u.uLutN, T ? T.n : 0); }

@@ -5,6 +5,104 @@ import { N, B, L, C, E, def } from './effects-rk.js';
 
 const ATRASO = ['New To Old', 'Old To New', 'Bounce', 'Random'], ATRASO_PT = ['Do novo ao velho', 'Do velho ao novo', 'Vai e volta', 'Sorteado'];
 
+// Icosfera de triângulos soltos (02-13): icosaedro (0, ±1, ±φ) e cada triângulo cortado em 4 pelo meio das arestas,
+// n vezes, com os vértices levados à esfera de raio 1.
+function icosfera(n) {
+  const t = (1 + Math.sqrt(5)) / 2, V = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]];
+  const F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+  const un = v => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
+  let T = F.map(f => f.map(i => un(V[i])));
+  for (let k = 0; k < n; k++) {
+    const N = [];
+    for (const [a, b, c] of T) { const m = (p, q) => un([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2]), ab = m(a, b), bc = m(b, c), ca = m(c, a); N.push([a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]); }
+    T = N;
+  }
+  const aux = new Float32Array(T.length * 9); for (let i = 0; i < T.length; i++) aux.set([1, 0, 0, 0, 1, 0, 0, 0, 1], i * 9);
+  return { pos: new Float32Array(T.flat(2)), aux };
+}
+// Vértice: o ruído empurra cada vértice para fora; a câmera de 60° fica em z = 1,89 − 1,70 × Zoom olhando para −z.
+const ESF_VS = `#version 300 es
+in vec3 aPos; out vec3 vObj; out vec3 vVis;
+vec3 h3(vec3 p){ p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453) * 2.0 - 1.0; }
+float h1(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float grad(vec3 p){ vec3 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(dot(h3(i), f), dot(h3(i + vec3(1, 0, 0)), f - vec3(1, 0, 0)), u.x), mix(dot(h3(i + vec3(0, 1, 0)), f - vec3(0, 1, 0)), dot(h3(i + vec3(1, 1, 0)), f - vec3(1, 1, 0)), u.x), u.y),
+             mix(mix(dot(h3(i + vec3(0, 0, 1)), f - vec3(0, 0, 1)), dot(h3(i + vec3(1, 0, 1)), f - vec3(1, 0, 1)), u.x), mix(dot(h3(i + vec3(0, 1, 1)), f - vec3(0, 1, 1)), dot(h3(i + vec3(1, 1, 1)), f - vec3(1, 1, 1)), u.x), u.y), u.z) * 0.5 + 0.5; }
+float valor(vec3 p){ vec3 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(h1(i), h1(i + vec3(1, 0, 0)), u.x), mix(h1(i + vec3(0, 1, 0)), h1(i + vec3(1, 1, 0)), u.x), u.y), mix(mix(h1(i + vec3(0, 0, 1)), h1(i + vec3(1, 0, 1)), u.x), mix(h1(i + vec3(0, 1, 1)), h1(i + vec3(1, 1, 1)), u.x), u.y), u.z); }
+// Gradient: um sorteio por vértice (as pontas do Resolume saem uma a uma); Value e Fractal: manchas mais largas.
+// A fase troca o sorteio aos poucos (de um valor ao seguinte).
+float sorteio(vec3 d, float k){ return h1(floor(d * 997.0 + 0.5) + vec3(k * 13.0, k * 7.0, k * 3.0)); }
+float ruido(vec3 d, float ph){
+  if (ntype > 1.5) return clamp(0.55 * valor(d * 3.0 + ph) + 0.3 * valor(d * 6.1 + 2.0 * ph + 5.1) + 0.15 * valor(d * 12.3 + 9.7), 0.0, 1.0);
+  if (ntype > 0.5) return valor(d * 3.0 + ph);
+  float k = floor(ph), f = ph - k; return mix(sorteio(d, k), sorteio(d, k + 1.0), f * f * (3.0 - 2.0 * f)); }
+mat3 giro(){ vec3 a = radians(vec3(rotx, roty, rotz)), c = cos(a), s = sin(a);
+  mat3 X = mat3(1, 0, 0, 0, c.x, s.x, 0, -s.x, c.x), Y = mat3(c.y, 0, -s.y, 0, 1, 0, s.y, 0, c.y), Z = mat3(c.z, s.z, 0, -s.z, c.z, 0, 0, 0, 1);
+  return Z * Y * X; }
+void main(){
+  vec3 d = normalize(aPos);
+  float n = ruido(d, nphase * 8.0);
+  if (invert > 0.5) n = 1.0 - n;
+  float k = ntype > 0.5 ? 10.0 * n : 10.0 * pow(n, 5.0);   // Value e Fractal: manchas lisas, o corpo todo cresce (foto NoiseType)
+  vec3 o = d * 0.983 * size * (1.0 + extr * k);   // aqui a ponta multiplica o raio (silhueta com Size 0,15 e 0,3: a mesma proporção)   // força e cauda das pontas pela silhueta medida (área e raio por grau, Extrusion 0,02 a 0,1)
+  vObj = o;
+  vec3 v = giro() * o - vec3(0.0, 0.0, 1.89 - 1.70 * zoom);
+  vVis = v;
+  float f = 1.7320508, ar = uRes.x / uRes.y, pe = 0.01, lo = 100.0;
+  gl_Position = vec4(v.x * f / ar, v.y * f, (v.z * (lo + pe) / (pe - lo)) + 2.0 * lo * pe / (pe - lo), -v.z);
+}`;
+// Face: normal chapada pelas derivadas; luz da câmera; cor no ponto (|z|, |y|) da normal do objeto.
+const ESF_FS = `#version 300 es
+in vec3 vObj; in vec3 vVis; out vec4 o;
+float lumE(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
+void main(){
+  vec3 nO = normalize(cross(dFdx(vObj), dFdy(vObj))); if (dot(nO, vObj) < 0.0) nO = -nO;
+  vec3 nV = normalize(cross(dFdx(vVis), dFdy(vVis))); if (dot(nV, -vVis) < 0.0) nV = -nV;
+  vec4 t = texture(uTex, vec2(abs(nO.z), 1.0 - abs(nO.y)));
+  vec3 c = (t.a > 0.001 ? t.rgb / t.a : t.rgb) * ccontrast;
+  c = cmode < 0.5 ? c + cval.rgb * cval.a : cmode < 1.5 ? mix(c, c * cval.rgb, cval.a) : mix(c, cval.rgb, 0.5 * cval.a);
+  c *= max(nV.z, 0.0);
+  if (lumE(c) < tval) { if (tmode > 1.5) discard; c = tmode > 0.5 ? vec3(lumE(c)) : vec3(0.0); }
+  o = vec4(clamp(c, 0.0, 1.0), 1.0);
+}`;
+
+// Stingy Sphere: vértice com a imagem em latitude e longitude e o espinho pelo luma da imagem naquele ponto.
+const STG_VS = `#version 300 es
+#define COR_LOD 0.0
+#define ESP_LOD 0.0
+in vec3 aPos; in vec3 aLuv; out vec2 vUv; out vec3 vObj; out vec3 vVis; out vec3 vBar; out vec4 vCor;
+float h1(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+mat3 giro(){ vec3 a = radians(vec3(rotx, roty, rotz)), c = cos(a), s = sin(a);
+  mat3 X = mat3(1, 0, 0, 0, c.x, s.x, 0, -s.x, c.x), Y = mat3(c.y, 0, -s.y, 0, 1, 0, s.y, 0, c.y), Z = mat3(c.z, s.z, 0, -s.z, c.z, 0, 0, 0, 1);
+  return Z * Y * X; }
+void main(){
+  vec3 d = normalize(aPos);
+  vUv = vec2(0.25 + atan(d.x, d.z) / 6.2831853, 0.5 + asin(clamp(d.y, -1.0, 1.0)) / 3.14159265);
+  vec4 t = textureLod(uTex, vec2(fract(vUv.x), vUv.y), ESP_LOD); vCor = textureLod(uTex, vec2(fract(vUv.x), vUv.y), COR_LOD);
+  float l = dot(t.a > 0.001 ? t.rgb / t.a : t.rgb, vec3(0.299, 0.587, 0.114));
+  if (invert > 0.5) l = 1.0 - l;
+  if (noise > 0.5) l += namount * (h1(floor(d * 997.0 + 0.5)) - 0.5);
+  vec3 o = d * 0.3543 * (size + extr * max(l, 0.0));   // o espinho soma, não multiplica (medido com Sphere size 0,25, 0,5 e 1)
+  vObj = o; vBar = aLuv;
+  vec3 v = giro() * o - vec3(0.0, 0.0, 3.5366 - 3.1539 * zoom);
+  vVis = v;
+  float f = 1.7320508, ar = uRes.x / uRes.y, pe = 0.01, lo = 100.0;
+  gl_Position = vec4(v.x * f / ar, v.y * f, (v.z * (lo + pe) / (pe - lo)) + 2.0 * lo * pe / (pe - lo), -v.z);
+}`;
+const STG_FS = `#version 300 es
+#define POR_VERTICE true
+in vec2 vUv; in vec3 vObj; in vec3 vVis; in vec3 vBar; in vec4 vCor; out vec4 o;
+void main(){
+  if (wired > 0.5) { vec3 w = fwidth(vBar); vec3 e = smoothstep(vec3(0.0), w * 1.2, vBar); if (min(e.x, min(e.y, e.z)) > 0.5) discard; }
+  vec4 t = POR_VERTICE ? vCor : texture(uTex, vUv);
+  vec3 c = t.a > 0.001 ? t.rgb / t.a : t.rgb;
+  if (satur > 0.5) { float g = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(g), c, 1.0 + 4.0 * samount); }
+  if (light > 0.5) { vec3 n = normalize(cross(dFdx(vVis), dFdy(vVis))); if (dot(n, -vVis) < 0.0) n = -n;
+    float k = lflat > 0.5 ? 1.0 : max(n.z, 0.0); c *= max(minlight, k); }
+  o = vec4(clamp(c, 0.0, 1.0), 1.0);
+}`;
+
 export const R6 = [
   // Cópias em caudas que saem do centro. Cópia i de n: posição na cauda fp = (i/(n−1))^p, tamanho e giro por fs = (i/n)^p,
   // p = 8^(Distribution/100 − 0,5). Centro da cópia = Center × L/2 + Tail Length × L × fp ao longo da cauda e
@@ -227,29 +325,39 @@ export const R6 = [
     params: [B('flipu', 'Flip U', 'Espelhar U'), B('flipv', 'Flip V', 'Espelhar V'), N('offx', 'Offset X', 'Deslocamento X', 0, 0, 1), N('offy', 'Offset Y', 'Deslocamento Y', 0, 0, 1),
       N('fstr', 'Filter Strength', 'Força do filtro', 0.25, 0, 1), C('fcolor', 'Filter Color', 'Cor do filtro', '#00000000', true), B('blacktr', 'Black Is Transparent', 'Preto é transparente')],
     glsl: `vec4 fx(vec2 uv){ return vec4(0.0); }` }),
-  // Mosaico de triângulos equiláteros de lado Scale × altura da tela, com um vértice no centro; cada nível seguinte
-  // tem metade do tamanho e entra onde a cor muda. Cada triângulo leva a cor do seu centro. Threshold apaga os
-  // triângulos mais escuros que o limiar. A regra exata de mistura dos níveis do Resolume não foi decifrada.
-  def({ id: 'triangulate', name: 'Triangulate', desc: 'A imagem vira um mosaico de triângulos, menores onde há mais detalhe.',
+  // Medido no Resolume (02-13, sondas/triangulate.py): grade de triângulos equiláteros com um vértice no centro; o nível l
+  // tem lado Scale × altura × (2/3)^l. Cada triângulo lê a imagem (com interpolação) no meio da altura da sua fileira, na
+  // vertical do seu centro. Brilho = (2R + 3G + B) / 6; d = ceil(1 / brilho) − 2 (claridade ≥ 1/2 → 0, de 1/3 a 1/2 → 1,
+  // de 1/4 a 1/3 → 2...). Com Flip Direction o ponto desce de nível enquanto min(d, Levels − 1) > nível (o escuro fica
+  // miúdo); sem ele o alvo é Levels − 1 − min(d, Levels − 1), contado a partir do nível em que está e limitado pelo do
+  // triângulo de cima (o claro fica miúdo). Só as arestas inclinadas escurecem (tabela medida pela distância à aresta).
+  // Threshold apaga (transparente) o triângulo com brilho abaixo do limiar. Gabarito: 28,5 → 0,56.
+  def({ id: 'triangulate', name: 'Triangulate', desc: 'A imagem vira um mosaico de triângulos, menores onde é mais escura (ou mais clara, sem Flip Direction).',
     params: [N('scale', 'Scale', 'Escala', 0.125, 0, 1), N('levels', 'Levels', 'Níveis', 4, 1, 10, 1), B('flip', 'Flip Direction', 'Inverter a direção', 1), N('thresh', 'Threshold', 'Limiar', 0, 0, 1)],
-    glsl: `vec4 trCor(vec2 p, float sd, out float sombra){
-      float h = sd * 0.8660254; vec2 q = vec2(p.x / sd - p.y / (2.0 * h), p.y / h), c = floor(q), f = q - c;
-      bool up = f.x + f.y < 1.0; vec2 g = c + (up ? vec2(1.0 / 3.0) : vec2(2.0 / 3.0));
-      sombra = up ? f.y : 1.0 - f.y;
-      vec2 ctr = vec2((g.x + g.y * 0.5) * sd, g.y * h);
-      if (flip > 0.5) ctr.y = -ctr.y;
-      return tex(ctr / uRes + 0.5); }
+    glsl: `const float trT[14] = float[14](0.0, 0.017, 0.034, 0.051, 0.068, 0.10, 0.137, 0.171, 0.24, 0.34, 0.51, 0.68, 0.85, 1.0);
+    const float trF[14] = float[14](0.788, 0.83, 0.854, 0.869, 0.881, 0.896, 0.907, 0.92, 0.935, 0.95, 0.97, 0.979, 0.994, 1.0);
+    float trSombra(float t){ for (int i = 1; i < 14; i++) if (t <= trT[i]) return mix(trF[i - 1], trF[i], (t - trT[i - 1]) / (trT[i] - trT[i - 1])); return 1.0; }
+    float trLum(vec3 c){ return dot(c, vec3(2.0, 3.0, 1.0) / 6.0); }
     vec4 fx(vec2 uv){
       if (scale <= 0.0) return tex(uv);
-      vec2 p = (uv - 0.5) * uRes; if (flip > 0.5) p.y = -p.y;
-      float sd = scale * uRes.y, sm, sm2; vec4 col = trCor(p, sd, sm);
-      int n = int(floor(levels + 0.001));
-      for (int i = 1; i < 10; i++) { if (i >= n) break; sd *= 0.5; if (sd < 2.0) break;
-        vec4 c = trCor(p, sd, sm2); vec3 dv = abs(c.rgb - col.rgb);
-        if (max(dv.r, max(dv.g, dv.b)) > 0.3) { col = c; sm = sm2; } }
-      vec3 u = un(col) * (0.94 + 0.12 * sm);
-      float a = lum(un(col)) < thresh ? 0.0 : col.a;
-      return pre(u, a); }` }),
+      vec2 p = (uv - 0.5) * uRes;
+      int n = max(1, int(floor(levels + 0.001))); float fn = float(n), T = 1e9;
+      vec4 col = vec4(0.0); float sd = 0.0;
+      for (int l = 0; l < 10; l++) { if (l >= n) break;
+        sd = scale * uRes.y * pow(2.0 / 3.0, float(l)); float h = sd * 0.8660254;
+        vec2 q = vec2(p.x / sd - p.y / (2.0 * h), p.y / h), c = floor(q), f = q - c;
+        bool up = f.x + f.y < 1.0; vec2 s = c + (up ? vec2(0.25, 0.5) : vec2(0.75, 0.5));
+        col = tex(vec2((s.x + s.y * 0.5) * sd, s.y * h) / uRes + 0.5);
+        float lu = trLum(un(col)), d = lu > 1e-6 ? max(ceil(1.0 / lu - 1e-4) - 2.0, 0.0) : 99.0;
+        float fl = float(l), m = min(d, fn - 1.0);
+        bool para;
+        if (flip > 0.5) para = m <= fl; else { T = min(T, fl + fn - 1.0 - m); para = T <= fl; }
+        if (para) break; }
+      float h = sd * 0.8660254, a = (p.x - p.y / 1.7320508) / sd, b = (p.x + p.y / 1.7320508) / sd;
+      float dd = min(abs(a - floor(a + 0.5)), abs(b - floor(b + 0.5))) * h;
+      vec3 u = un(col) * trSombra(clamp(dd / (h * 0.5), 0.0, 1.0));
+      if (thresh > 0.0 && trLum(un(col)) < thresh - 1e-4) return vec4(0.0);
+      return pre(u, col.a); }` }),
   // Camadas da imagem em escalas crescentes (Range), somadas e sempre avançando (Zoom) e girando (Rotation Speed).
   // Mexe sozinho: não bate por pixel; a conta do peso de cada camada é aproximada.
   def({ id: 'infinitezoom', name: 'Infinite Zoom', desc: 'Zoom sem fim: camadas da imagem em escalas crescentes, somadas, avançando e girando.',
@@ -264,63 +372,29 @@ export const R6 = [
       return min(acc, vec4(1.0)); }` }),
   // Os três abaixo são malhas 3D no Resolume (esfera de polígonos com pontas, esfera com espinhos, relevo); aqui são
   // aproximações por marcha de raio num passe só: a forma geral e a resposta dos controles, não a mesma malha.
+  // Medido no Resolume 7.28 (02-13, sondas/esfera.py): icosaedro com vértices em (0, ±1, ±φ), subdividido ao meio
+  // floor(Resolution × 5) vezes; raio 0,983 × Size; câmera de 60° na vertical a 1,89 − 1,70 × Zoom do centro. Cada face é
+  // chapada: o brilho é o z da normal vista da câmera (luz que sai da câmera) e a cor vem da imagem no ponto
+  // (|z|, |y|) da normal do próprio objeto, vezes ColorContrast. As pontas saem de um ruído 3D NOSSO (o do Resolume não se
+  // mede por fora): o tamanho e o jeito são parecidos, o lugar de cada ponta não é o mesmo.
   def({ id: 'sphere', name: 'Sphere', desc: 'Uma esfera de facetas com pontas, pintada com a imagem.',
     params: [N('size', 'Size', 'Tamanho', 0.3, 0, 1), N('res', 'Resolution', 'Resolução', 0.6, 0, 1), N('extr', 'Extrusion', 'Pontas', 0.1, 0, 1), B('invert', 'Invert', 'Inverter'), N('nphase', 'NoisePhase', 'Fase do ruído', 0, 0, 1),
       L('ntype', 'NoiseType', 'Tipo de ruído', ['Gradient', 'Value', 'Fractal'], ['Gradiente', 'Valor', 'Fractal']), C('cval', 'ColorValue', 'Cor', '#ffffffff', true), L('cmode', 'ColorMode', 'Modo da cor', ['Add', 'Multiply', 'Interpolate'], ['Somar', 'Multiplicar', 'Misturar'], 1),
       N('ccontrast', 'ColorContrast', 'Contraste da cor', 1.5, 1, 10, 0.01), N('tval', 'ThresholdValue', 'Limiar', 0.1, 0, 1), L('tmode', 'ThresholdMode', 'Modo do limiar', ['Color', 'Greyscale', 'Transparent'], ['Cor', 'Cinza', 'Transparente']),
       N('zoom', 'Zoom', 'Zoom', 0.5, 0, 1), N('rotx', 'Rotation X', 'Giro X', 0, -180, 180, 0.1, '°'), N('roty', 'Rotation Y', 'Giro Y', 0, -180, 180, 0.1, '°'), N('rotz', 'Rotation Z', 'Giro Z', 0, -180, 180, 0.1, '°'), B('blackbg', 'Black BG', 'Fundo preto')],
-    glsl: `float spH(vec3 c){ return fract(sin(dot(c, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-    vec3 spRot(vec3 p){ p.yz = rot2(p.yz, radians(rotx)); p.xz = rot2(p.xz, radians(roty)); p.xy = rot2(p.xy, radians(rotz)); return p; }
-    // raio da superfície na direção d: facetas (células da direção) com uma ponta no meio de cada uma
-    float spRaio(vec3 d, float R, out vec3 cel){
-      float k = 1.0 + floor(res * 5.0); vec3 g = d * k; cel = floor(g + 0.5);
-      float h = spH(cel + floor(nphase * 16.0)); if (ntype > 1.5) h = 0.5 * h + 0.5 * spH(cel * 2.0 + 3.0); if (ntype > 0.5 && ntype < 1.5) h = sqrt(h);
-      if (invert > 0.5) h = 1.0 - h;
-      float pico = max(0.0, 1.0 - 1.5 * length(g - cel));
-      return R * (1.0 + extr * 14.0 * h * h * pico); }
-    vec4 fx(vec2 uv){
-      vec4 bg = vec4(0.0, 0.0, 0.0, blackbg > 0.5 ? 1.0 : 0.0);
-      float R = 1.7 * size * 0.54 / max(1.04 - zoom, 0.05); if (R <= 0.0) return bg;
-      vec2 s = (uv - 0.5) * vec2(ar(), 1.0) * 2.0;
-      vec3 ro = spRot(vec3(0.0, 0.0, 4.0)), rd = spRot(normalize(vec3(s * 0.25, -1.0)));
-      float lim = R * (1.0 + extr * 14.0); vec3 cel; bool hit = false;
-      float b = dot(ro, rd), disc = b * b - dot(ro, ro) + lim * lim; if (disc < 0.0) return bg;
-      float t = max(-b - sqrt(disc), 0.0), tmax = -b + sqrt(disc);
-      for (int i = 0; i < 90; i++) { vec3 p = ro + rd * t; float r = length(p), f = r - spRaio(p / r, R, cel);
-        if (f < 0.002) { hit = true; break; } t += max(f * 0.25, 0.004); if (t > tmax) break; }
-      if (!hit) return bg;
-      vec3 d = normalize(cel + 0.001);
-      vec2 tq = vec2(atan(d.x, d.z) / 6.2831853 + 0.5, 0.5 + asin(clamp(d.y, -1.0, 1.0)) / 3.14159265);
-      vec3 col = un(tex(tq));
-      col = cmode < 0.5 ? col + cval.rgb : cmode < 1.5 ? col * cval.rgb : mix(col, cval.rgb, 0.5);
-      col *= ccontrast * (0.45 + 0.5 * spH(cel + 9.0));
-      if (lum(col) < tval) { if (tmode > 1.5) return bg; if (tmode > 0.5) col = vec3(lum(col)); }
-      return pre(col, 1.0); }` }),
+    mesh: { chave: V => String(Math.floor(Math.min(1, Math.max(0, V.res)) * 5 + 1e-6)), gera: V => icosfera(Math.floor(Math.min(1, Math.max(0, V.res)) * 5 + 1e-6)), vs: ESF_VS, fs: ESF_FS },
+    glsl: `vec4 fx(vec2 uv){ vec4 m = texture(uMesh, uv); return blackbg > 0.5 ? vec4(m.rgb + (1.0 - m.a) * vec3(0.0), 1.0) : m; }` }),
+  // Medido no Resolume 7.28 (02-13, sondas/esfera.py com EFEITO=Stingy Sphere): a mesma icosfera do Sphere (nível
+  // floor(Resolution × 5)); raio 0,354 × Sphere size; câmera de 60° a 3,537 − 3,154 × Zoom. A imagem vai em latitude e
+  // longitude (centro da vista em u = 0,25), interpolada pelos vértices; cada vértice sai para fora 2 × Extrusion × luma
+  // da imagem no seu ponto, somado ao raio (cinzas, R, G, B puros e três tamanhos medidos). Cor da imagem por vértice, sem luz.
   def({ id: 'stingysphere', name: 'Stingy Sphere', desc: 'Uma esfera com a imagem enrolada; as partes claras saltam em espinhos.',
     params: [N('size', 'Sphere size', 'Tamanho da esfera', 0.5, 0, 1), N('extr', 'Extrusion', 'Espinhos', 0.5, 0, 1), B('fft', 'FFT', 'Seguir o som'), L('entrada', 'Input', 'Entrada', ['Local', 'Composition', 'External'], ['Local', 'Composição', 'Externa'], 1),
       N('fallback', 'Fallback', 'Queda', 1000, 100, 2000, 1), N('gain', 'Gain', 'Ganho', 0, -2, 24, 0.1), B('noise', 'Noise', 'Ruído'), N('namount', 'Noise Amount', 'Quanto de ruído', 0.5, 0, 1), B('light', 'Light', 'Luz'), B('lflat', 'Light Flat', 'Luz chapada'),
       N('minlight', 'Min Light', 'Luz mínima', 0.2, 0, 1), B('satur', 'Saturate', 'Saturar'), N('samount', 'Saturate Amount', 'Quanto saturar', 0.2, 0, 1), B('wired', 'Wired', 'Aramado'), B('invert', 'Invert', 'Inverter'),
       N('zoom', 'Zoom', 'Zoom', 0.5, 0, 1), N('res', 'Resolution', 'Resolução', 1, 0, 1), N('rotx', 'Rotate X', 'Giro X', 0, -180, 180, 0.1, '°'), N('roty', 'Rotate Y', 'Giro Y', 0, -180, 180, 0.1, '°'), N('rotz', 'Rotate Z', 'Giro Z', 0, -180, 180, 0.1, '°'), B('blackbg', 'Black BG', 'Fundo preto')],
-    glsl: `vec3 ssRot(vec3 p){ p.yz = rot2(p.yz, radians(rotx)); p.xz = rot2(p.xz, radians(roty)); p.xy = rot2(p.xy, radians(rotz)); return p; }
-    vec2 ssUV(vec3 d){ return vec2(atan(d.x, d.z) / 6.2831853 + 0.5, 0.5 + asin(clamp(d.y, -1.0, 1.0)) / 3.14159265); }
-    float ssRaio(vec3 d, float R){ vec2 t = ssUV(d); float q = 8.0 + 248.0 * res; t = (floor(t * vec2(q * 2.0, q)) + 0.5) / vec2(q * 2.0, q);
-      float l = lum(un(tex(t))); if (invert > 0.5) l = 1.0 - l;
-      float h = smoothstep(0.7, 1.0, l); if (noise > 0.5) h += namount * hash(floor(t * 64.0));
-      return R * (1.0 + 3.0 * extr * h); }
-    vec4 fx(vec2 uv){
-      vec4 bg = vec4(0.0, 0.0, 0.0, blackbg > 0.5 ? 1.0 : 0.0);
-      float R = 0.318 * (0.2 + 0.6 * size) * 0.62 / max(1.12 - zoom, 0.05);
-      vec3 ro = ssRot(vec3((uv - 0.5) * vec2(ar(), 1.0) * 2.0, 4.0)), rd = ssRot(vec3(0.0, 0.0, -1.0));
-      float lim = R * (1.0 + 3.0 * extr * (1.0 + namount)), b = dot(ro, rd), disc = b * b - dot(ro, ro) + lim * lim; if (disc < 0.0) return bg;
-      float t = -b - sqrt(disc), tmax = -b + sqrt(disc); bool hit = false; vec3 p;
-      for (int i = 0; i < 80; i++) { p = ro + rd * t; float r = length(p), f = r - ssRaio(p / r, R);
-        if (f < 0.001) { hit = true; break; } t += max(f * 0.3, 0.003); if (t > tmax) break; }
-      if (!hit) return bg;
-      vec3 d = normalize(p); vec3 col = un(tex(ssUV(d)));
-      if (satur > 0.5) col = mix(vec3(lum(col)), col, 1.0 + 4.0 * samount);
-      if (light > 0.5) col *= max(minlight, lflat > 0.5 ? 0.7 : dot(d, -rd));
-      if (wired > 0.5) { vec2 g = abs(fract(ssUV(d) * vec2(48.0, 24.0)) - 0.5); if (max(g.x, g.y) < 0.42) return bg; }
-      return pre(col, 1.0); }` }),
+    mesh: { chave: V => String(Math.floor(Math.min(1, Math.max(0, V.res)) * 5 + 1e-6)), gera: V => icosfera(Math.floor(Math.min(1, Math.max(0, V.res)) * 5 + 1e-6)), vs: STG_VS, fs: STG_FS, mip: true },
+    glsl: `vec4 fx(vec2 uv){ vec4 m = texture(uMesh, uv); return blackbg > 0.5 ? vec4(m.rgb, 1.0) : m; }` }),
   def({ id: 'terrain', name: 'Terrain', desc: 'Um relevo ondulado pintado com a imagem, visto de dentro e sempre andando.',
     params: [N('tilt', 'Tilt', 'Inclinação', 1, 0, 90, 0.1, '°'), N('dir', 'Direction', 'Direção', 0, -180, 180, 0.1, '°'), N('posy', 'Position Y', 'Altura da câmera', 8, 0, 35, 0.1), N('height', 'Height', 'Altura do relevo', 15, 0, 23, 0.1), N('wobble', 'Wobble', 'Balanço', 0, 0, 0.02, 0.0005),
       N('speed', 'Speed', 'Velocidade', 1, -3, 3), N('jag', 'Jagginess', 'Aspereza', 0, 0, 1), N('atten', 'Attenuation', 'Atenuação', 100, 10, 300, 1), N('texrep', 'Texture Rep', 'Repetição da imagem', 0, 0, 12, 0.1), B('additive', 'Additive', 'Somar', 1)],

@@ -51,8 +51,9 @@ try {
   const { EFFECTS } = await import(pathToFileURL(path.join(ROOT, 'app/effects.js')).href + '?t=' + Date.now());
   const def = EFFECTS.find(e => (e.rname || e.name) === a.efeito);
   if (!def) throw new Error('o OpenLuz não tem o efeito ' + a.efeito);
-  const temFuncao = Object.values(def).some(v => typeof v === 'function');
-  await ev(`(() => { const P = window.projecionista; for (const d of document.querySelectorAll('.dlgOver')) d.remove();
+  // função também dentro de um objeto (a malha do Sphere: mesh.chave, mesh.gera): o JSON perderia as funções, então não troca
+  const temFuncao = Object.values(def).some(v => typeof v === 'function' || (v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).some(w => typeof w === 'function')));
+  if (!temFuncao) await ev(`(() => { const P = window.projecionista; for (const d of document.querySelectorAll('.dlgOver')) d.remove();
     const novo = ${JSON.stringify(def)}, i = P.EFFECTS.findIndex(e => e.id === novo.id);
     if (i < 0) P.EFFECTS.push(novo); else { for (const k of Object.keys(P.EFFECTS[i])) if (typeof P.EFFECTS[i][k] !== 'function' && !(k in novo)) delete P.EFFECTS[i][k]; Object.assign(P.EFFECTS[i], novo); }
     P.engine.fxProg.delete(novo.id); return true; })()`);
