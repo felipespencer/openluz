@@ -14,7 +14,7 @@ import { tessellate, tessellatePoly } from './warp.js';
 import { softWidths, softGradsOn, gradRadius, allSlices } from './screens.js';
 import { effectById, EFFECT_HELPERS } from './effects.js';
 import { sourceById } from './sources.js';
-import { FS_MIX, mixerCode, normMixer, hexRgb, hexRgba, MIXER_OPT, mixerColor } from './mixers.js';
+import { FS_MIX, mixerCode, normMixer, hexRgb, hexRgba, MIXER_OPT, mixerColor, SO_TRANSICAO, mixerSmooth, mixerExpo } from './mixers.js';
 import { animValue } from './beat.js';
 import { lutOf } from './lut.js';
 
@@ -125,7 +125,7 @@ export class Engine {
     this.progSlice = this.program(VS_SLICE, FS_SLICE, ['uScreen', 'uIn', 'uRot', 'uFlip', 'uSrc', 'uTex', 'uBC', 'uRGB', 'uUseSoft', 'uSoftP', 'uGamma', 'uNG', 'uGA', 'uGB', 'uInSize', 'uUseMask', 'uMask', 'uKey', 'uBlack']);
     this.progScreen = this.program(VS_QUAD, FS_SCREEN, ['uTex', 'uMask', 'uUseMask', 'uBC', 'uRGB', 'uOp']);
     this.progCopy = this.program(VS_QUAD, FS_COPY, ['uTex', 'uOpaque']);
-    this.progMix = this.program(VS_QUAD, FS_MIX, ['uA', 'uB', 'uK', 'uTrans', 'uMode', 'uColor', 'uSmooth', 'uTime', 'uRes', 'uSeed']);
+    this.progMix = this.program(VS_QUAD, FS_MIX, ['uA', 'uB', 'uK', 'uTrans', 'uMode', 'uColor', 'uSmooth', 'uExpo', 'uTime', 'uRes', 'uSeed']);
     this.quad = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
@@ -643,8 +643,8 @@ void main(){
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texA); gl.uniform1i(P.u.uA, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texB); gl.uniform1i(P.u.uB, 1);
     gl.activeTexture(gl.TEXTURE0);
-    gl.uniform1f(P.u.uK, k); gl.uniform1i(P.u.uTrans, trans ? 1 : 0); gl.uniform1i(P.u.uMode, mixerCode(mode));
-    const [r, g, b] = hexRgb(mixerColor(mode, o)); gl.uniform3f(P.u.uColor, r, g, b); gl.uniform1f(P.u.uSmooth, o.smooth ?? 0.1);
+    gl.uniform1f(P.u.uK, k); gl.uniform1i(P.u.uTrans, (trans || SO_TRANSICAO.has(normMixer(mode))) ? 1 : 0); gl.uniform1i(P.u.uMode, mixerCode(mode));
+    const [r, g, b] = hexRgb(mixerColor(mode, o)); gl.uniform3f(P.u.uColor, r, g, b); gl.uniform1f(P.u.uSmooth, mixerSmooth(mode, o)); gl.uniform1i(P.u.uExpo, mixerExpo(o) ? 1 : 0);
     gl.uniform1f(P.u.uTime, this.time); gl.uniform2f(P.u.uRes, W, H); gl.uniform1f(P.u.uSeed, seed);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.enable(gl.BLEND);
@@ -909,6 +909,7 @@ void main(){ vec2 f = floor(gl_FragCoord.xy); float x = f.x * 4.0;
   }
   // ---------- telas ----------
   sourceTex(slice, layers) {
+    if (this.srcOverride) return this.srcOverride;   // Prévia nos projetores (12-25): todos os slices leem o clipe da Prévia
     const src = slice.source;
     if (src === 'comp') return this.comp.t;
     if (src === 'preview') return this.prevValid && this.prevFbo ? this.prevFbo.t : null;   // a Prévia, se foi desenhada neste quadro
@@ -969,7 +970,7 @@ void main(){ vec2 f = floor(gl_FragCoord.xy); float x = f.x * 4.0;
   renderScreen(screen, layers, screens) {
     const gl = this.gl, w = screen.w, h = screen.h;
     // Test Card: a fonte "testcard" no tamanho da composição entra em todos os slices no lugar da composição ou da camada
-    const card = this.testCard ? this.renderSource(this.testCardClip || (this.testCardClip = { id: '__testcard', kind: 'source', source: 'testcard', params: {} })) : null;
+    const card = this.testCard && !this.srcOverride ? this.renderSource(this.testCardClip || (this.testCardClip = { id: '__testcard', kind: 'source', source: 'testcard', params: {} })) : null;
     this.ensureSize(w, h);
     let f = this.screenFbo.get(screen.id);
     if (!f || f.w !== w || f.h !== h) {
@@ -1057,7 +1058,7 @@ void main(){ vec2 f = floor(gl_FragCoord.xy); float x = f.x * 4.0;
     gl.uniform1f(S.u.uOp, screen.opacity);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     // tela pedida como fonte por um slice de outra tela: a mesma saída pronta vai também para uma textura
-    if (this.need && this.need.screens && this.need.screens.has(screen.uid)) {
+    if (!this.srcOverride && (this.need && this.need.screens && this.need.screens.has(screen.uid))) {
       let o = this.screenOut.get(screen.uid);
       if (!o || o.w !== w || o.h !== h) { if (o) { gl.deleteFramebuffer(o.fb); gl.deleteTexture(o.t); } o = this.fbo(w, h); this.screenOut.set(screen.uid, o); }
       gl.bindFramebuffer(gl.FRAMEBUFFER, o.fb); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); o.vivo = true;

@@ -138,7 +138,8 @@ imagem automaticamente; licença de cada modelo de `ai-models/` antes de embarca
 - [ ] 02-11: CRT em plano próprio (sondas em resolução cheia, controle por controle) — aprovado e PAUSADO em 2026-11-13 na Tarefa 1 ("vamos deixar esses efeitos pra depois"); retoma depois do pente fino
 - [x] 02-12: Strokes refeito pelas medidas (33 de 33 na folga, seis presets, controle Pincel); WarpSpeed 2,09 → 1,59; Tunnel 3,63 → 2,94 — fechado em 2026-11-22 ("Faz"); Bloom não melhorou (voltas 4 e 5 e Knee em aberto), Twist do Tunnel em aberto
 - [x] 02-13: Triangulate, Sphere, Stingy Sphere (malha 3D no motor) — FECHADO em 2026-11-26 (Triangulate 0,51; Stingy 2,22; Sphere 41,21 com pontas nossas); plano criado em 2026-11-25; sorteados aprovados a olho. **Fora da v0.3 (decisão do Felipe, 2026-11-13): os seis Depth e o Slice Delay**
-- [ ] 02-14: modos de mistura entre as camadas (Add, Multiply, Screen etc.) iguais ao Resolume — pedido do Felipe em 2026-11-27: "tentei usar os modos de mistura entre as layer e ta tudo errado, nao funciona". Medir cada modo no Resolume pelo gabarito (duas camadas, opacidade 100 e 50) antes de mexer; PRÓXIMO a planejar
+- [x] 02-14: modos de mistura entre as camadas (Add, Multiply, Screen etc.) iguais ao Resolume — pedido do Felipe em 2026-11-27: "tentei usar os modos de mistura entre as layer e ta tudo errado, nao funciona". Medir cada modo no Resolume pelo gabarito (duas camadas, opacidade 100 e 50) antes de mexer; plano criado em 2026-11-30
+- [ ] 02-15: misturas geométricas e de sorteio iguais ao Resolume no meio do fader (Push, Zoom, Cube, Rotate, Side by Side, Multi Task, Shift RGB, Wipe Ellipse, Meta Mix; Noisy, Static, JitterBug, Twitch, Parts, Dissolve, TimeSwitcher) — ficam no código nativo do Arena.exe, não nos shaders; REA desmontando (pedido do Felipe: "use o REA")
 
 ### Phase 3: Celular e plugins
 
@@ -301,6 +302,9 @@ modelo novo Fable 5.2). Primeiro só leitura; conserto depois, com as baterias r
 - [x] 12-20: arestas com os dois projetores ligados — fechado em 2026-11-20: seletor guarda o foco; projetor em pé igual ao Resolume; queda de quadros sem causa; baterias firmes
 - [x] 12-21: Prévia e Composição na forma da composição, vista de todos os projetores (maquete antes) e 0.3.0-beta.4 publicada — fechado em 2026-11-20, beta.4 publicada
 - [ ] 12-22: divisórias entre Composição, Prévia e Projetores e vista Projetores na posição do Windows (pedido de 2026-11-24; maquete antes) — fechado em 2026-11-25, 0.3.0-beta.5 publicada
+- [ ] 12-23: barra de progresso da transição de clipe na camada da grade (pedido de 2026-11-30: "na transição dos clipes preciso de uma barrinha mostrando a transição ali em layers"); maquete antes
+- [ ] 12-24: conta-gotas para pegar a cor do Chroma Key direto da imagem (pedido de 2026-11-30: "nos efeitos de chroma key tem que ter o drop pra eu pegar a cor do croma"); maquete antes, junto com o 12-23
+- [ ] 12-25: coluna da direita só com Composição e Prévia, a Prévia mostrando o que sai nos projetores (pedido de 2026-11-30); maquete antes
 - [ ] parado no "risco 1" (decisão do Felipe, 2026-11-14): C2, D, E, F só se ele pedir
 
 ### Phase 13: Porta de entrada
@@ -323,6 +327,15 @@ modelo novo Fable 5.2). Primeiro só leitura; conserto depois, com as baterias r
 **Plans:**
 - [ ] 14-01: desenho e maquete `saida-3d-mockup.html` — feito em 2026-11-16, só local; no checkpoint (aprovação e cinco perguntas)
 - [ ] 14-02 em diante: a aba no programa, gerar slices, achar o projetor por foto — só depois do aprovado
+
+### Phase 15: Transmissão ao vivo
+
+**Goal:** a composição (ou uma tela da Saída avançada) sai direto para YouTube, Instagram Live, Twitch, Facebook e afins, com o som. Pedido do Felipe em 2026-11-30 ("quero saída pros streams tb, youtube instagram live essas coisas"). O Resolume não faz sozinho (usa OBS/NDI); seria recurso nosso.
+**Depends on:** nada (o ffmpeg já vai embarcado no instalador; a webcam virtual da Fase 8 já tira a composição do motor)
+**Research:** Likely (RTMP/RTMPS pelo ffmpeg embarcado com o quadro do motor; chave e endereço de cada serviço — o Instagram dá a chave pelo Live Producer; vídeo deitado e em pé (9:16 para Instagram); custo em quadros com dois projetores ligados)
+
+**Plans:**
+- [ ] 15-01: maquete do Saída › Transmitir (serviço, chave, formato, som, botão Ao vivo) e aprovação antes de construir
 
 ## Ideias para um marco futuro
 

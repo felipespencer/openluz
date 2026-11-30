@@ -2,7 +2,7 @@
 // Clipe (meio). Autopilot, master, mistura, transição, transformação e a cadeia de efeitos.
 import { el, ICON, propsKit, fmtN } from './panel.js';
 import { FITS } from './engine.js';
-import { MIXER_OPTS, MIXER_OPT, mixerById, mixerColor } from './mixers.js';
+import { MIXER_OPTS, MIXER_OPT, mixerById, mixerColor, mixerSmooth, mixerExpo } from './mixers.js';
 import { EFFECTS, effectById, mkFx } from './effects.js';
 import { sourceById } from './sources.js';
 import { mediaUrl, PARAMS_3D, info3d } from './clips.js';
@@ -24,6 +24,8 @@ const fmtT1 = (s) => { s = Math.max(0, s || 0); return Math.floor(s / 60) + ':' 
 let fontsCache = null;   // fontes do Windows (text.js listFonts), lidas uma vez
 const STYLE_PT = { Regular: 'Regular', Italic: 'Itálico', Bold: 'Negrito', 'Bold Italic': 'Negrito itálico', Black: 'Black' };
 
+// matiz HSV de "#rrggbb" em 0–1 (a mesma do rgb2hsv dos efeitos), para o conta-gotas do ChromaKey
+const matizHex = (h) => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255), mx = Math.max(r, g, b), d = mx - Math.min(r, g, b); if (!d) return 0; const t = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return t / 6; };
 export class Panels {
   // ctx: { state, engine, laser, toast, renderGrid(), selectedClip(), drag(), trigger(li,col), removeLayer(li), applySpeed(), openLaser(frame) }
   constructor(ctx) {
@@ -239,7 +241,7 @@ export class Panels {
       P.appendChild(this.pnum('Opacidade', def.name + ' · Opacidade|Quanto do efeito entra: 0 % é a imagem sem o efeito.', Math.round((f.opacity ?? 1) * 100), { min: 0, max: 100, step: 1, unit: ' %', bar: true, reset: 100 }, v => { f.opacity = v / 100; }));
       if (def.presets) P.appendChild(this.pselect('Preset', def.name + ' · Preset|Conjuntos de valores prontos, os mesmos do Resolume. Escolher um troca todos os controles abaixo.', [['', '—'], ...def.presets.map(x => [x.name, x.name])], f.preset || '', v => { const pr = def.presets.find(x => x.name === v); if (pr) { for (const p of def.params) f.params[p.key] = pr.params[p.key] ?? p.def; } f.preset = v; this.render(); }));
       if (def.lut) this.lutRow(P, f, def);
-      for (const p of def.params) this.paramRows(P, f, p, def.name + ' · ' + p.label + '|' + def.desc);
+      for (const p of def.params) { this.paramRows(P, f, p, def.name + ' · ' + p.label + '|' + def.desc); if (def.id === 'chromakey' && p.key === 'keyhue') P.appendChild(this.gotaRow('a matiz da chave', v => { f.params.keyhue = matizHex(v); this.render(); })); }
     });
     const dz = el('div', 'dropzone', list.length ? 'Solte outro efeito aqui' : 'Solte um efeito aqui'); dz.dataset.help = 'Soltar efeito|Arraste do painel Efeitos.';
     dz.ondragover = (e) => { const d = this.ctx.drag(); if (d && d.effect) { e.preventDefault(); dz.classList.add('over'); } };
@@ -277,10 +279,19 @@ export class Panels {
     this.fxRows(P, { fx: E.compFx }, 'da composição');
   }
   // parâmetros que alguns modos de mistura/transição têm: cor (to Color) e suavidade (Luma Key, Dissolve, Wipe…)
+  // linha do conta-gotas (12-24): o botão arma, o próximo clique na Prévia ou na Composição devolve a cor
+  gotaRow(o_que, set) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'gotaBtn'; b.title = 'Conta-gotas: clique aqui e depois na imagem (Esc cancela)';
+    b.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10.5 2.5l3 3-1.6 1.6-3-3zM9.4 5.1L3 11.5V13h1.5l6.4-6.4"/></svg><span>Pegar na imagem</span>';
+    b.onclick = () => { const armou = this.ctx.pegarCor((hex) => { this.ctx.markUndo && this.ctx.markUndo(); set(hex); }); b.classList.toggle('on', !!armou); };
+    return this.prow('Conta-gotas', 'Conta-gotas|Pega ' + o_que + ' clicando na Prévia ou na Composição (média de 5 × 5 pixels). Esc cancela.', b);
+  }
   mixerOptRows(P, modeId, opt, what) {
     const m = mixerById(modeId);
+    if (m.color) P.appendChild(this.gotaRow('a cor ' + what, v => { opt.color = v; this.render(); }));
     if (m.color) P.appendChild(this.pcolor('Cor', 'Cor ' + what + (m.id === 'chromakey' ? '|A cor que some da camada (o verde ou o azul do fundo).' : '|A cor pela qual o modo "' + m.name + '" passa.'), mixerColor(m.id, opt), v => { opt.color = v; }));
-    if (m.smooth) P.appendChild(this.pnum('Suavidade', 'Suavidade ' + what + '|Borda macia do modo "' + m.name + '".', Math.round((opt.smooth ?? 0.1) * 100), { min: 0, max: 100, step: 1, unit: ' %', bar: true, reset: 10 }, v => { opt.smooth = v / 100; }));
+    if (m.smooth) P.appendChild(this.pnum('Suavidade', 'Suavidade ' + what + '|Borda macia do modo "' + m.name + '".', Math.round(mixerSmooth(m.id, opt) * 100), { min: 0, max: 100, step: 1, unit: ' %', bar: true, reset: Math.round((m.defSmooth ?? 0.1) * 100) }, v => { opt.smooth = v / 100; }));
+    if (m.expo) P.appendChild(this.pseg('Exposição', 'Exposição ' + what + '|Ligada: a cor entra como um clarão por cima do fader comum (padrão do Resolume). Desligada: a imagem vai até a cor chapada e volta.', [['1', 'Ligada'], ['0', 'Desligada']], mixerExpo(opt) ? '1' : '0', v => { opt.expo = v === '1'; }));
   }
   renderLayer(P, L) {
     if (!L) return; const S = this.ctx.state;

@@ -1,0 +1,235 @@
+<title>Barrinha e conta-gotas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Maquete no visual do próprio OpenLuz (escuro, verde-água do Resolume): uma coluna de camadas da grade com as três
+   posições da barrinha, e o painel do Chroma Key com o conta-gotas sobre uma Prévia de fundo verde. */
+:root{
+  color-scheme:dark;
+  --bg:#1b1c1f; --bg2:#232428; --bg3:#2c2d32; --line:#3a3b41; --txt:#d6d7db; --dim:#8b8d95;
+  --live:#7ff5cf; --live-ink:#0d2a22; --warn:#FFB02E; --sel:#FF2D95; --rp:#2b2b2b;
+  --f:"Segoe UI",system-ui,sans-serif;
+}
+body{ background:var(--bg); color:var(--txt); font:13px/1.4 var(--f); }
+main{ max-width:1180px; margin:0 auto; padding-block:24px 48px; padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); display:grid; gap:28px; }
+h1{ font-size:22px; margin:0; text-wrap:balance; } h2{ font-size:17px; margin:0 0 4px; }
+p{ margin:0; color:var(--dim); max-width:70ch; }
+.bloco{ display:grid; gap:12px; }
+.op{ display:grid; grid-template-columns:repeat(auto-fit, minmax(330px, 1fr)); gap:16px; }
+.cx{ background:#18191c; border:1px solid var(--line); border-radius:6px; padding:12px; display:grid; gap:10px; min-width:0; }
+.cx h3{ margin:0; font-size:14px; display:flex; gap:8px; align-items:center; }
+.cx h3 .le{ display:inline-grid; place-items:center; width:22px; height:22px; border-radius:4px; background:var(--live); color:var(--live-ink); font-weight:800; }
+.cx p{ font-size:12px; }
+button{ font:inherit; color:inherit; background:var(--bg3); border:1px solid var(--line); border-radius:3px; cursor:pointer; }
+button:hover{ border-color:var(--dim); } button:focus-visible, select:focus-visible{ outline:2px solid var(--live); outline-offset:1px; }
+.ctl{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.ctl button.go{ background:var(--live); color:var(--live-ink); border-color:var(--live); font-weight:700; padding:6px 12px; }
+.ctl label{ color:var(--dim); font-size:12px; display:flex; gap:6px; align-items:center; }
+.ctl select{ font:inherit; background:var(--bg3); color:var(--txt); border:1px solid var(--line); border-radius:3px; }
+
+/* a linha da grade: cabeçalho da camada + duas casas */
+.row{ display:grid; grid-template-columns:minmax(0, 300px) repeat(2, minmax(0, 96px)); gap:0; border:1px solid var(--line); overflow-x:auto; }
+.lh{ position:relative; display:grid; grid-template-columns:40px 34px 34px minmax(46px,1fr) 38px 24px; grid-template-rows:28px 18px 18px; gap:2px; padding:3px; background:var(--bg2); border-right:1px solid var(--line); }
+.lh button{ padding:0; font-size:10px; font-weight:700; }
+.lh .x{ grid-column:1; grid-row:1 / 3; font-size:16px; } .lh .by{ grid-column:2; grid-row:1; } .lh .so{ grid-column:3; grid-row:1; }
+.lh .bl{ grid-column:2 / 4; grid-row:2; font-size:9px; display:grid; place-items:center start; padding:0 4px; background:var(--bg3); border:1px solid var(--line); border-radius:3px; }
+.lh .fd{ grid-column:4; grid-row:1 / 3; position:relative; display:grid; grid-template-columns:repeat(3,1fr); gap:2px; }
+.lh .fd i{ position:relative; background:#141518; border:1px solid var(--line); border-radius:3px; overflow:hidden; }
+.lh .fd i::after{ content:""; position:absolute; left:2px; right:2px; bottom:0; height:100%; background:#2a2c31; }
+.lh .fd i.v::after{ background:#2c6f5c; }
+.lh .tt{ grid-column:5; grid-row:1; position:relative; display:grid; place-items:center; background:var(--bg3); border-radius:3px; font-size:10px; font-weight:700; color:var(--live); overflow:hidden; }
+.lh .tt b{ position:absolute; left:0; top:0; bottom:0; width:20%; background:#2c6f5c; } .lh .tt span{ position:relative; }
+.lh .al{ grid-column:5; grid-row:2; font-size:9px; display:grid; place-items:center; background:var(--bg3); border:1px solid var(--line); border-radius:3px; }
+.lh .st{ grid-column:6; font-size:9px; } .lh .st.a{ grid-row:1; } .lh .st.b{ grid-row:2; }
+.lh .nm{ grid-column:1 / 3; grid-row:3; position:relative; display:flex; align-items:center; padding:0 6px; border-radius:3px; background:var(--bg3); font-weight:600; font-size:11px; overflow:hidden; white-space:nowrap; }
+.lh .bus{ grid-row:3; font-size:9px; } .lh .bus.A{ grid-column:3; } .lh .bus.B{ grid-column:4; justify-self:start; width:40px; }
+.cell{ padding:2px; display:flex; flex-direction:column; background:#1e1f23; border-right:1px solid var(--line); }
+.cell:last-child{ border-right:0; }
+.cell .th{ position:relative; aspect-ratio:16/9; max-width:100%; border:2px solid transparent; border-radius:2px; overflow:hidden; }
+.cell .lb{ font-size:10px; padding:2px 3px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cell.live .th{ border-color:var(--live); } .cell.live .lb{ color:var(--live); }
+.cell.out .th{ border-color:#5d6b66; }
+.c1{ background:linear-gradient(135deg,#d2477b,#5b2a86); } .c2{ background:linear-gradient(135deg,#2a8a6f,#e8c35a); }
+
+/* A: na faixa do nome, um fio embaixo que enche */
+.pA{ position:absolute; left:0; bottom:0; height:3px; width:0; background:var(--live); box-shadow:0 0 6px var(--live); }
+/* B: barra larga atravessando os faders, com o tempo que falta */
+.pB{ position:absolute; left:-1px; right:-1px; bottom:-1px; height:14px; border-radius:3px; background:rgba(13,42,34,.85); border:1px solid var(--live); display:none; overflow:hidden; }
+.pB b{ position:absolute; left:0; top:0; bottom:0; width:0; background:var(--live); opacity:.75; }
+.pB span{ position:relative; display:block; text-align:center; font-size:9px; font-weight:700; line-height:12px; color:#eafff7; text-shadow:0 0 2px #000; }
+/* C: na casa do clipe que entra, a miniatura enche por baixo */
+.pC{ position:absolute; left:0; right:0; bottom:0; height:4px; background:rgba(0,0,0,.55); display:none; }
+.pC b{ position:absolute; left:0; top:0; bottom:0; width:0; background:var(--live); }
+
+/* conta-gotas */
+.ck{ display:grid; grid-template-columns:minmax(0, 1.3fr) minmax(0, 1fr); gap:16px; }
+@media (max-width:760px){ .ck{ grid-template-columns:1fr; } }
+.prev{ display:grid; gap:6px; min-width:0; }
+.prev .tit{ font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); }
+.prev canvas{ width:100%; max-width:100%; aspect-ratio:16/9; border:1px solid var(--line); border-radius:3px; background:#000; display:block; }
+.prev canvas.mira{ cursor:crosshair; outline:2px dashed var(--warn); outline-offset:2px; }
+.aviso{ font-size:12px; color:var(--warn); min-height:18px; }
+.pan{ background:var(--rp); border:1px solid #1f1f1f; border-radius:4px; padding:10px; display:grid; gap:8px; align-content:start; min-width:0; }
+.pan .hd{ font-size:11px; font-weight:700; color:#d4d4d4; background:#3a3a3a; padding:4px 6px; border-radius:3px; }
+.pr{ display:grid; grid-template-columns:96px minmax(0,1fr); gap:8px; align-items:center; font-size:12px; }
+.pr .k{ color:#a8a8a8; }
+.cor{ display:flex; gap:6px; align-items:center; min-width:0; }
+.cor .sw{ width:34px; height:20px; border-radius:3px; border:1px solid #111; flex:none; }
+.cor .hex{ font-family:ui-monospace,Consolas,monospace; font-size:11px; color:#cfcfcf; }
+.gota{ width:26px; height:22px; display:grid; place-items:center; padding:0; flex:none; }
+.gota svg{ width:15px; height:15px; }
+.gota.on{ background:var(--warn); border-color:var(--warn); color:#111; }
+.bar{ height:12px; border-radius:6px; background:#0e0f11; position:relative; overflow:hidden; }
+.bar b{ position:absolute; left:0; top:1px; bottom:1px; border-radius:6px; background:linear-gradient(180deg,#d6ffa8,#7ff04a 46%,#38b81c 52%,#a4f774); }
+.nota{ font-size:11px; color:var(--dim); }
+@media (prefers-reduced-motion:reduce){ *{ transition:none!important; } }
+</style>
+
+<main>
+  <div class="bloco">
+    <h1>Barrinha da transição e conta-gotas do Chroma Key</h1>
+    <p>Maquete do 12-23. Aperte <b>Disparar clipe</b> para ver a barrinha andando nas três posições, no tempo do T da camada. Embaixo, o conta-gotas: clique nele e depois no verde da Prévia.</p>
+  </div>
+
+  <section class="bloco" aria-labelledby="h-barra">
+    <h2 id="h-barra">1. Barrinha da transição na camada</h2>
+    <div class="ctl">
+      <button class="go" id="disparar" type="button">▶ Disparar clipe</button>
+      <label for="tempo">T da camada
+        <select id="tempo"><option value="1">1 s</option><option value="2" selected>2 s</option><option value="4">4 s</option><option value="0">0 (corte seco)</option></select>
+      </label>
+      <span class="nota" id="estado">Clipe 1 no ar.</span>
+    </div>
+    <div class="op">
+      <div class="cx">
+        <h3><span class="le">A</span>Fio na faixa do nome</h3>
+        <div class="row" data-op="A"></div>
+        <p>Um fio verde-água enche embaixo do nome da camada. Discreto, sempre no mesmo lugar em todas as camadas.</p>
+      </div>
+      <div class="cx">
+        <h3><span class="le">B</span>Barra sobre os faders, com o tempo</h3>
+        <div class="row" data-op="B"></div>
+        <p>Uma barra cobre o pé dos faders M/A/V durante a transição e mostra quanto falta ("1,2 s"). Mais visível de longe; some no fim.</p>
+      </div>
+      <div class="cx">
+        <h3><span class="le">C</span>Na casa do clipe que entra</h3>
+        <div class="row" data-op="C"></div>
+        <p>A miniatura do clipe que está entrando ganha uma barra por baixo, e a casa que sai fica com contorno apagado até acabar.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloco" aria-labelledby="h-gota">
+    <h2 id="h-gota">2. Conta-gotas do Chroma Key</h2>
+    <div class="ck">
+      <div class="prev">
+        <span class="tit">Prévia</span>
+        <canvas id="cv" width="640" height="360" aria-label="Prévia com fundo verde"></canvas>
+        <span class="aviso" id="aviso"></span>
+      </div>
+      <div class="pan">
+        <div class="hd">Efeito · ChromaKey</div>
+        <div class="pr"><span class="k">Cor da chave</span>
+          <div class="cor"><span class="sw" id="swE"></span><span class="hex" id="hexE"></span>
+            <button class="gota" id="gotaE" type="button" title="Conta-gotas: clique e depois num ponto da Prévia ou da Composição (Esc cancela)" aria-label="Conta-gotas do efeito"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10.5 2.5l3 3-1.6 1.6-3-3zM9.4 5.1L3 11.5V13h1.5l6.4-6.4"/></svg></button></div></div>
+        <div class="pr"><span class="k">Matiz</span><div class="bar"><b id="matiz" style="width:33%"></b></div></div>
+        <div class="pr"><span class="k">Tolerância</span><div class="bar"><b style="width:25%"></b></div></div>
+        <div class="pr"><span class="k">Suavidade</span><div class="bar"><b style="width:20%"></b></div></div>
+        <div class="hd" style="margin-top:6px">Camada · Mistura: Chroma Key</div>
+        <div class="pr"><span class="k">Cor</span>
+          <div class="cor"><span class="sw" id="swM"></span><span class="hex" id="hexM"></span>
+            <button class="gota" id="gotaM" type="button" title="Conta-gotas da mistura" aria-label="Conta-gotas da mistura"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10.5 2.5l3 3-1.6 1.6-3-3zM9.4 5.1L3 11.5V13h1.5l6.4-6.4"/></svg></button></div></div>
+        <p class="nota">Ao pegar a cor, o efeito ajusta a Matiz para ela e a Prévia já mostra o fundo tirado. A cor é a média de um quadradinho de 5 × 5 pixels, para não pegar um pixel de ruído.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  // ---------- barrinha ----------
+  const linha = (op) => `
+    <div class="lh">
+      <button class="x" type="button">✕</button><button class="by" type="button">B</button><button class="so" type="button">S</button>
+      <span class="bl">Alpha</span>
+      <div class="fd"><i></i><i></i><i class="v"></i>${op === 'B' ? '<div class="pB"><b></b><span></span></div>' : ''}</div>
+      <div class="tt"><b></b><span>T</span></div><span class="al">Alpha</span>
+      <button class="st a" type="button">|◀</button><button class="st b" type="button">▶|</button>
+      <div class="nm"><span>3&nbsp;&nbsp;Camada 3</span>${op === 'A' ? '<i class="pA"></i>' : ''}</div>
+      <button class="bus A" type="button">A</button><button class="bus B" type="button">B</button>
+    </div>
+    <div class="cell live" data-c="1"><div class="th c1">${op === 'C' ? '<div class="pC"><b></b></div>' : ''}</div><div class="lb">neon.mp4</div></div>
+    <div class="cell" data-c="2"><div class="th c2">${op === 'C' ? '<div class="pC"><b></b></div>' : ''}</div><div class="lb">fumaça.mp4</div></div>`;
+  const rows = [...document.querySelectorAll('.row')];
+  rows.forEach(r => r.innerHTML = linha(r.dataset.op));
+  let noAr = 1, t0 = 0, dur = 0, anim = 0;
+  const estado = document.getElementById('estado');
+  const fmt = (s) => s.toFixed(1).replace('.', ',') + ' s';
+  function quadro(now) {
+    const k = dur > 0 ? Math.min(1, (now - t0) / dur) : 1, novo = noAr, velho = 3 - noAr;
+    for (const r of rows) {
+      const op = r.dataset.op, cn = r.querySelector(`[data-c="${novo}"]`), cv = r.querySelector(`[data-c="${velho}"]`);
+      const tt = r.querySelector('.tt b'); tt.style.width = (Number(document.getElementById('tempo').value) / 10 * 100) + '%';
+      if (op === 'A') r.querySelector('.pA').style.width = (k < 1 ? k * 100 : 0) + '%';
+      if (op === 'B') { const b = r.querySelector('.pB'); b.style.display = k < 1 ? 'block' : 'none'; b.querySelector('b').style.width = k * 100 + '%'; b.querySelector('span').textContent = 'transição · faltam ' + fmt(Math.max(0, (dur - (now - t0)) / 1000)); }
+      if (op === 'C') { r.querySelectorAll('.pC').forEach(p => p.style.display = 'none'); if (k < 1) { const p = cn.querySelector('.pC'); p.style.display = 'block'; p.querySelector('b').style.width = k * 100 + '%'; } }
+      cn.classList.add('live'); cv.classList.remove('live'); cv.classList.toggle('out', op === 'C' && k < 1); if (k >= 1) cv.classList.remove('out');
+    }
+    if (k < 1) anim = requestAnimationFrame(quadro); else estado.textContent = `Clipe ${novo} no ar.`;
+  }
+  document.getElementById('disparar').onclick = () => {
+    cancelAnimationFrame(anim); noAr = 3 - noAr; dur = Number(document.getElementById('tempo').value) * 1000; t0 = performance.now();
+    estado.textContent = dur ? `Transição para o clipe ${noAr}…` : `Corte seco: clipe ${noAr} no ar, sem barrinha.`;
+    anim = requestAnimationFrame(quadro);
+  };
+  quadro(performance.now());
+
+  // ---------- conta-gotas ----------
+  const cv = document.getElementById('cv'), g = cv.getContext('2d');
+  let chaveE = null, chaveM = '#00ff00', alvo = null;
+  function cena() {
+    // fundo verde com luz irregular e uma pessoa em silhueta de cor, como uma câmera num fundo de estúdio
+    const gr = g.createRadialGradient(420, 120, 40, 360, 200, 420); gr.addColorStop(0, '#3fc35a'); gr.addColorStop(1, '#1c7a33');
+    g.fillStyle = gr; g.fillRect(0, 0, 640, 360);
+    g.fillStyle = '#e1a57e'; g.beginPath(); g.arc(250, 118, 46, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#3150a8'; g.beginPath(); g.moveTo(150, 360); g.quadraticCurveTo(160, 190, 250, 178); g.quadraticCurveTo(340, 190, 350, 360); g.fill();
+    g.fillStyle = '#2b2118'; g.beginPath(); g.arc(250, 100, 48, Math.PI, 0); g.fill();
+  }
+  const hex = (r, gg, b) => '#' + [r, gg, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+  const rgbDe = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const matizDe = ([r, gg, b]) => { r /= 255; gg /= 255; b /= 255; const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), d = mx - mn; if (!d) return 0; let h = mx === r ? ((gg - b) / d) % 6 : mx === gg ? (b - r) / d + 2 : (r - gg) / d + 4; return ((h * 60) + 360) % 360 / 360; };
+  function desenha() {
+    cena();
+    const ch = chaveE || chaveM; if (!ch) return;
+    const [kr, kg, kb] = rgbDe(ch), im = g.getImageData(0, 0, 640, 360), d = im.data, hk = matizDe([kr, kg, kb]);
+    for (let i = 0; i < d.length; i += 4) { const h = matizDe([d[i], d[i + 1], d[i + 2]]); let dh = Math.abs(h - hk); dh = Math.min(dh, 1 - dh); const s = Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]); if (dh < 0.06 && s > 40) { const xadrez = ((i / 4 % 640 >> 4) + ((i / 4 / 640 | 0) >> 4)) % 2; d[i] = d[i + 1] = d[i + 2] = xadrez ? 60 : 40; } }
+    g.putImageData(im, 0, 0);
+  }
+  function mostra() {
+    document.getElementById('swE').style.background = chaveE || '#00ff00'; document.getElementById('hexE').textContent = chaveE ? chaveE.toUpperCase() : 'matiz 0,33';
+    document.getElementById('swM').style.background = chaveM; document.getElementById('hexM').textContent = chaveM.toUpperCase();
+    if (chaveE) document.getElementById('matiz').style.width = (matizDe(rgbDe(chaveE)) * 100) + '%';
+  }
+  const aviso = document.getElementById('aviso');
+  function arma(qual) {
+    alvo = alvo === qual ? null : qual;
+    document.getElementById('gotaE').classList.toggle('on', alvo === 'E'); document.getElementById('gotaM').classList.toggle('on', alvo === 'M');
+    cv.classList.toggle('mira', !!alvo); aviso.textContent = alvo ? 'Clique na cor do fundo na Prévia (ou na Composição). Esc cancela.' : '';
+    if (alvo) { chaveE = alvo === 'E' ? null : chaveE; cena(); }
+  }
+  document.getElementById('gotaE').onclick = () => arma('E');
+  document.getElementById('gotaM').onclick = () => arma('M');
+  addEventListener('keydown', e => { if (e.key === 'Escape' && alvo) { arma(alvo); desenha(); } });
+  cv.addEventListener('click', (e) => {
+    if (!alvo) return;
+    const r = cv.getBoundingClientRect(), x = Math.round((e.clientX - r.left) / r.width * 640), y = Math.round((e.clientY - r.top) / r.height * 360);
+    cena(); const d = g.getImageData(Math.max(0, x - 2), Math.max(0, y - 2), 5, 5).data; let s = [0, 0, 0], n = 0;
+    for (let i = 0; i < d.length; i += 4) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; n++; }
+    const c = hex(s[0] / n, s[1] / n, s[2] / n);
+    if (alvo === 'E') chaveE = c; else chaveM = c;
+    aviso.textContent = 'Cor pega: ' + c.toUpperCase() + '. O fundo dessa cor sumiu.';
+    alvo = null; document.querySelectorAll('.gota').forEach(b => b.classList.remove('on')); cv.classList.remove('mira');
+    mostra(); desenha();
+  });
+  mostra(); cena();
+})();
+</script>

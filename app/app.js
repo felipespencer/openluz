@@ -133,6 +133,28 @@ function firstHints() {
 const monCtx = monCanvas.getContext('2d');
 $('compInfo').textContent = COMP_W + '×' + COMP_H;
 
+// conta-gotas (12-24, maquete aprovada): armado por um botão do painel, o próximo clique na Prévia ou na Composição
+// pega a cor (média de 5 × 5 pixels do quadro) e devolve "#rrggbb"; Esc ou clicar de novo no botão cancela
+let gota = null;
+function pegarCor(onPick) {
+  if (gota) { fimGota(); return false; }
+  gota = onPick; document.body.classList.add('gota'); toast('Conta-gotas: clique na cor na Prévia ou na Composição. Esc cancela.'); return true;
+}
+function fimGota() { gota = null; document.body.classList.remove('gota'); }
+for (const id of ['outScr', 'prevScr']) $(id).addEventListener('pointerdown', (e) => {
+  if (!gota || e.button !== 0) return;
+  const cv = $(id).querySelector($(id).classList.contains('montado') ? '.mont canvas' : 'canvas'); if (!cv) return;
+  if (e.target.closest('button')) return;
+  e.preventDefault(); e.stopPropagation();
+  const r = cv.getBoundingClientRect(), s = Math.min(r.width / cv.width, r.height / cv.height), ox = r.left + (r.width - cv.width * s) / 2, oy = r.top + (r.height - cv.height * s) / 2;
+  const x = Math.round((e.clientX - ox) / s), y = Math.round((e.clientY - oy) / s);
+  if (x < 0 || y < 0 || x >= cv.width || y >= cv.height) return;
+  const d = cv.getContext('2d').getImageData(Math.max(0, x - 2), Math.max(0, y - 2), 5, 5).data; let rr = 0, gg = 0, bb = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4) { rr += d[i]; gg += d[i + 1]; bb += d[i + 2]; n++; }
+  const hex = '#' + [rr, gg, bb].map(v => Math.round(v / n).toString(16).padStart(2, '0')).join('');
+  const f = gota; fimGota(); f(hex); toast('Cor pega: ' + hex.toUpperCase());
+}, true);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && gota) { e.preventDefault(); e.stopPropagation(); fimGota(); toast('Conta-gotas cancelado'); } }, true);
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2200); }
 
 // ---------- clipes na grade ----------
@@ -504,6 +526,23 @@ function syncBpm() {
 }
 // "ir para A/B": corta ou esmaece no tempo do painel Composição
 function fadeTo(bus) { const X = state.xfade, to = bus === 'A' ? 0 : 1; if (X.behaviour === 'fade' && X.secs > 0) { X.target = to; X.from = X.pos; X.t0 = performance.now() / 1000; } else { X.pos = to; X.target = null; } renderDecks(); if (panels.tab === 'comp') panels.render(); }
+// barrinha da transição (12-23, maquete aprovada: opção C): no pé da miniatura do clipe que entra, e a casa do que sai
+// fica de contorno apagado até acabar. O laço de quadros põe e tira, sem refazer a grade (se ela for refeita, volta no quadro seguinte).
+function tickTransBars(now) {
+  const g = $('grid'), vivas = new Set(), casa = (li, c) => g.querySelector('.cell[data-layer="' + li + '"][data-col="' + c + '"]');
+  state.layers.forEach((L, li) => {
+    const tr = L.prev, k = tr && tr.dur > 0 ? Math.min(1, (now - tr.t0) / tr.dur) : 1;
+    if (k >= 1 || L.on < 0) return;
+    const th = casa(li, L.on)?.querySelector('.th');
+    if (th) {
+      let p = th.querySelector('.ptrans'); if (!p) { p = el('div', 'ptrans'); p.append(el('b')); th.append(p); }
+      p.firstChild.style.width = (k * 100).toFixed(1) + '%'; vivas.add(p);
+    }
+    const de = L.clips.indexOf(tr.clip), sai = de >= 0 && de !== L.on ? casa(li, de) : null;
+    if (sai) { sai.classList.add('saindo'); vivas.add(sai); }
+  });
+  for (const e of g.querySelectorAll('.ptrans, .cell.saindo')) if (!vivas.has(e)) { if (e.classList.contains('ptrans')) e.remove(); else e.classList.remove('saindo'); }
+}
 function tickXfade(now) { const X = state.xfade; if (X.target == null) return; const k = Math.min(1, (now - X.t0) / Math.max(0.01, X.secs)); X.pos = X.from + (X.target - X.from) * k; if (k >= 1) { X.target = null; renderDecks(); } else { const r = $('xfade').querySelector('input'); if (r) r.value = Math.round(X.pos * 1000); } }
 
 // ---------- grupos ----------
@@ -1150,59 +1189,89 @@ function renderScreens(relogio) {
 }
 setInterval(() => renderScreens(true), 1000);
 
-// ---- vista Projetores (12-21; montada no 12-22, maquete janelas-direita-mockup.html): o que sai em cada tela, cada uma no lugar
-// do seu monitor como em Configurações › Tela do Windows, na mesma escala. Monitor sem tela da Saída avançada (o de controle)
-// aparece só tracejado; telas sem monitor (automático, janela) ficam numa fila embaixo. Só lê o canvas que a tela já tem.
+// ---- montagem dos projetores (12-25, maquete previa-projetores-mockup.html): os quadros Composição e Prévia mostram cada
+// tela no lugar da área da composição de onde ela pega (como se monta no assistente Projetores), somando a luz onde se
+// sobrepõem. Sem nenhuma tela ligada com slice, os quadros mostram a imagem inteira.
 // var (não const): o renderScreens roda antes desta linha na montagem; a vista só começa com projPronto, no fim do arquivo
-var projView = $('projView'), projThumbs = new Map(), projKey = '', projSugFechada = '', projPronto = false;
-function projOrdem() {
-  const x = (sc) => { const d = displays.find(d => d.id === sc.device); return d ? d.x : 1e9 + state.screens.indexOf(sc); };
-  return [...state.screens].sort((a, b) => x(a) - x(b));
+var projSugFechada = '', projPronto = false, monts = {};
+const MONT_CORES = ['#3fd0b6', '#e2b13c', '#6ec1ff', '#ff2d90', '#bf5af2', '#ff9500'];
+// onde a tela fica na montagem, em pixels da composição: a caixa das entradas dela, com a forma do projetor; rot desfaz o giro
+// da saída (projetor em pé que o Windows vê deitado)
+function montGeo(sc) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, rot = null;
+  for (const it of sc.items) {
+    if (!it.enabled || (it.type !== 'slice' && it.type !== 'poly')) continue;
+    const pts = it.type === 'poly' ? it.inPts : [[it.in.x, it.in.y], [it.in.x + it.in.w, it.in.y + it.in.h]];
+    for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    if (rot === null) rot = it.type === 'slice' ? (it.warp.rot || 0) : 0;
+  }
+  if (!(x1 > x0 && y1 > y0)) return null;
+  const giro = [90, 180, 270].includes(((rot % 360) + 360) % 360) ? ((rot % 360) + 360) % 360 : 0, deit = giro % 180 === 90;
+  const sw = deit ? sc.h : sc.w, sh = deit ? sc.w : sc.h, k = Math.min((x1 - x0) / sw, (y1 - y0) / sh), w = sw * k, h = sh * k;
+  return { x: (x0 + x1 - w) / 2, y: (y0 + y1 - h) / 2, w, h, rot: giro };
 }
-function renderProjView() {
-  if (!projPronto || !projView) return;
-  const r = projView.getBoundingClientRect(), lista = projOrdem();
-  const key = lista.map(sc => [sc.uid, sc.w, sc.h, sc.name, sc.device, sc.enabled, !!(sc.win && !sc.win.closed)].join(':')).join('|') + '@' + Math.round(r.width) + 'x' + Math.round(r.height) + '@' + displays.map(d => [d.id, d.label, d.x, d.y, d.w, d.h].join(':')).join();
-  if (key === projKey) return projAviso();
-  projKey = key; projView.textContent = ''; projThumbs.clear();
-  if (!lista.length) projView.appendChild(el('div', 'vazio', 'Nenhuma tela. Abra a Saída avançada para criar.'));
-  const mons = displays.filter(d => d.w > 0 && d.h > 0), noMon = (sc) => mons.find(d => d.id === sc.device);
-  const ligadas = lista.filter(noMon), soltas = lista.filter(sc => !noMon(sc));
-  const pad = 10, folga = 2, vaoFila = 22, vaoSolta = 200;   // folga: um fio entre monitores encostados, para cada um se ler sozinho
-  const x0 = mons.length ? Math.min(...mons.map(d => d.x)) : 0, y0 = mons.length ? Math.min(...mons.map(d => d.y)) : 0;
-  const bw = ligadas.length ? Math.max(...mons.map(d => d.x + d.w)) - x0 : 0, bh = ligadas.length ? Math.max(...mons.map(d => d.y + d.h)) - y0 : 0;
-  const fw = soltas.reduce((n, sc) => n + sc.w, 0) + Math.max(0, soltas.length - 1) * vaoSolta, fh = soltas.length ? Math.max(...soltas.map(sc => sc.h)) : 0;
-  const util = r.height - pad * 2 - (ligadas.length && soltas.length ? vaoFila : 0);
-  const esc = Math.max(0.001, Math.min((r.width - pad * 2) / Math.max(1, bw, fw), util / Math.max(1, bh + fh)));
-  const ox = (r.width - bw * esc) / 2, oy = pad + (util - (bh + fh) * esc) / 2;
-  const caixa = (d, x, y, w, h) => Object.assign(d.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
-  if (ligadas.length) for (const m of mons) {
-    const rx = ox + (m.x - x0) * esc + folga, ry = oy + (m.y - y0) * esc + folga, rw = m.w * esc - folga * 2, rh = m.h * esc - folga * 2;
-    const ts = ligadas.filter(sc => sc.device === m.id);
-    if (!ts.length) { const d = el('div', 'ctlmon'); d.append(el('span', '', m.label)); d.title = m.label + ' · ' + m.w + '×' + m.h + ' · sem tela da Saída avançada'; caixa(d, rx, ry, rw, rh); projView.appendChild(d); continue; }
-    ts.forEach((sc, i) => {   // a tela encaixada no retângulo do monitor; uma segunda no mesmo monitor desloca 8 px
-      const k = Math.min(m.w / sc.w, m.h / sc.h) * esc, w = sc.w * k - folga * 2, h = sc.h * k - folga * 2;   // encaixa no monitor inteiro e só depois tira a folga: a forma não muda
-      projTela(sc, m.label, rx + (rw - w) / 2 + i * 8, ry + (rh - h) / 2 + i * 8, w, h);
+const saidaAberta = (sc) => !!(sc.win && !sc.win.closed);
+// cria (ou acha) a montagem de um quadro e põe as molduras com o nome de cada tela; null = quadro sem montagem
+function montQuadro(id, ligada) {
+  const scr = $(id), S = state.settings;
+  const pecas = ligada && projPronto ? state.screens.filter(sc => sc.enabled).map(sc => ({ sc, g: montGeo(sc) })).filter(p => p.g) : [];
+  let m = monts[id];
+  if (!m) { const d = el('div', 'mont'), c = el('canvas'); d.appendChild(c); m = monts[id] = { d, c, ctx: c.getContext('2d'), key: '' }; }
+  if (m.d.parentNode !== scr) scr.appendChild(m.d);   // a Prévia esvazia o quadro quando troca de clipe
+  m.d.hidden = !pecas.length; scr.classList.toggle('montado', !!pecas.length);
+  if (!pecas.length) return null;
+  const nome = (sc) => sc.name + ' · ' + (id === 'prevScr' ? 'prévia' : saidaAberta(sc) ? 'no ar' : 'fechada');
+  const key = S.w + 'x' + S.h + '|' + pecas.map(p => [p.sc.uid, nome(p.sc), p.g.x, p.g.y, p.g.w, p.g.h].join(':')).join('|');
+  if (key !== m.key) {
+    m.key = key; while (m.d.children.length > 1) m.d.lastChild.remove();
+    pecas.forEach(({ sc, g }, i) => {
+      const d = el('div', 'mtela q' + (i % 4)); d.dataset.uid = sc.uid; d.style.setProperty('--cor', MONT_CORES[i % MONT_CORES.length]);
+      Object.assign(d.style, { left: g.x / S.w * 100 + '%', top: g.y / S.h * 100 + '%', width: g.w / S.w * 100 + '%', height: g.h / S.h * 100 + '%' });
+      const b = el('button', '', nome(sc)); b.type = 'button'; b.title = sc.name + ' · ' + sc.w + '×' + sc.h + '. Clique para abrir a Saída avançada nesta tela.';
+      b.onclick = () => { ao.show(); ao.select(sc, null); ao.setTab('out'); ao.layout(); ao.refresh(); };
+      d.appendChild(b); m.d.appendChild(d);
     });
   }
-  if (soltas.length) {
-    const fy = oy + bh * esc + (ligadas.length ? vaoFila : 0);
-    if (ligadas.length) { const f = el('div', 'fila', 'sem monitor'); f.style.top = (fy - vaoFila / 2 - 6) + 'px'; projView.appendChild(f); }
-    let cx = (r.width - fw * esc) / 2;
-    for (const sc of soltas) { projTela(sc, sc.device === 'auto' ? 'automático' : sc.device === 'window' ? 'janela' : 'monitor desligado', cx, fy + (fh - sc.h) * esc, sc.w * esc, sc.h * esc); cx += (sc.w + vaoSolta) * esc; }
-  }
-  projDesenha(true);
-  projAviso();
+  return { ...m, pecas };
 }
-function projTela(sc, mon, x, y, w, h) {
-  const W = Math.max(4, Math.round(w)), H = Math.max(4, Math.round(h)), open = !!(sc.win && !sc.win.closed);
-  const d = el('div', 'tela' + (open ? ' on' : '')); d.dataset.uid = sc.uid;
-  Object.assign(d.style, { left: Math.round(x) + 'px', top: Math.round(y) + 'px', width: W + 'px', height: H + 'px' });
-  const c = el('canvas'); c.width = W; c.height = H;
-  const nm = el('div', 'nm'); nm.innerHTML = '<b></b><br><span></span> · <i></i>'; nm.querySelector('b').textContent = sc.name; nm.querySelector('span').textContent = mon; nm.querySelector('i').textContent = open ? 'no ar' : sc.enabled ? 'fechada' : 'desligada';
-  d.title = sc.name + ' · ' + sc.w + '×' + sc.h + ' · ' + mon + '. Clique para abrir a Saída avançada nesta tela.';
-  d.onclick = () => { ao.show(); ao.select(sc, null); ao.setTab('out'); ao.layout(); ao.refresh(); };
-  d.append(c, nm); projView.appendChild(d); projThumbs.set(sc.uid, c.getContext('2d'));
+// pinta uma montagem: desenhar(sc) devolve [imagem, sx, sy, sw, sh] com o que sai naquela tela
+function montPinta(m, desenhar) {
+  const r = m.c.getBoundingClientRect(), W = Math.round(r.width * devicePixelRatio), H = Math.round(r.height * devicePixelRatio);
+  if (!W || !H) return;
+  if (m.c.width !== W || m.c.height !== H) { m.c.width = W; m.c.height = H; }
+  const ctx = m.ctx, kx = W / state.settings.w, ky = H / state.settings.h;
+  ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'lighter';
+  for (const { sc, g } of m.pecas) {
+    const q = desenhar(sc); if (!q) continue;
+    const deit = g.rot % 180 === 90, w = g.w * kx, h = g.h * ky, dw = deit ? h : w, dh = deit ? w : h;
+    ctx.save(); ctx.translate(g.x * kx + w / 2, g.y * ky + h / 2); ctx.rotate(-g.rot * Math.PI / 180);
+    ctx.drawImage(q[0], q[1], q[2], q[3], q[4], -dw / 2, -dh / 2, dw, dh); ctx.restore();
+  }
+}
+// Composição: o canvas de cada tela; a que não está sendo desenhada pelo laço (saída fechada) é desenhada aqui
+function montComposicao() {
+  const m = montQuadro('outScr', true); if (!m) return;
+  montPinta(m, (sc) => {
+    const vista = saidaAberta(sc) || (ao.open && ao.curScreen() === sc) || recorder.tela === sc;
+    if (!vista) { screenCanvas(sc); engine.renderScreen(sc, state.layers, state.screens); engine.blit(sc.ctx, sc.w, sc.h); }
+    return sc.cv && sc.cv.width ? [sc.cv, 0, 0, sc.cv.width, sc.cv.height] : null;
+  });
+}
+// Prévia: o clipe escolhido passa pelos mesmos slices, emendas e máscaras, sem tocar no canvas que vai para o projetor
+function montPrevia(m, temClipe) {
+  montPinta(m, (sc) => {
+    if (!temClipe || !engine.prevFbo) return null;
+    engine.srcOverride = engine.prevFbo.t;
+    try { engine.renderScreen(sc, state.layers, state.screens); } finally { engine.srcOverride = null; }
+    return [engine.canvas, 0, engine.canvas.height - sc.h, sc.w, sc.h];
+  });
+}
+// a Prévia só é montada nos projetores para clipe do motor: arquivo avulso, laser e a marcação do Seguir rosto aparecem como são
+const previaMontavel = (pc) => !previewPath && !(pc && (pc.clip.kind === 'laser' || marcaNaPrevia(pc.clip)));
+function renderProjView() {
+  if (!projPronto) return;
+  montQuadro('outScr', true); montQuadro('prevScr', previaMontavel(previewCell()));
+  projAviso();
 }
 function projAviso() {
   // aviso: todas as telas ligadas em pé e a composição deitada (a imagem sai esticada, como no Resolume); só avisa
@@ -1217,21 +1286,6 @@ function projAviso() {
   }
   sug.hidden = !mostra;
 }
-if (projView && window.ResizeObserver) new ResizeObserver(() => renderProjView()).observe(projView);
-// miniaturas: telas no ar copiam o canvas que já foi desenhado; telas fechadas são desenhadas aqui, bem mais devagar
-function projDesenha(tudo) {
-  for (const sc of state.screens) {
-    const ctx = projThumbs.get(sc.uid); if (!ctx) continue;
-    const open = sc.win && !sc.win.closed, vista = open || (ao.open && ao.curScreen() === sc) || recorder.tela === sc;
-    if (!vista) {
-      if (!sc.enabled) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); continue; }
-      if (!tudo && loop.frames % 15) continue;
-      try { screenCanvas(sc); engine.renderScreen(sc, state.layers, state.screens); engine.blit(sc.ctx, sc.w, sc.h); } catch (e) { continue; }
-    }
-    if (sc.cv && sc.cv.width) try { ctx.drawImage(sc.cv, 0, 0, ctx.canvas.width, ctx.canvas.height); } catch { }
-  }
-}
-
 const ao = new AdvancedOutput({
   get compW() { return state.settings.w; }, get compH() { return state.settings.h; }, compCanvas: monCanvas,
   screens: () => state.screens, setScreens, layers: () => state.layers, screenCanvas,
@@ -1418,7 +1472,7 @@ function applySettings(s) {
     if (ao.open) ao.layout();
   }
   $('compInfo').textContent = s.w + '×' + s.h;
-  document.documentElement.style.setProperty('--comp-ar', s.w + ' / ' + s.h);   // quadros Composição e Prévia na forma da composição (12-21)
+  document.documentElement.style.setProperty('--comp-ar', s.w + ' / ' + s.h); document.documentElement.style.setProperty('--comp-n', (s.w / s.h).toFixed(5));   // quadros Composição e Prévia na forma da composição (12-21)
   const c = parseInt(s.bg.slice(1), 16); engine.bg = [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
   renderScreens();
 }
@@ -1549,7 +1603,7 @@ async function aboutDialog() {
 
 // ---------- painéis e navegador ----------
 const panels = new Panels({
-  state, engine, laser, toast, renderGrid: render, selectedClip, drag: () => drag, trigger, removeLayer, applySpeed,
+  state, engine, laser, toast, pegarCor, renderGrid: render, selectedClip, drag: () => drag, trigger, removeLayer, applySpeed,
   clipMenu: (x, y) => menubar.context(clipMenuItems(), x, y), menu: (items, x, y) => menubar.context(items, x, y), clearSelected: () => { const s = selectedCell(); if (s) clearCell(state.layers.indexOf(s.L), s.idx); },
   prepare: (fmt) => { const s = selectedCell(); if (s) prepareClip(state.layers.indexOf(s.L), s.idx, fmt); }, preparing: (c) => preparingNow.has(c.path) ? preparingNow.get(c.path) : null,
   openLaser: (f) => { laser.sel = f; laser.show(); },
@@ -1813,7 +1867,7 @@ function frame() {
   for (const L of clearAfterOnce.splice(0)) eject(state.layers.indexOf(L));   // Play Once & Clear: acabou, a camada sai do ar
   // A (volume da camada): o ganho de cada clipe que toca na camada segue o fader
   for (const L of state.layers) for (const c of [liveClip(L), L.prev && L.prev.clip]) if (c && c.gainNode && c._lv !== (L.volume ?? 1)) { c._lv = L.volume ?? 1; audio.apply(c); }
-  tickXfade(now);
+  tickXfade(now); tickTransBars(now);
   panels.tick();
   // taxa de quadros da composição: desenha só quando passou 1/fps
   if (now - (loop.lastDraw || 0) < 1 / state.settings.fps - 0.0015) { tickAutopilot(now); return; }
@@ -1850,7 +1904,9 @@ function frame() {
     catch (e) { loopErro(e, 'tela ' + (sc.name || sc.id)); }   // o erro de uma tela não tira as outras do ar
   }
   try { ao.frame(); } catch (e) { loopErro(e, 'Saída avançada'); }
-  if (projThumbs.size && projView.isConnected && loop.frames % 5 === 0) try { projDesenha(false); } catch (e) { loopErro(e, 'vista Projetores'); }
+  // montagem dos projetores (12-25): Composição todo quadro (copia o canvas que cada tela já tem); a Prévia no ritmo do quadro dela
+  try { montComposicao(); } catch (e) { loopErro(e, 'Composição nos projetores'); }
+  if (pvQuadro) try { const m = montQuadro('prevScr', previaMontavel(pc)); if (m) montPrevia(m, !!pc); } catch (e) { loopErro(e, 'Prévia nos projetores'); }
   tickAutopilot(now);
 }
 const webcam = new WebcamOut(engine, D);

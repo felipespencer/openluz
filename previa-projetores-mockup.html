@@ -1,0 +1,126 @@
+<title>Maquete: Composição e Prévia dos projetores (12-25)</title>
+<style>
+  :root{ --bg:#0d0d0f; --bg2:#1b1b1e; --line:#2c2d31; --txt:#e6e6e6; --dim:#9a9ca2; --live:#3fd0b6; --accent:#e2b13c; color-scheme:dark; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--bg); color:var(--txt); font:13px/1.4 system-ui, "Segoe UI", sans-serif; }
+  header{ padding:16px 20px 4px; } h1{ font-size:17px; margin:0 0 4px; } header p{ margin:0; color:var(--dim); max-width:900px; }
+  .wrap{ display:flex; gap:24px; padding:14px 20px 30px; align-items:flex-start; flex-wrap:wrap; }
+  .ctl{ display:flex; flex-direction:column; gap:7px; max-width:330px; }
+  .ctl h2{ font-size:13px; margin:10px 0 0; color:var(--accent); }
+  .ctl label{ display:flex; gap:7px; align-items:center; color:var(--dim); cursor:pointer; }
+  .ctl p{ margin:0; color:var(--dim); }
+  .col{ width:430px; max-width:100%; height:660px; background:var(--bg2); border:1px solid var(--line); padding:8px; display:flex; flex-direction:column; gap:6px; }
+  .par{ flex:1; min-height:0; display:grid; gap:3px; grid-template-rows:var(--cima,1fr) 5px minmax(0,1fr); }
+  .split{ background:#202125; cursor:row-resize; touch-action:none; } .split:hover{ background:var(--accent); }
+  .mon{ display:flex; flex-direction:column; min-width:0; min-height:0; }
+  .cap{ display:flex; justify-content:space-between; gap:8px; color:var(--dim); font-size:10px; letter-spacing:.08em; text-transform:uppercase; margin-bottom:3px; }
+  .cap .n{ text-transform:none; letter-spacing:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .area{ flex:1; min-height:0; position:relative; background:#101012; border:1px solid var(--line); overflow:hidden; }
+  canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .acts{ display:flex; justify-content:flex-end; } .acts button{ height:22px; padding:0 10px; font-size:11px; background:#2a2b30; color:var(--txt); border:1px solid #3a3b41; border-radius:3px; }
+  .grade{ display:flex; gap:6px; margin-top:8px; }
+  .casa{ width:90px; }
+  .casa button{ display:block; width:100%; border:0; padding:0; cursor:pointer; color:inherit; font:inherit; }
+  .casa .th{ height:50px; border:2px solid transparent; border-radius:2px 2px 0 0; } .casa.on .th{ border-color:var(--live); }
+  .casa .nm{ font-size:10px; background:#34363b; padding:2px 4px; text-align:left; } .casa.sel .nm{ background:var(--live); color:#06251d; }
+</style>
+<header>
+  <h1>Composição e Prévia montadas como no assistente Projetores</h1>
+  <p>Os dois quadros usam o desenho que você monta no começo: cada projetor no lugar em que você o pôs, um por cima do outro, com a emenda suave onde se sobrepõem. <b>Composição</b> é o que está no ar; <b>Prévia</b> é o clipe clicado pelo nome. Os desenhos aqui são de mentira.</p>
+</header>
+<div class="wrap">
+  <div>
+    <div class="col">
+      <div class="par" id="par">
+        <div class="mon"><div class="cap"><span>Composição</span><span class="n" id="iComp"></span></div><div class="area"><canvas id="comp"></canvas></div></div>
+        <div class="split" id="split" title="Arraste para mudar o tamanho"></div>
+        <div class="mon"><div class="cap"><span>Prévia</span><span class="n" id="iPrev"></span></div><div class="area"><canvas id="prev"></canvas></div></div>
+      </div>
+      <div class="acts"><button type="button">Saída avançada</button></div>
+    </div>
+    <div class="grade" id="grade"></div>
+  </div>
+  <div class="ctl">
+    <h2>Experimente</h2>
+    <p>Na grade, clique na <b>miniatura</b> para pôr no ar (muda a Composição). Clique no <b>nome</b> para olhar antes (muda a Prévia).</p>
+    <h2>Ver outras montagens</h2>
+    <label><input type="radio" name="caso" value="cima" checked> Um por cima do outro, com emenda</label>
+    <label><input type="radio" name="caso" value="lado"> Lado a lado, com emenda</label>
+    <label><input type="radio" name="caso" value="um"> Um projetor só</label>
+    <p>Se for isso, responda <b>aprovado</b>.</p>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id), caso = () => document.querySelector('input[name="caso"]:checked').value;
+const clips = [['neon.mp4', 200], ['fumaça.mp4', 285], ['grade.png', 25]];
+let noAr = 0, olhando = 1;
+// montagens como no assistente Projetores: cada projetor é um retângulo na composição (x, y, w, h)
+const CASOS = {
+  cima: [{ x: 0, y: 0, w: 1920, h: 1080 }, { x: 0, y: 840, w: 1920, h: 1080 }],
+  lado: [{ x: 0, y: 0, w: 1920, h: 1080 }, { x: 1680, y: 0, w: 1920, h: 1080 }],
+  um: [{ x: 0, y: 0, w: 1920, h: 1080 }],
+};
+function cena(c, hue, t) {
+  const g = c.getContext('2d'), w = c.width, h = c.height, gr = g.createLinearGradient(0, 0, w, h);
+  gr.addColorStop(0, `hsl(${hue} 75% 22%)`); gr.addColorStop(1, `hsl(${(hue + 80) % 360} 80% 45%)`); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 3;
+  for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(w * (0.5 + 0.35 * Math.sin(t / 1400 + i)), h * (0.5 + 0.3 * Math.cos(t / 1100 + i * 2)), h * (0.07 + i * 0.025), 0, 7); g.stroke(); }
+  g.fillStyle = '#fff'; g.font = `700 ${h * 0.2}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('OPENLUZ', w / 2, h / 2);
+}
+const fontes = [0, 1].map(() => Object.assign(document.createElement('canvas'), { width: 640, height: 360 }));
+const peca = document.createElement('canvas');
+function desenha(cv, fonte, status) {
+  const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1, W = Math.round(r.width * d), H = Math.round(r.height * d);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, r.width, r.height);
+  const ps = CASOS[caso()], bw = Math.max(...ps.map(p => p.x + p.w)), bh = Math.max(...ps.map(p => p.y + p.h));
+  const k = Math.min((r.width - 12) / bw, (r.height - 12) / bh), ox = (r.width - bw * k) / 2, oy = (r.height - bh * k) / 2;
+  g.fillStyle = '#000'; g.fillRect(ox, oy, bw * k, bh * k);
+  // a luz dos projetores se soma; a emenda suave faz a soma ficar lisa
+  ps.forEach((p, i) => {
+    const w = Math.max(2, Math.round(p.w * k * d)), h = Math.max(2, Math.round(p.h * k * d)); peca.width = w; peca.height = h;
+    const c = peca.getContext('2d');
+    c.drawImage(fonte, p.x / bw * 640, p.y / bh * 360, p.w / bw * 640, p.h / bh * 360, 0, 0, w, h);
+    ps.forEach((o, j) => {
+      if (i === j) return;
+      const x0 = Math.max(p.x, o.x), x1 = Math.min(p.x + p.w, o.x + o.w), y0 = Math.max(p.y, o.y), y1 = Math.min(p.y + p.h, o.y + o.h);
+      if (x1 <= x0 || y1 <= y0) return;
+      const vert = caso() === 'cima', ini = vert ? (y0 - p.y) / p.h * h : (x0 - p.x) / p.w * w, fim = vert ? (y1 - p.y) / p.h * h : (x1 - p.x) / p.w * w;
+      const gr = vert ? c.createLinearGradient(0, ini, 0, fim) : c.createLinearGradient(ini, 0, fim, 0), antes = j < i;
+      gr.addColorStop(0, antes ? 'rgba(0,0,0,1)' : 'rgba(0,0,0,0)'); gr.addColorStop(1, antes ? 'rgba(0,0,0,0)' : 'rgba(0,0,0,1)');
+      c.globalCompositeOperation = 'destination-out'; c.fillStyle = gr;
+      c.fillRect(vert ? 0 : ini, vert ? ini : 0, vert ? w : fim - ini, vert ? fim - ini : h); c.globalCompositeOperation = 'source-over';
+    });
+    g.globalCompositeOperation = 'lighter'; g.drawImage(peca, ox + p.x * k, oy + p.y * k, p.w * k, p.h * k); g.globalCompositeOperation = 'source-over';
+  });
+  g.textBaseline = 'middle'; g.font = '10px system-ui';
+  ps.forEach((p, i) => {
+    const x = ox + p.x * k, y = oy + p.y * k, w = p.w * k, h = p.h * k, cor = i ? '#e2b13c' : '#3fd0b6', nome = 'Tela ' + (i + 1) + ' · ' + status;
+    g.strokeStyle = cor; g.lineWidth = 1.5; g.strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5);
+    const tw = g.measureText(nome).width + 8, tx = i ? x + w - tw : x, ty = i ? y + h - 14 : y;
+    g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(tx, ty, tw, 14); g.fillStyle = cor; g.textAlign = 'left'; g.fillText(nome, tx + 4, ty + 7);
+  });
+}
+function quadro(t) {
+  cena(fontes[0], clips[noAr][1], t); desenha($('comp'), fontes[0], 'no ar');
+  cena(fontes[1], clips[olhando][1], t); desenha($('prev'), fontes[1], 'prévia');
+  $('iComp').textContent = 'no ar · ' + clips[noAr][0]; $('iPrev').textContent = clips[olhando][0];
+  requestAnimationFrame(quadro);
+}
+function grade() {
+  $('grade').textContent = '';
+  clips.forEach(([nome, hue], i) => {
+    const d = document.createElement('div'); d.className = 'casa' + (i === noAr ? ' on' : '') + (i === olhando ? ' sel' : '');
+    d.innerHTML = `<button type="button" class="th" aria-label="Pôr ${nome} no ar" style="background:linear-gradient(135deg,hsl(${hue} 75% 22%),hsl(${(hue + 80) % 360} 80% 45%))"></button><button type="button" class="nm">${nome}</button>`;
+    d.querySelector('.th').onclick = () => { noAr = i; grade(); };
+    d.querySelector('.nm').onclick = () => { olhando = i; grade(); };
+    $('grade').appendChild(d);
+  });
+}
+$('split').onpointerdown = (e) => {
+  const move = (ev) => { const r = $('par').getBoundingClientRect(), p = Math.max(20, Math.min(75, (ev.clientY - r.top) / r.height * 100)); $('par').style.gridTemplateRows = p + '% 5px minmax(0,1fr)'; };
+  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+  addEventListener('pointermove', move); addEventListener('pointerup', up); e.preventDefault();
+};
+grade(); requestAnimationFrame(quadro);
+</script>
