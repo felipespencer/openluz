@@ -44,7 +44,7 @@ try {
   confere('e o quadro Prévia também', Math.abs(m.prev.ar - 9 / 16) < 0.03, txt(m));
   confere('a imagem enche os quadros, sem faixa preta (a Prévia vazia não tem imagem)', m.comp.enche && m.prev.enche && await ev(`return !!document.querySelector('#outScr canvas');`));
   confere('os quadros em pé não empurram a lista Telas para fora da coluna', m.listaTopo + 20 < m.monsFundo, txt(m));
-  confere('o quadro em pé fica no meio da metade dele (Composição e Prévia lado a lado)', await ev(`const c = document.querySelector('#outScr').getBoundingClientRect(), m = document.querySelector('#outScr').closest('.mon').getBoundingClientRect(); return Math.abs((c.left + c.right) / 2 - (m.left + m.right) / 2) < 12;`));
+  confere('o quadro em pé fica no meio da coluna (Composição em cima da Prévia)', await ev(`const c = document.querySelector('#outScr').getBoundingClientRect(), m = document.querySelector('#outScr').closest('.mon').getBoundingClientRect(); return Math.abs((c.left + c.right) / 2 - (m.left + m.right) / 2) < 12;`));
   // composição salva em pé reabre em pé: o mesmo caminho do abrir (applySettings com o que veio do arquivo)
   await ev(`P.applySettings({ ...S.settings, w: 1920, h: 1080 }); return 1;`); await wait(200);
   await ev(`P.applySettings({ ...S.settings, w: 1080, h: 1920 }); return 1;`); await wait(300);
@@ -55,9 +55,9 @@ try {
   confere('3840×1080 (dois Full HD lado a lado): quadro bem largo, 32:9', Math.abs(m.comp.ar - 32 / 9) < 0.06, txt(m));
   await preset('1920x1080');
 
-  // ---- vista Projetores (12-21): duas telas, uma em cada projetor
+  // ---- projetores montados na Composição (12-25): duas telas, uma em cada projetor
   const mon = await ev(`return await window.projDesktop.displays();`), proj = mon.filter(d => !d.primary);
-  if (proj.length < 2) confere('preciso de dois projetores ligados para a vista', false, mon.map(d => d.label).join(', '));
+  if (proj.length < 2) confere('preciso de dois projetores ligados para a montagem', false, mon.map(d => d.label).join(', '));
   else {
     await cl(`document.querySelector('#btnAO')`); await wait(700);
     await cl(`document.querySelector('#aoAdd')`); await cl(`document.querySelector('#aoAddMenu [data-add="screen"]')`); await wait(400);
@@ -69,24 +69,24 @@ try {
     await ev(`return 1;`); { const r = await ev(`const e = [...document.querySelectorAll('#browserPan .item')].find(e => e.textContent.trim() === 'Checkered'); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 };`); await mouse('mouseMoved', r.x, r.y, { buttons: 0 }); for (let i = 1; i <= 2; i++) { await mouse('mousePressed', r.x, r.y, { clickCount: i }); await mouse('mouseReleased', r.x, r.y, { clickCount: i }); } await wait(400); }
     await cl(`document.querySelector('.cell[data-layer="0"][data-col="0"]')`); await wait(500);
     await cl(`document.querySelector('#btnOut')`); await wait(2500);
-    const v = await ev(`const t = [...document.querySelectorAll('#projView .tela')]; return t.map(e => { const sc = S.screens.find(s => s.uid == e.dataset.uid), r = e.getBoundingClientRect(); return { nome: sc.name, ar: r.width / r.height, quer: sc.w / sc.h, on: e.classList.contains('on'), x: r.left, w: r.width, h: r.height, dentro: r.bottom <= document.querySelector('#projView').getBoundingClientRect().bottom + 1 }; });`);
-    confere('a vista mostra as duas telas', v.length === 2, JSON.stringify(v.map(t => t.nome)));
-    confere('cada miniatura tem a forma da tela dela (uma deitada, uma em pé)', v.every(t => Math.abs(t.ar - t.quer) / t.quer < 0.06) && v.some(t => t.quer > 1) && v.some(t => t.quer < 1), v.map(t => t.nome + ' ' + Math.round(t.w) + '×' + Math.round(t.h)).join(', '));
-    confere('as duas no ar, marcadas como no ar', v.every(t => t.on));
-    confere('as miniaturas cabem na vista', v.every(t => t.dentro));
-    const amostra = () => ev(`return [...document.querySelectorAll('#projView .tela canvas')].map(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 16) s += d[i] + d[i + 1] + d[i + 2]; return s; });`);
+    const v = await ev(`const q = document.querySelector('#outScr').getBoundingClientRect(); return [...document.querySelectorAll('#outScr .mtela')].map(e => { const sc = S.screens.find(s => s.uid == e.dataset.uid), r = e.getBoundingClientRect(); return { nome: sc.name, ar: r.width / r.height, quer: sc.w / sc.h, rotulo: e.textContent, w: r.width, h: r.height, dentro: r.left >= q.left - 1 && r.right <= q.right + 1 && r.top >= q.top - 1 && r.bottom <= q.bottom + 1 }; });`);
+    confere('a Composição mostra as duas telas montadas', v.length === 2, JSON.stringify(v.map(t => t.nome)));
+    confere('cada moldura tem a forma da tela dela (uma deitada, uma em pé)', v.every(t => Math.abs(t.ar - t.quer) / t.quer < 0.06) && v.some(t => t.quer > 1) && v.some(t => t.quer < 1), v.map(t => t.nome + ' ' + Math.round(t.w) + '×' + Math.round(t.h)).join(', '));
+    confere('as duas no ar, marcadas como no ar', v.every(t => /no ar/.test(t.rotulo)));
+    confere('as molduras cabem no quadro', v.every(t => t.dentro));
+    const amostra = () => ev(`const c = document.querySelector('#outScr .mont canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 16) s += d[i] + d[i + 1] + d[i + 2]; return s;`);
     const a0 = await amostra();
-    confere('as miniaturas têm imagem (não estão pretas)', a0.every(n => n > 0), a0.join(', '));
-    // imagem que muda: tira do ar e confere que a miniatura acompanha
+    confere('a montagem tem imagem (não está preta)', a0 > 0, a0);
+    // imagem que muda: tira do ar e confere que a montagem acompanha
     await ev(`P.eject(0); return 1;`); await wait(1200); const a1 = await amostra();
-    confere('tirando o clipe do ar, as miniaturas acompanham', a1.every((n, i) => n !== a0[i]), a0.join(',') + ' → ' + a1.join(','));
+    confere('tirando o clipe do ar, a montagem acompanha', a1 !== a0, a0 + ' → ' + a1);
     await cl(`document.querySelector('.cell[data-layer="0"][data-col="0"]')`); await wait(800);
     const f0 = await ev(`return P.frames();`); await wait(5000); const qps = (await ev(`return P.frames();`) - f0) / 5;
-    confere('com as duas saídas e a vista, o motor fica em 28 qps ou mais', qps >= 28, qps.toFixed(1) + ' qps');
-    // clique numa miniatura abre a Saída avançada nela
+    confere('com as duas saídas e a montagem, o motor fica em 28 qps ou mais', qps >= 28, qps.toFixed(1) + ' qps');
+    // clique no nome de uma tela abre a Saída avançada nela
     const alvo = v.find(t => t.quer < 1);
-    await cl(`[...document.querySelectorAll('#projView .tela')].find(e => S.screens.find(s => s.uid == e.dataset.uid).name === ${JSON.stringify(alvo.nome)})`); await wait(700);
-    confere('clicar no projetor em pé abre a Saída avançada nele, na aba Saída', await ev(`return P.ao.open && P.ao.curScreen().name === ${JSON.stringify(alvo.nome)} && P.ao.tab === 'out';`));
+    await cl(`[...document.querySelectorAll('#outScr .mtela')].find(e => S.screens.find(s => s.uid == e.dataset.uid).name === ${JSON.stringify(alvo.nome)}).querySelector('button')`); await wait(700);
+    confere('clicar no nome do projetor em pé abre a Saída avançada nele, na aba Saída', await ev(`return P.ao.open && P.ao.curScreen().name === ${JSON.stringify(alvo.nome)} && P.ao.tab === 'out';`));
     await cl(`document.querySelector('#aoCancel') || document.querySelector('#aoOk')`); await wait(600);
     // aviso: só a tela em pé ligada, composição deitada
     const deitada = v.find(t => t.quer > 1).nome;

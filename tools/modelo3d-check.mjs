@@ -46,7 +46,7 @@ await ev(`(() => { const p = ${P}; p.state.sel = { l: 0, c: 0 }; p.panels.tab = 
 // 3. Aparência pelo teclado (Arame), o quadro muda
 {
   const antes = await pixels(`${clip}.el`);
-  const r = await linha('Aparência'); await click(r.sel.x, r.sel.y); await key('ArrowDown', 'ArrowDown', 40); await key('ArrowDown', 'ArrowDown', 40); await key('Enter', 'Enter', 13); await wait(500);
+  const r = await linha('Aparência'); await click(r.sel.x, r.sel.y); await key('Home', 'Home', 36); await key('ArrowDown', 'ArrowDown', 40); await key('ArrowDown', 'ArrowDown', 40); await key('Enter', 'Enter', 13); await wait(500);
   const m = await ev(`${clip}.params.mat`);
   check('Aparência escolhida no teclado vira Arame', m === 2, String(m));
   await ev(`${P}.trigger(0, 0)`); await wait(800);

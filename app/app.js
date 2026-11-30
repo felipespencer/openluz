@@ -1193,7 +1193,7 @@ setInterval(() => renderScreens(true), 1000);
 // tela no lugar da área da composição de onde ela pega (como se monta no assistente Projetores), somando a luz onde se
 // sobrepõem. Sem nenhuma tela ligada com slice, os quadros mostram a imagem inteira.
 // var (não const): o renderScreens roda antes desta linha na montagem; a vista só começa com projPronto, no fim do arquivo
-var projSugFechada = '', projPronto = false, monts = {};
+var projSugFechada = '', projPronto = false, monts = {}, montSujou = false;
 const MONT_CORES = ['#3fd0b6', '#e2b13c', '#6ec1ff', '#ff2d90', '#bf5af2', '#ff9500'];
 // onde a tela fica na montagem, em pixels da composição: a caixa das entradas dela, com a forma do projetor; rot desfaz o giro
 // da saída (projetor em pé que o Windows vê deitado)
@@ -1253,7 +1253,7 @@ function montComposicao() {
   const m = montQuadro('outScr', true); if (!m) return;
   montPinta(m, (sc) => {
     const vista = saidaAberta(sc) || (ao.open && ao.curScreen() === sc) || recorder.tela === sc;
-    if (!vista) { screenCanvas(sc); engine.renderScreen(sc, state.layers, state.screens); engine.blit(sc.ctx, sc.w, sc.h); }
+    if (!vista) { montSujou = true; screenCanvas(sc); engine.renderScreen(sc, state.layers, state.screens); engine.blit(sc.ctx, sc.w, sc.h); }
     return sc.cv && sc.cv.width ? [sc.cv, 0, 0, sc.cv.width, sc.cv.height] : null;
   });
 }
@@ -1261,7 +1261,7 @@ function montComposicao() {
 function montPrevia(m, temClipe) {
   montPinta(m, (sc) => {
     if (!temClipe || !engine.prevFbo) return null;
-    engine.srcOverride = engine.prevFbo.t;
+    engine.srcOverride = engine.prevFbo.t; montSujou = true;
     try { engine.renderScreen(sc, state.layers, state.screens); } finally { engine.srcOverride = null; }
     return [engine.canvas, 0, engine.canvas.height - sc.h, sc.w, sc.h];
   });
@@ -1907,6 +1907,8 @@ function frame() {
   // montagem dos projetores (12-25): Composição todo quadro (copia o canvas que cada tela já tem); a Prévia no ritmo do quadro dela
   try { montComposicao(); } catch (e) { loopErro(e, 'Composição nos projetores'); }
   if (pvQuadro) try { const m = montQuadro('prevScr', previaMontavel(pc)); if (m) montPrevia(m, !!pc); } catch (e) { loopErro(e, 'Prévia nos projetores'); }
+  // as montagens desenham telas na placa: no fim do quadro o motor volta a mostrar a composição
+  if (montSujou) { montSujou = false; engine.copyTo(engine.comp.t, engine.W, engine.H); }
   tickAutopilot(now);
 }
 const webcam = new WebcamOut(engine, D);

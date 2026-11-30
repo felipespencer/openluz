@@ -302,9 +302,9 @@ modelo novo Fable 5.2). Primeiro só leitura; conserto depois, com as baterias r
 - [x] 12-20: arestas com os dois projetores ligados — fechado em 2026-11-20: seletor guarda o foco; projetor em pé igual ao Resolume; queda de quadros sem causa; baterias firmes
 - [x] 12-21: Prévia e Composição na forma da composição, vista de todos os projetores (maquete antes) e 0.3.0-beta.4 publicada — fechado em 2026-11-20, beta.4 publicada
 - [ ] 12-22: divisórias entre Composição, Prévia e Projetores e vista Projetores na posição do Windows (pedido de 2026-11-24; maquete antes) — fechado em 2026-11-25, 0.3.0-beta.5 publicada
-- [ ] 12-23: barra de progresso da transição de clipe na camada da grade (pedido de 2026-11-30: "na transição dos clipes preciso de uma barrinha mostrando a transição ali em layers"); maquete antes
-- [ ] 12-24: conta-gotas para pegar a cor do Chroma Key direto da imagem (pedido de 2026-11-30: "nos efeitos de chroma key tem que ter o drop pra eu pegar a cor do croma"); maquete antes, junto com o 12-23
-- [ ] 12-25: coluna da direita só com Composição e Prévia, a Prévia mostrando o que sai nos projetores (pedido de 2026-11-30); maquete antes
+- [x] 12-23: barra de progresso da transição de clipe na camada da grade (pedido de 2026-11-30: "na transição dos clipes preciso de uma barrinha mostrando a transição ali em layers"); maquete antes — fechado em 2026-11-30
+- [x] 12-24: conta-gotas para pegar a cor do Chroma Key direto da imagem (pedido de 2026-11-30: "nos efeitos de chroma key tem que ter o drop pra eu pegar a cor do croma"); maquete antes, junto com o 12-23 — fechado em 2026-11-30
+- [x] 12-25: coluna da direita só com Composição e Prévia, a Prévia mostrando o que sai nos projetores (pedido de 2026-11-30); maquete antes — fechado em 2026-11-30
 - [ ] parado no "risco 1" (decisão do Felipe, 2026-11-14): C2, D, E, F só se ele pedir
 
 ### Phase 13: Porta de entrada

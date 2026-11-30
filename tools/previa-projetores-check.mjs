@@ -68,6 +68,8 @@ try {
   await mouse('mousePressed', d[0], d[1], { buttons: 1, clickCount: 1 }); await mouse('mouseMoved', d[0], d[1] + 80, { buttons: 1 }); await mouse('mouseReleased', d[0], d[1] + 80, { clickCount: 1 }); await wait(500);
   const h1 = await caixa('#outScr'), p1 = await caixa('#prevScr');
   confere('arrastar a divisória para baixo move a divisão entre os dois', h1.h > p1.h + 40, `${Math.round(h0.h)} → ${Math.round(h1.h)} e Prévia ${Math.round(p1.h)}`);
+  const g = await ev(`return ((await window.projDesktop.prefs.get()).sizes || {}).splitPrev;`);
+  confere('a divisão fica guardada nas preferências', g > 0.5, g);
   const d2 = await centro('#splitPrev'); await clica(...d2); await clica(d2[0], d2[1], 2); await wait(400);
   const h2 = await caixa('#outScr'), p2 = await caixa('#prevScr');
   confere('duplo clique volta ao padrão (os dois iguais)', Math.abs(h2.h - p2.h) <= 3, `${Math.round(h2.h)} e ${Math.round(p2.h)}`);
