@@ -1,0 +1,117 @@
+<title>Maquete: Transmitir ao vivo (15-01)</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  :root{ --bg:#0d0d0f; --bg2:#1b1b1e; --bg3:#26272b; --line:#2c2d31; --txt:#e6e6e6; --dim:#9a9ca2; --live:#3fd0b6; --accent:#e2b13c; --rec:#ff3b3b; color-scheme:dark; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--bg); color:var(--txt); font:13px/1.45 system-ui, "Segoe UI", sans-serif; }
+  .pad{ padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+  header{ padding-block:16px 4px; } h1{ font-size:17px; margin:0 0 4px; } header p{ margin:0; color:var(--dim); max-width:920px; }
+  .wrap{ display:flex; gap:24px; flex-wrap:wrap; align-items:flex-start; padding-block:14px 30px; }
+  .barra{ width:100%; display:flex; align-items:center; gap:10px; background:#141518; border:1px solid var(--line); padding:6px 10px; }
+  .barra .logo{ font-weight:800; letter-spacing:.04em; } .barra .logo b{ color:var(--live); } .barra .sp{ flex:1; }
+  .barra button{ height:24px; padding:0 10px; background:var(--bg3); color:var(--txt); border:1px solid #3a3b41; border-radius:3px; }
+  .aovivo{ display:none; align-items:center; gap:6px; color:#fff; background:var(--rec); border-radius:3px; padding:2px 8px; font-weight:700; font-size:12px; }
+  .aovivo.on{ display:inline-flex; } .aovivo i{ width:8px; height:8px; border-radius:50%; background:#fff; animation:pisca 1s steps(2) infinite; } @keyframes pisca{ to{ opacity:.2; } }
+  .dlg{ width:600px; max-width:100%; background:var(--bg2); border:1px solid #3a3b41; box-shadow:0 10px 40px rgba(0,0,0,.5); }
+  .dlg .tit{ padding:8px 12px; background:#141518; border-bottom:1px solid var(--line); font-weight:600; }
+  .sec{ padding:5px 10px; background:#202125; color:var(--dim); font-size:11px; letter-spacing:.06em; text-transform:uppercase; border-top:1px solid var(--line); }
+  .row{ display:grid; grid-template-columns:130px minmax(0,1fr); gap:8px; align-items:center; padding:4px 10px; color:var(--dim); }
+  .row select, .row input[type=text], .row input[type=password]{ height:24px; background:var(--bg3); color:var(--txt); border:1px solid #3a3b41; padding:0 6px; min-width:0; width:100%; }
+  .row .linha{ display:flex; gap:6px; align-items:center; min-width:0; } .row .linha button{ height:24px; padding:0 8px; background:var(--bg3); color:var(--txt); border:1px solid #3a3b41; white-space:nowrap; }
+  .seg{ display:flex; } .seg button{ flex:1; height:26px; background:var(--bg3); color:var(--txt); border:1px solid #3a3b41; cursor:pointer; } .seg button.on{ background:var(--live); color:#06251d; border-color:var(--live); font-weight:600; }
+  .destino .seg button{ height:34px; font-size:13px; }
+  input[type=range]{ width:100%; accent-color:var(--live); }
+  .nota{ color:var(--dim); font-size:11.5px; padding:0 10px 6px 148px; }
+  .ok{ color:var(--live); } .warn{ color:var(--accent); }
+  .pe{ display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px; border-top:1px solid var(--line); }
+  .botao{ height:34px; padding:0 18px; border:0; border-radius:4px; font-weight:700; font-size:14px; cursor:pointer; background:var(--rec); color:#fff; }
+  .botao.parar{ background:#5a2020; }
+  .saude{ font-size:12px; color:var(--dim); } .saude b{ color:var(--txt); font-variant-numeric:tabular-nums; }
+  .side{ max-width:380px; color:var(--dim); } .side h2{ color:var(--accent); font-size:13px; margin:4px 0 6px; } .side ul{ margin:0; padding-left:18px; } .side li{ margin:4px 0; } .side b{ color:var(--txt); }
+  .previa{ width:300px; max-width:100%; background:#000; border:1px solid var(--line); position:relative; margin:4px 10px 8px 148px; }
+  .previa canvas{ display:block; width:100%; height:auto; } .previa span{ position:absolute; left:6px; top:4px; font-size:10px; color:var(--dim); }
+</style>
+<header class="pad">
+  <h1>Transmitir ao vivo (OUTPUT › Transmitir…)</h1>
+  <p>Maquete do que você pediu: escolher se a imagem sai <b>só nos projetores, só na live ou nos dois</b>, a <b>banda de saída</b>, deitado ou em pé para o Instagram, e o som. A imagem e os números aqui são de mentira; aperte <b>Ao vivo</b> para ver como fica no ar.</p>
+</header>
+<div class="pad">
+  <div class="barra"><span class="logo">OPEN<b>LUZ</b></span><span class="sp"></span><span class="aovivo" id="tag"><i></i> AO VIVO <span id="tagT">00:00</span></span><button>● REC</button><button>Abrir saída</button></div>
+  <div class="wrap">
+    <div class="dlg">
+      <div class="tit">Transmitir ao vivo</div>
+      <div class="sec">Para onde sai a imagem</div>
+      <div class="row destino"><span>Destino</span><div class="seg" id="dest"><button>Só projetores</button><button>Só live</button><button class="on">Os dois</button></div></div>
+      <div class="nota" id="destNota">Os projetores continuam como estão e a live sai junto.</div>
+      <div class="sec">Serviço</div>
+      <div class="row"><span>Serviço</span><select id="serv"><option>YouTube</option><option>Instagram (Live Producer)</option><option>Twitch</option><option>Facebook</option><option>Outro (RTMP)</option></select></div>
+      <div class="row"><span>Endereço</span><input type="text" id="url" value="rtmp://a.rtmp.youtube.com/live2"></div>
+      <div class="row"><span>Chave da transmissão</span><div class="linha"><input type="password" value="xxxx-xxxx-xxxx-xxxx-xxxx"><button id="mostra">Mostrar</button></div></div>
+      <div class="nota" id="servNota">Pegue a chave no YouTube Studio › Transmitir ao vivo. Ela fica guardada só neste PC.</div>
+      <div class="sec">Imagem</div>
+      <div class="row"><span>Formato</span><div class="seg" id="fmt"><button class="on">Deitado 16:9</button><button>Em pé 9:16</button></div></div>
+      <div class="row"><span>O que sai</span><select><option>A Composição inteira</option><option>Uma tela da Saída avançada</option><option>Só o meio (recorte em pé)</option></select></div>
+      <div class="previa"><canvas id="cv" width="300" height="169"></canvas><span id="prevTxt">1920×1080</span></div>
+      <div class="row"><span>Resolução</span><div class="seg" id="res"><button class="on">1080p</button><button>720p (PC fraco)</button></div></div>
+      <div class="row"><span>Quadros/s</span><div class="seg"><button class="on">30</button><button>60</button></div></div>
+      <div class="sec">Banda de saída</div>
+      <div class="row"><span>Banda</span><div class="linha"><input type="range" id="banda" min="1.5" max="12" step="0.5" value="6"><b id="bandaV" style="min-width:70px;text-align:right">6,0 Mbps</b></div></div>
+      <div class="row"><span>Sua internet</span><div class="linha"><span id="net" class="ok">upload medido: 18 Mbps</span><button id="testa">Medir de novo</button></div></div>
+      <div class="nota" id="bandaNota">Boa para 1080p a 30 qps. O YouTube recomenda de 4,5 a 9 Mbps.</div>
+      <div class="sec">Som</div>
+      <div class="row"><span>Som</span><div class="seg"><button class="on">Som dos clipes</button><button>Microfone</button><button>Os dois</button><button>Sem som</button></div></div>
+      <div class="sec">Codificar</div>
+      <div class="row"><span>Codificador</span><select><option>Automático (placa NVIDIA, NVENC)</option><option>Processador (mais pesado)</option></select></div>
+      <div class="nota">Pelo chip da placa de vídeo quase não tira força do motor nem dos projetores.</div>
+      <div class="pe">
+        <div class="saude" id="saude">Pronto para entrar ao vivo.</div>
+        <button class="botao" id="aovivo">● Ao vivo</button>
+      </div>
+    </div>
+    <div class="side">
+      <h2>Como funciona</h2>
+      <ul>
+        <li><b>Destino</b> decide para onde a imagem vai: só nos projetores (como hoje), só na live (com os projetores apagados) ou nos dois ao mesmo tempo.</li>
+        <li>A <b>chave</b> de cada serviço fica guardada só neste PC, como as chaves das IAs.</li>
+        <li><b>Em pé 9:16</b> para o Instagram: sai o meio da composição ou uma tela da Saída avançada montada em pé.</li>
+        <li>A <b>banda</b> fica em amarelo se passar do que a sua internet aguenta, ou se for pouca para a resolução.</li>
+        <li>No ar, a barra de cima mostra <b>AO VIVO</b> com o tempo, e a janela mostra a banda real e se perdeu quadros.</li>
+        <li>O Claude também pode começar e parar a live pelo conector, se você quiser.</li>
+      </ul>
+      <p style="margin-top:12px">Responda <b>aprovado</b> ou diga o que muda.</p>
+    </div>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const SERV = { 'YouTube': ['rtmp://a.rtmp.youtube.com/live2', 'Pegue a chave no YouTube Studio › Transmitir ao vivo. Ela fica guardada só neste PC.', [4.5, 9]],
+  'Instagram (Live Producer)': ['rtmps://edgetee-upload.instagram.com:443/rtmp/', 'No Instagram, Criar › Ao vivo › Live Producer mostra o endereço e a chave (mudam a cada live). Use Em pé 9:16.', [2.5, 4.5]],
+  'Twitch': ['rtmp://live.twitch.tv/app', 'A chave fica no painel do criador da Twitch › Transmissão.', [3, 6]],
+  'Facebook': ['rtmps://live-api-s.facebook.com:443/rtmp/', 'No Facebook, Vídeo ao vivo › Software de transmissão mostra a chave.', [3, 6]],
+  'Outro (RTMP)': ['rtmp://', 'Cole o endereço RTMP ou RTMPS do serviço e a chave.', [2, 12]] };
+for (const s of document.querySelectorAll('.seg')) s.addEventListener('click', (e) => { if (e.target.tagName !== 'BUTTON') return; s.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target)); atualiza(); });
+$('serv').onchange = () => { const v = SERV[$('serv').value]; $('url').value = v[0]; $('servNota').textContent = v[1]; if ($('serv').value.startsWith('Instagram')) { [...$('fmt').children].forEach((b, i) => b.classList.toggle('on', i === 1)); } atualiza(); };
+$('banda').oninput = atualiza; $('mostra').onclick = (e) => { const i = e.target.previousElementSibling; i.type = i.type === 'password' ? 'text' : 'password'; e.target.textContent = i.type === 'password' ? 'Mostrar' : 'Esconder'; };
+$('testa').onclick = () => { $('net').textContent = 'medindo…'; setTimeout(() => { $('net').textContent = 'upload medido: ' + (14 + Math.round(Math.random() * 8)) + ' Mbps'; }, 900); };
+const sel = (id) => [...$(id).children].findIndex(b => b.classList.contains('on'));
+function atualiza() {
+  const d = sel('dest'); $('destNota').textContent = ['Sem live: igual a hoje.', 'Os projetores ficam apagados e só a live recebe a imagem.', 'Os projetores continuam como estão e a live sai junto.'][d];
+  const b = +$('banda').value, [lo, hi] = SERV[$('serv').value][2], p720 = sel('res') === 1; $('bandaV').textContent = b.toFixed(1).replace('.', ',') + ' Mbps';
+  const pouco = b < (p720 ? lo * 0.6 : lo), demais = b > 14 * 0.75;
+  $('bandaNota').textContent = demais ? 'Perto do limite da sua internet: a live pode travar. Baixe a banda.' : pouco ? 'Pouca banda para ' + (p720 ? '720p' : '1080p') + ': a imagem fica borrada nos movimentos.' : 'Boa para ' + (p720 ? '720p' : '1080p') + '. O serviço recomenda de ' + lo.toString().replace('.', ',') + ' a ' + hi + ' Mbps.';
+  $('bandaNota').className = 'nota ' + (pouco || demais ? 'warn' : '');
+  const pe = sel('fmt') === 1, cv = $('cv'); cv.width = pe ? 169 : 300; cv.height = pe ? 300 : 169; cv.style.width = pe ? '169px' : '300px'; $('prevTxt').textContent = pe ? (p720 ? '720×1280' : '1080×1920') : (p720 ? '1280×720' : '1920×1080');
+}
+let t0 = 0, vivo = false;
+$('aovivo').onclick = () => { vivo = !vivo; t0 = performance.now(); $('tag').classList.toggle('on', vivo); $('aovivo').textContent = vivo ? '■ Parar a live' : '● Ao vivo'; $('aovivo').classList.toggle('parar', vivo); if (!vivo) $('saude').textContent = 'Live encerrada.'; };
+function quadro(t) {
+  const cv = $('cv'), g = cv.getContext('2d'), w = cv.width, h = cv.height, gr = g.createLinearGradient(0, 0, w, h);
+  gr.addColorStop(0, '#1b0b3a'); gr.addColorStop(1, '#0a3a4a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#3fd0b6'; g.lineWidth = 3; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(w / 2, h / 2, (i * 18 + t / 30) % (Math.max(w, h) / 1.5), 0, 7); g.stroke(); }
+  g.fillStyle = '#fff'; g.font = '700 ' + Math.round(Math.min(w, h) / 6) + 'px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('OPENLUZ', w / 2, h / 2);
+  if (vivo) { const s = Math.floor((t - t0) / 1000), mm = String(Math.floor(s / 60)).padStart(2, '0'), ss = String(s % 60).padStart(2, '0'); $('tagT').textContent = mm + ':' + ss;
+    $('saude').innerHTML = 'No ar há <b>' + mm + ':' + ss + '</b> · saindo <b>' + (+$('banda').value - 0.2 + Math.random() * 0.4).toFixed(1).replace('.', ',') + ' Mbps</b> · <b>0</b> quadros perdidos · motor <b>30 qps</b>'; }
+  requestAnimationFrame(quadro);
+}
+atualiza(); requestAnimationFrame(quadro);
+</script>
