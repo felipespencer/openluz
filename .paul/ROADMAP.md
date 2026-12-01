@@ -102,7 +102,7 @@ sem biblioteca pesada vs. modelo ONNX; como alinhar a foto ao quadro do projetor
 - [x] 01-01: maquete `automape-mockup.html` com o fatiamento da foto funcionando; aprovação do Felipe
 - [x] 01-02: REC vira clipe (botão REC na barra; a gravação entra na grade) — pedido de 2026-10-22, feito antes do Automape no programa
 - [x] 01-03: `app/automape.js` + Saída › Automape… + botão na Saída avançada + malha projetada + editor + máscaras e slices de verdade; selftest e verificação por CDP
-- [ ] 01-04: IA em fotos novas (SAM local em ONNX ou Claude) e MCP do OpenLuz (servidor MCP exposto pelo programa: ler foto, criar slices/máscaras, mexer na composição) para o Claude e outros agentes operarem o programa; o Automape vira uma ferramenta dele (pedido de 2026-10-21, a confirmar)
+- [ ] 01-04: IA em fotos novas (SAM local em ONNX ou Claude) e o Automape como ferramenta do conector da Fase 16 (o MCP passou para lá em 2026-11-30) (pedido de 2026-10-21, a confirmar)
 - [ ] 01-05: IA de profundidade na foto (modelo monocular em ONNX, como o "tirar o fundo"): separar superfícies por profundidade e prévia 3D do mapeamento (pedido de 2026-10-21, a confirmar)
 
 ### Phase 2: Efeitos do Resolume
@@ -336,6 +336,18 @@ modelo novo Fable 5.2). Primeiro só leitura; conserto depois, com as baterias r
 
 **Plans:**
 - [ ] 15-01: maquete do Saída › Transmitir (serviço, chave, formato, som, botão Ao vivo) e aprovação antes de construir
+
+### Phase 16: Conector para IAs
+
+**Goal:** o OpenLuz vira uma ferramenta que o Claude e outras IAs operam: um conector (servidor MCP exposto pelo programa,
+na máquina do usuário) para ler o estado (camadas, clipes, telas, efeitos), pôr clipes no ar, mexer em efeitos e misturas,
+montar slices e máscaras, ler a foto do Automape e tirar print da Composição. Pedido do Felipe em 2026-11-30: "quero depois
+criar um conector no openluz pra claude e pras outras ias". Absorve a parte de MCP que estava no 01-04.
+**Depends on:** nada técnico (ordem do Felipe: "depois")
+**Research:** Likely (MCP por stdio ou HTTP local a partir do Electron; quem pode ligar, com permissão; o que expor sem travar o show)
+
+**Plans:**
+- [ ] 16-01: desenho do conector (ferramentas, permissões, como ligar no Claude e em outras IAs) e maquete antes de construir
 
 ## Ideias para um marco futuro
 

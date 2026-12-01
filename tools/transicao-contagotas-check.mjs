@@ -59,6 +59,10 @@ try {
   const kh = await ev(`return S.layers[${li}].fx[0].params.keyhue;`);
   confere('clicar no verde da Composição põe a Matiz da chave no verde (1/3)', Math.abs(kh - 1 / 3) < 0.02, kh.toFixed(3));
   confere('a mira desarma depois de pegar', !(await ev(`return document.body.classList.contains('gota');`)));
+  // segunda vez: a chave já tira o verde da tela; o conta-gotas tem de ler a imagem antes da chave e pegar o verde de novo
+  await clica(...await posGota(0)); await clica(...await posVerde()); await new Promise(r => setTimeout(r, 400));
+  const kh2 = await ev(`return { kh: S.layers[${li}].fx[0].params.keyhue, by: S.layers[${li}].fx[0].bypass };`);
+  confere('pegar de novo, com o verde já tirado pela chave, ainda pega o verde', Math.abs(kh2.kh - 1 / 3) < 0.02 && kh2.by === false, JSON.stringify(kh2));
   // Esc cancela
   pgota = await posGota(0); await clica(...pgota); await tecla('Escape', 'Escape');
   const ainda = await ev(`return { gota: document.body.classList.contains('gota'), on: S.layers[${li}].on, kh: S.layers[${li}].fx[0].params.keyhue };`);

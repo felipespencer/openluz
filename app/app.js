@@ -135,12 +135,14 @@ $('compInfo').textContent = COMP_W + '×' + COMP_H;
 
 // conta-gotas (12-24, maquete aprovada): armado por um botão do painel, o próximo clique na Prévia ou na Composição
 // pega a cor (média de 5 × 5 pixels do quadro) e devolve "#rrggbb"; Esc ou clicar de novo no botão cancela
-let gota = null;
-function pegarCor(onPick) {
+// desligar(): tira a chave do ar enquanto lê (a cor tem de vir da imagem antes da chave, senão o segundo clique pega o
+// que ficou no lugar do verde) e devolve a função que religa
+let gota = null, gotaDesl = null;
+function pegarCor(onPick, desligar) {
   if (gota) { fimGota(); return false; }
-  gota = onPick; document.body.classList.add('gota'); toast('Conta-gotas: clique na cor na Prévia ou na Composição. Esc cancela.'); return true;
+  gota = onPick; gotaDesl = desligar || null; document.body.classList.add('gota'); toast('Conta-gotas: clique na cor na Prévia ou na Composição. Esc cancela.'); return true;
 }
-function fimGota() { gota = null; document.body.classList.remove('gota'); }
+function fimGota() { gota = null; gotaDesl = null; document.body.classList.remove('gota'); }
 for (const id of ['outScr', 'prevScr']) $(id).addEventListener('pointerdown', (e) => {
   if (!gota || e.button !== 0) return;
   const cv = $(id).querySelector($(id).classList.contains('montado') ? '.mont canvas' : 'canvas'); if (!cv) return;
@@ -149,10 +151,15 @@ for (const id of ['outScr', 'prevScr']) $(id).addEventListener('pointerdown', (e
   const r = cv.getBoundingClientRect(), s = Math.min(r.width / cv.width, r.height / cv.height), ox = r.left + (r.width - cv.width * s) / 2, oy = r.top + (r.height - cv.height * s) / 2;
   const x = Math.round((e.clientX - ox) / s), y = Math.round((e.clientY - oy) / s);
   if (x < 0 || y < 0 || x >= cv.width || y >= cv.height) return;
-  const d = cv.getContext('2d').getImageData(Math.max(0, x - 2), Math.max(0, y - 2), 5, 5).data; let rr = 0, gg = 0, bb = 0, n = 0;
-  for (let i = 0; i < d.length; i += 4) { rr += d[i]; gg += d[i + 1]; bb += d[i + 2]; n++; }
-  const hex = '#' + [rr, gg, bb].map(v => Math.round(v / n).toString(16).padStart(2, '0')).join('');
-  const f = gota; fimGota(); f(hex); toast('Cor pega: ' + hex.toUpperCase());
+  const f = gota, religa = gotaDesl ? gotaDesl() : null; fimGota();
+  const le = () => {
+    const d = cv.getContext('2d').getImageData(Math.max(0, x - 2), Math.max(0, y - 2), 5, 5).data; let rr = 0, gg = 0, bb = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) { rr += d[i]; gg += d[i + 1]; bb += d[i + 2]; n++; }
+    const hex = '#' + [rr, gg, bb].map(v => Math.round(v / n).toString(16).padStart(2, '0')).join('');
+    if (religa) religa(); f(hex); toast('Cor pega: ' + hex.toUpperCase());
+  };
+  if (!religa) return le();
+  let q = 0; const espera = () => { if (++q < 6) requestAnimationFrame(espera); else le(); }; requestAnimationFrame(espera);   // a chave sai do ar por alguns quadros
 }, true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && gota) { e.preventDefault(); e.stopPropagation(); fimGota(); toast('Conta-gotas cancelado'); } }, true);
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2200); }
@@ -805,7 +812,7 @@ function render() {
       fd.ondblclick = (e) => { e.stopPropagation(); set(1); show(); if (li === state.selLayer) panels.render(); };
       return fd;
     };
-    const temSom = L.clips.some(c => c && c.kind === 'video' && c.wave);
+    const temSom = L.clips.some(c => c && c.kind === 'video' && c.wave && !(c.audio && c.audio.off));
     const faders = el('div', 'faders');
     faders.append(
       vfader('m', 'M', 'Master da camada: multiplica a opacidade', () => L.master ?? 1, v => { L.master = v; }),
@@ -846,7 +853,7 @@ function render() {
       cell.dataset.layer = li; cell.dataset.col = c;
       if (clip) {
         const th = el('div', 'th'); if (clip.thumb) th.style.backgroundImage = 'url("' + clip.thumb + '")'; else if (clip.kind === 'source') th.textContent = '∿';
-        if (clip.wave) th.style.backgroundImage = 'url("' + clip.wave + '"), ' + th.style.backgroundImage;   // onda do áudio por cima, como no Resolume
+        if (clip.wave && !(clip.audio && clip.audio.off)) th.style.backgroundImage = 'url("' + clip.wave + '"), ' + th.style.backgroundImage;   // onda do áudio por cima, como no Resolume
         const nm = el('div', 'nm', (clip.kind === 'video' || clip.kind === 'image') ? clip.name.replace(/\.[a-z0-9]{2,4}$/i, '') : clip.name);   // o Resolume mostra o nome sem a extensão
         cell.append(th, nm);
         cell.title = clip.kind === 'laser' ? clip.name + ' · laser' : clip.name + ' · ' + clip.w + '×' + clip.h;
@@ -1866,7 +1873,7 @@ function frame() {
   { const s = selectedCell(); if (s && s.clip.kind === 'video' && liveClip(s.L) !== s.clip) C.tickTransport(s.clip, dt, layerSpeed(s.L)); }
   for (const L of clearAfterOnce.splice(0)) eject(state.layers.indexOf(L));   // Play Once & Clear: acabou, a camada sai do ar
   // A (volume da camada): o ganho de cada clipe que toca na camada segue o fader
-  for (const L of state.layers) for (const c of [liveClip(L), L.prev && L.prev.clip]) if (c && c.gainNode && c._lv !== (L.volume ?? 1)) { c._lv = L.volume ?? 1; audio.apply(c); }
+  for (const L of state.layers) for (const c of [liveClip(L), L.prev && L.prev.clip]) if (c && c.gainNode && (c._lv !== (L.volume ?? 1) || c._mudo !== !!(c.audio.mute || c.audio.off))) { c._lv = L.volume ?? 1; audio.apply(c); }
   tickXfade(now); tickTransBars(now);
   panels.tick();
   // taxa de quadros da composição: desenha só quando passou 1/fps

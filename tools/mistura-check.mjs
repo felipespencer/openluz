@@ -1,7 +1,8 @@
 // Modos de mistura entre camadas (plano 02-14), no programa de verdade e com os projetores ligados:
 // - escolher o modo pelos botões "Rápidos" do painel da camada, com clique de verdade (CDP Input), muda o modo da camada;
 // - a cor de pontos conhecidos bate com a foto do Resolume 7.29 (tools/compare/saida/mix/R-*.png, sondas/mistura.py);
-// - em 100 % os modos tipo Photoshop saem iguais ao Alpha (no Resolume também), e os "50" seguem misturando;
+// - na camada a mistura é cheia em 100 % (decisão do Felipe, 2026-11-30): o fader em k bate com a foto "50" (ou, nos
+//   modos sem "50", 100 % bate com a foto do Resolume em 50 %);
 // - grupo com modo de mistura e transição entre clipes com modo usam a conta certa;
 // - com as saídas abertas nos projetores o motor segue perto de 30 qps e as saídas mostram a imagem.
 // Programa recém-aberto: node tools/compare/abre-dev.mjs 9333.   Uso: node tools/mistura-check.mjs
@@ -42,30 +43,33 @@ try {
   confere('o painel da camada mostra os botões Rápidos da mistura', !!pb);
   if (pb) { await clica(...pb); }
   confere('clique de verdade em Add muda o modo da camada', await ev(`return S.layers[${top}].blend;`) === 'add', await ev(`return S.layers[${top}].blend;`));
-  // em 50 % o Add do Resolume clareia; nas fotos medidas, igual
-  for (const op of [0.5, 0.25, 1]) {
+  // na camada a mistura é cheia em 100 %: Add em k = foto do "50 Add" do Resolume em k
+  for (const op of [1, 0.5, 0.25]) {
     await ev(`S.layers[${top}].opacity = ${op}; return 1;`);
-    const r = fotoR(`Add-${op}`), o = await lePontos();
-    confere(`Add em ${op * 100} % igual ao Resolume nos pontos de prova`, r && dif(r, o) <= 2, r ? 'maior diferença ' + dif(r, o) : 'sem foto do Resolume');
+    const r = fotoR(`50_Add-${op}`), o = await lePontos();
+    confere(`Add em ${op * 100} % mistura no fader inteiro`, r && dif(r, o) <= 2, r ? 'maior diferença ' + dif(r, o) : 'sem foto do Resolume');
   }
+  await ev(`S.layers[${top}].opacity = 1; return 1;`);
   const alpha1 = fotoR('Alpha-1'), add1 = await lePontos();
-  confere('Add em 100 % sai igual ao Alpha (como no Resolume)', alpha1 && dif(alpha1, add1) <= 2);
+  confere('Add em 100 % NÃO sai igual ao Alpha', alpha1 && dif(alpha1, add1) > 40, alpha1 ? dif(alpha1, add1) : 'sem foto');
   pb = await posBotao('Mult'); if (pb) await clica(...pb);
   confere('clique em Mult muda para Multiply', await ev(`return S.layers[${top}].blend;`) === 'multiply');
-  await ev(`S.layers[${top}].opacity = 0.5; return 1;`);
+  await ev(`S.layers[${top}].opacity = 1; return 1;`);
   let r = fotoR('Multiply-0.5'), o = await lePontos();
-  confere('Multiply em 50 % igual ao Resolume', r && dif(r, o) <= 2, r ? 'maior diferença ' + dif(r, o) : 'sem foto');
-  // os demais modos medidos, pelo estado (a lista é longa demais para clicar um a um)
-  const medidos = { screen: 'Screen', overlay: 'Overlay', subtract: 'Subtract', lighten: 'Lighten', darken: 'Darken', difference: 'Difference', add50: '50_Add', multiply50: '50_Multiply', softlight: 'Soft_Light', hardlight: 'Hard_Light', lumakey: 'Luma_Key', lumakeyi: 'Luma_Key_I', blackandwhite: 'BandW', rgb: 'RGB', tocolor: 'to_Color', toblack: 'to_Black' };
-  for (const [idm, nomeR] of Object.entries(medidos)) for (const op of [1, 0.5]) {
+  confere('Multiply em 100 % é o Multiply cheio', r && dif(r, o) <= 2, r ? 'maior diferença ' + dif(r, o) : 'sem foto');
+  // os demais modos medidos, pelo estado (a lista é longa demais para clicar um a um): [foto do Resolume, opacidade nossa]
+  const cheios = { screen: 'Screen', overlay: 'Overlay', subtract: 'Subtract', lighten: 'Lighten', darken: 'Darken', difference: 'Difference', softlight: 'Soft_Light', hardlight: 'Hard_Light', blackandwhite: 'BandW', rgb: null };
+  const casos = Object.entries(cheios).filter(([, f]) => f).map(([idm, f]) => [idm, f, 1, `${f}-0.5`]);
+  for (const [idm, f] of [['add50', '50_Add'], ['multiply50', '50_Multiply'], ['lumakey', 'Luma_Key'], ['lumakeyi', 'Luma_Key_I'], ['rgb', 'RGB'], ['tocolor', 'to_Color'], ['toblack', 'to_Black']]) for (const op of [1, 0.5]) casos.push([idm, f, op, `${f}-${op}`]);
+  for (const [idm, nomeR, op, foto] of casos) {
     await ev(`const L = S.layers[${top}]; L.blend = ${JSON.stringify(idm)}; L.blendOpt = { color: '#000000' }; L.opacity = ${op}; return 1;`);
-    r = fotoR(`${nomeR}-${op}`); o = await lePontos();
-    confere(`${nomeR.replace(/_/g, ' ')} em ${op * 100} % igual ao Resolume`, r && dif(r, o) <= 2, r ? 'maior diferença ' + dif(r, o) : 'sem foto');
+    r = fotoR(foto); o = await lePontos();
+    confere(`${nomeR.replace(/_/g, ' ')} em ${op * 100} % igual à foto ${foto}`, r && dif(r, o) <= 2, r ? 'maior diferença ' + dif(r, o) : 'sem foto');
   }
   // grupo: a camada de cima num grupo com Add em 50 % e a camada em Alpha 100 % = Add em 50 %
-  await ev(`const L = S.layers[${top}]; L.blend = 'alpha'; L.opacity = 1; const g = P.newGroup(${top}); g.blend = 'add'; g.opacity = 0.5; P.render(); await W(400); return 1;`);
+  await ev(`const L = S.layers[${top}]; L.blend = 'alpha'; L.opacity = 1; const g = P.newGroup(${top}); g.blend = 'add'; g.opacity = 1; P.render(); await W(400); return 1;`);
   r = fotoR('Add-0.5'); o = await lePontos();
-  confere('grupo com Add em 50 % mistura como a camada', r && dif(r, o) <= 2, r ? 'maior diferença ' + dif(r, o) : 'sem foto');
+  confere('grupo com Add em 100 % mistura como a camada', r && dif(r, o) <= 2, r ? 'maior diferença ' + dif(r, o) : 'sem foto');
   await ev(`const L = S.layers[${top}]; P.removeGroup(S.groups.find(g => g.id === L.group)); P.render(); await W(300); return 1;`);
   // transição: do clipe mixB para ele mesmo em outra coluna, modo Add, parada na metade (k = 0,5)
   const tr = await ev(`const L = S.layers[${top}]; L.blend = 'alpha'; L.opacity = 1;

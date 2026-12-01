@@ -241,7 +241,7 @@ export class Panels {
       P.appendChild(this.pnum('Opacidade', def.name + ' · Opacidade|Quanto do efeito entra: 0 % é a imagem sem o efeito.', Math.round((f.opacity ?? 1) * 100), { min: 0, max: 100, step: 1, unit: ' %', bar: true, reset: 100 }, v => { f.opacity = v / 100; }));
       if (def.presets) P.appendChild(this.pselect('Preset', def.name + ' · Preset|Conjuntos de valores prontos, os mesmos do Resolume. Escolher um troca todos os controles abaixo.', [['', '—'], ...def.presets.map(x => [x.name, x.name])], f.preset || '', v => { const pr = def.presets.find(x => x.name === v); if (pr) { for (const p of def.params) f.params[p.key] = pr.params[p.key] ?? p.def; } f.preset = v; this.render(); }));
       if (def.lut) this.lutRow(P, f, def);
-      for (const p of def.params) { this.paramRows(P, f, p, def.name + ' · ' + p.label + '|' + def.desc); if (def.id === 'chromakey' && p.key === 'keyhue') P.appendChild(this.gotaRow('a matiz da chave', v => { f.params.keyhue = matizHex(v); this.render(); })); }
+      for (const p of def.params) { this.paramRows(P, f, p, def.name + ' · ' + p.label + '|' + def.desc); if (def.id === 'chromakey' && p.key === 'keyhue') P.appendChild(this.gotaRow('a matiz da chave', v => { f.params.keyhue = matizHex(v); this.render(); }, () => { const b = f.bypass; f.bypass = true; return () => { f.bypass = b; }; })); }
     });
     const dz = el('div', 'dropzone', list.length ? 'Solte outro efeito aqui' : 'Solte um efeito aqui'); dz.dataset.help = 'Soltar efeito|Arraste do painel Efeitos.';
     dz.ondragover = (e) => { const d = this.ctx.drag(); if (d && d.effect) { e.preventDefault(); dz.classList.add('over'); } };
@@ -280,15 +280,15 @@ export class Panels {
   }
   // parâmetros que alguns modos de mistura/transição têm: cor (to Color) e suavidade (Luma Key, Dissolve, Wipe…)
   // linha do conta-gotas (12-24): o botão arma, o próximo clique na Prévia ou na Composição devolve a cor
-  gotaRow(o_que, set) {
+  gotaRow(o_que, set, desligar) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'gotaBtn'; b.title = 'Conta-gotas: clique aqui e depois na imagem (Esc cancela)';
     b.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10.5 2.5l3 3-1.6 1.6-3-3zM9.4 5.1L3 11.5V13h1.5l6.4-6.4"/></svg><span>Pegar na imagem</span>';
-    b.onclick = () => { const armou = this.ctx.pegarCor((hex) => { this.ctx.markUndo && this.ctx.markUndo(); set(hex); }); b.classList.toggle('on', !!armou); };
+    b.onclick = () => { const armou = this.ctx.pegarCor((hex) => { this.ctx.markUndo && this.ctx.markUndo(); set(hex); }, desligar); b.classList.toggle('on', !!armou); };
     return this.prow('Conta-gotas', 'Conta-gotas|Pega ' + o_que + ' clicando na Prévia ou na Composição (média de 5 × 5 pixels). Esc cancela.', b);
   }
-  mixerOptRows(P, modeId, opt, what) {
+  mixerOptRows(P, modeId, opt, what, dono) {
     const m = mixerById(modeId);
-    if (m.color) P.appendChild(this.gotaRow('a cor ' + what, v => { opt.color = v; this.render(); }));
+    if (m.color) P.appendChild(this.gotaRow('a cor ' + what, v => { opt.color = v; this.render(); }, m.id === 'chromakey' && dono ? () => { const b = dono.blend; dono.blend = 'alpha'; return () => { dono.blend = b; }; } : null));
     if (m.color) P.appendChild(this.pcolor('Cor', 'Cor ' + what + (m.id === 'chromakey' ? '|A cor que some da camada (o verde ou o azul do fundo).' : '|A cor pela qual o modo "' + m.name + '" passa.'), mixerColor(m.id, opt), v => { opt.color = v; }));
     if (m.smooth) P.appendChild(this.pnum('Suavidade', 'Suavidade ' + what + '|Borda macia do modo "' + m.name + '".', Math.round(mixerSmooth(m.id, opt) * 100), { min: 0, max: 100, step: 1, unit: ' %', bar: true, reset: Math.round((m.defSmooth ?? 0.1) * 100) }, v => { opt.smooth = v / 100; }));
     if (m.expo) P.appendChild(this.pseg('Exposição', 'Exposição ' + what + '|Ligada: a cor entra como um clarão por cima do fader comum (padrão do Resolume). Desligada: a imagem vai até a cor chapada e volta.', [['1', 'Ligada'], ['0', 'Desligada']], mixerExpo(opt) ? '1' : '0', v => { opt.expo = v === '1'; }));
@@ -303,7 +303,7 @@ export class Panels {
     P.appendChild(this.phead('Vídeo', 'Vídeo|Como a camada entra na composição.'));
     P.appendChild(this.pselect('Mistura', 'Mistura|Como a camada entra sobre o que está embaixo, com os modos do Resolume. Até 50 % do fader a camada mistura; de 50 a 100 % vai ficando normal por cima. Os modos "50" misturam no fader inteiro.', MIXER_OPTS, L.blend === 'normal' ? 'alpha' : L.blend, v => { L.blend = v; }));
     P.appendChild(this.pseg('Rápidos', 'Rápidos|Cinco modos de mistura a um clique; a lista acima tem todos os outros.', [['alpha', 'Alpha'], ['add', 'Add'], ['multiply', 'Mult'], ['screen', 'Screen'], ['overlay', 'Over']], L.blend === 'normal' ? 'alpha' : L.blend, v => { L.blend = v; }));
-    this.mixerOptRows(P, L.blend, L.blendOpt || (L.blendOpt = MIXER_OPT()), 'da mistura');
+    this.mixerOptRows(P, L.blend, L.blendOpt || (L.blendOpt = MIXER_OPT()), 'da mistura', L);
     P.appendChild(this.pselect('Bus', 'Bus do crossfader|A ou B: o crossfader embaixo da grade esmaece entre os dois lados. Nenhum: a camada não entra no crossfader.', [['', 'Nenhum'], ['A', 'A'], ['B', 'B']], L.bus || '', v => { L.bus = v || null; }));
     P.appendChild(this.pselect('Grupo', 'Grupo|Em que grupo a camada está. Grupos juntam camadas vizinhas numa só, com opacidade, mistura e efeitos próprios.', [['', 'Nenhum'], ...S.groups.map(g => [String(g.id), g.name])], L.group != null ? String(L.group) : '', v => this.ctx.setLayerGroup(S.selLayer, v ? +v : null)));
     P.appendChild(this.prow('Largura', '', el('span', 'pinfo', String(this.ctx.engine.W))));
@@ -325,7 +325,7 @@ export class Panels {
     P.appendChild(this.pnum('Velocidade', 'Velocidade|Multiplica a velocidade dos vídeos das camadas do grupo.', g.speed, { min: 0.1, max: 4, step: 0.05, dec: 2, unit: 'x', bar: true, reset: 1 }, v => { g.speed = v; this.ctx.applySpeed(); }));
     P.appendChild(this.phead('Vídeo', 'Vídeo|Como o grupo entra na composição.'));
     P.appendChild(this.pselect('Mistura', 'Mistura do grupo|Os mesmos modos da camada.', MIXER_OPTS, g.blend || 'alpha', v => { g.blend = v; }));
-    this.mixerOptRows(P, g.blend, g.blendOpt || (g.blendOpt = MIXER_OPT()), 'da mistura');
+    this.mixerOptRows(P, g.blend, g.blendOpt || (g.blendOpt = MIXER_OPT()), 'da mistura', g);
     P.appendChild(this.pselect('Bus', 'Bus do crossfader|A ou B: o grupo inteiro entra no crossfader.', [['', 'Nenhum'], ['A', 'A'], ['B', 'B']], g.bus || '', v => { g.bus = v || null; }));
     P.appendChild(this.prow('Camadas', '', el('span', 'pinfo', S.layers.filter(L => L.group === g.id).map(L => L.name).join(', ') || 'nenhuma')));
     this.transformRows(P, g.transform || (g.transform = { x: 0, y: 0, scale: 1, rot: 0 }), ' do grupo');
@@ -464,7 +464,11 @@ export class Panels {
   }
   audioRows(P, clip) {
     const a = clip.audio, hms = (x) => { x = Math.max(0, x || 0); return String(Math.floor(x / 3600)).padStart(2, '0') + ':' + String(Math.floor(x / 60) % 60).padStart(2, '0') + ':' + (x % 60).toFixed(3).padStart(6, '0'); };
-    P.appendChild(this.track('aud', 'Áudio', 'Áudio|O som do arquivo: volume, pan, mudo e os efeitos de áudio.', clip.name, ['Áudio' + (clip.wave ? '' : ' · sem onda (arquivo sem som ou grande demais)'), hms(clip.dur)], clip.wave));
+    // ✕ na faixa, como no Resolume: tira o som do clipe (o arquivo não muda); o botão abaixo ou Ctrl+Z trazem de volta
+    const som = (off) => { a.off = off; applyAudio(clip); if (this.ctx.renderGrid) this.ctx.renderGrid(); else this.render(); };
+    const x = el('button', 'hx', '✕'); x.type = 'button'; x.dataset.k = 'tirarSom'; x.title = 'Tirar o áudio deste clipe (Ctrl+Z desfaz)'; x.onclick = (e) => { e.stopPropagation(); som(true); };
+    P.appendChild(this.track('aud', 'Áudio', 'Áudio|O som do arquivo: volume, pan, mudo e os efeitos de áudio.', clip.name, [a.off ? 'Áudio removido deste clipe' : 'Áudio' + (clip.wave ? '' : ' · sem onda (arquivo sem som ou grande demais)'), hms(clip.dur)], a.off ? '' : clip.wave, a.off ? [] : [x]));
+    if (a.off) { P.appendChild(this.pbutton('Trazer o áudio de volta', 'Trazer o áudio de volta|O clipe volta a tocar o som do arquivo, com o volume, o pan e os efeitos de antes.', () => som(false))); return; }
     this.animRow(P, this.pnum('Volume', 'Volume|', Math.round(a.vol * 100), { min: 0, max: 100, step: 1, unit: ' %', bar: true, reset: 100 }, v2 => { a.vol = v2 / 100; applyAudio(clip); }), 'Volume', clip, '@vol', { min: 0, max: 100, step: 1, unit: ' %' });
     P.appendChild(this.pnum('Pan', 'Pan|Esquerda −100, direita 100.', Math.round(a.pan * 100), { min: -100, max: 100, step: 1, bar: true, reset: 0 }, v2 => { a.pan = v2 / 100; applyAudio(clip); }));
     P.appendChild(this.pcheck('Mudo', 'Mudo|', a.mute, v2 => { a.mute = v2; applyAudio(clip); }, a.mute ? 'sem som' : 'com som'));

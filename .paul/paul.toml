@@ -21,9 +21,9 @@ status = "in_progress"
 plans_completed = 10
 
 [loop]
-position = "IDLE"
-plan = "12-25"
-plan_path = "phases/12-revisao-geral/12-25-PLAN.md"
+position = "PLAN"
+plan = "02-15"
+plan_path = "phases/02-efeitos-do-resolume/02-15-PLAN.md"
 
 [satellite]
 groom = true

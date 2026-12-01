@@ -1,9 +1,10 @@
 // Misturas e transições, do jeito do Resolume: a mesma lista serve para misturar a camada com o
 // que está embaixo (fader de opacidade) e para a transição entre dois clipes da mesma camada
 // (o fader corre de 0 a 100 % na duração). Comportamento copiado do que se vê no Resolume:
-//   - de 0 a 50 % a camada entra misturando (Add, Multiply, Screen…); de 50 a 100 % a mistura
-//     vai virando "camada normal por cima" ou, numa transição, só o clipe novo;
-//   - as versões "50" misturam no fader inteiro e nunca viram "normal por cima";
+//   - na CAMADA a mistura é cheia em 100 % do fader (decisão do Felipe, 2026-11-30; o Resolume 7.29 medido no 02-14
+//     usa as duas metades também na camada);
+//   - na TRANSIÇÃO, de 0 a 50 % o clipe novo entra misturando (Add, Multiply, Screen…) e de 50 a 100 % fica só ele;
+//   - as versões "50" misturam no fader inteiro também na transição;
 //   - onde um dos lados é transparente, mostra o outro; só mistura onde os dois existem.
 // A entrada A é o que está embaixo (ou o clipe antigo), B a camada (ou o clipe novo); as duas
 // vêm premultiplicadas, e a saída também. O código GLSL é nosso.
@@ -105,7 +106,7 @@ float post50(float k){ return max(0.0, (k - 0.5) * 2.0); }
 vec4 psMixer(vec4 A, vec4 B, vec4 blend, float amount){ vec4 r = mix(A, blend, B.a); r = mix(B, r, A.a); return mix(A, r, amount); }
 vec4 psBlend(vec4 A, vec4 B, vec3 rgb){ float a = A.a + B.a - A.a * B.a; return vec4(clamp(rgb, 0.0, 1.0) * a, a); }
 // as duas metades: até 50 % mistura, de 50 a 100 % vai para o fim
-vec4 halves(vec4 A, vec4 B, vec4 blend, float k){ return mix(psMixer(A, B, blend, pre50(k)), fim(A, B), post50(k)); }
+vec4 halves(vec4 A, vec4 B, vec4 blend, float k){ if (uTrans == 0) return psMixer(A, B, blend, k); return mix(psMixer(A, B, blend, pre50(k)), fim(A, B), post50(k)); }
 vec3 ovl(vec3 A, vec3 B){ return mix(2.0 * A * B, 1.0 - 2.0 * (1.0 - A) * (1.0 - B), step(0.5, A)); }
 // Soft Light na forma do Resolume (pegtop): B acima de 0,5 clareia como Screen com (B − 0,5), abaixo escurece por (B + 0,5)
 vec3 sl(vec3 A, vec3 B){ return clamp(mix(A * (B + 0.5), 1.0 - (1.0 - A) * (1.5 - B), step(0.5001, B)), 0.0, 1.0); }
@@ -116,7 +117,7 @@ ${PS_FAMILY}
 // 50 Distance: quanto mais o vermelho e o verde dos dois coincidem (raiz do produto escalar), mais fica o de baixo
 vec4 mx_distance50(vec4 A, vec4 B, float k, vec2 uv){ float t = clamp(sqrt(max(dot(A.rg, B.rg), 0.0)), 0.0, 1.0); return mix(A, mix(B, A, t), k); }
 // Black and White: a média dos dois sem cor (o maior canal da média), sem a regra de transparência do Photoshop
-vec4 mx_blackandwhite(vec4 A, vec4 B, float k, vec2 uv){ float al = A.a + B.a - A.a * B.a; vec3 m = (un(A) + un(B)) * 0.5; float v = max(m.r, max(m.g, m.b)); return mix(mix(A, vec4(vec3(v) * al, al), pre50(k)), fim(A, B), post50(k)); }
+vec4 mx_blackandwhite(vec4 A, vec4 B, float k, vec2 uv){ float al = A.a + B.a - A.a * B.a; vec3 m = (un(A) + un(B)) * 0.5; float v = max(m.r, max(m.g, m.b)); vec4 bw = vec4(vec3(v) * al, al); if (uTrans == 0) return mix(A, bw, k); return mix(mix(A, bw, pre50(k)), fim(A, B), post50(k)); }
 // Luma Key: a camada só aparece onde 1 − brilho dela fica abaixo do fader (o escuro some primeiro); na transição o antigo sai pelo brilho na segunda metade
 float corteLuma(float lum, float nivel){ return uSmooth > 0.0 ? smoothstep(max(0.0, lum - uSmooth), min(1.0, lum + uSmooth), nivel) : (lum >= nivel ? 0.0 : 1.0); }
 vec4 saiPorLuma(vec4 A, float k){ if (uTrans == 0) return A; float nivel = (1.0 - post50(k)) * 1.00001; return A * corteLuma(1.0 - lumR(A.rgb), nivel); }
@@ -142,7 +143,7 @@ vec4 mx_static(vec4 A, vec4 B, float k, vec2 uv){ float amt = 1.0 - abs(k * 2.0 
 vec4 mx_jitterbug(vec4 A, vec4 B, float k, vec2 uv){ float amt = (1.0 - abs(k * 2.0 - 1.0)) * 0.25, t = floor(uTime * 15.0); vec2 ja = (vec2(hash(vec2(t, 1.0)), hash(vec2(t, 2.0))) - 0.5) * amt, jb = (vec2(hash(vec2(t, 3.0)), hash(vec2(t, 4.0))) - 0.5) * amt; return mix(tA(uv + ja), fim(tA(uv + ja), tB(uv + jb)), k); }
 vec4 mx_twitch(vec4 A, vec4 B, float k, vec2 uv){ float amt = 1.0 - abs(k * 2.0 - 1.0), t = floor(uTime * 10.0); vec2 j = (vec2(hash(vec2(t, 5.0)), hash(vec2(t, 6.0))) - 0.5) * amt * 0.4; float s = 1.0 + (hash(vec2(t, 7.0)) - 0.5) * amt * 0.6; vec2 p = (uv - 0.5) / s + 0.5 + j; vec4 a = tA(p), b = tB(p); return hash(vec2(t, 8.0)) < k ? fim(a, b) : a; }
 vec4 mx_cut(vec4 A, vec4 B, float k, vec2 uv){ return k > 0.5 ? B : A; }   // no Resolume o corte troca sem pôr por cima
-vec4 mx_displace(vec4 A, vec4 B, float k, vec2 uv){ float amt = 1.0 - abs(k - 0.5) * 2.0; float dp = mix((0.5 - lumR(A.rgb)) * amt * A.a, (0.5 - lumR(B.rgb)) * amt * B.a, k); vec4 d = texture(uA, clamp(uv + vec2(dp, 0.0), 0.0, 1.0)); return mix(mix(A, d, pre50(k)), fim(A, B), post50(k)); }
+vec4 mx_displace(vec4 A, vec4 B, float k, vec2 uv){ float amt = 1.0 - abs(k - 0.5) * 2.0; float dp = mix((0.5 - lumR(A.rgb)) * amt * A.a, (0.5 - lumR(B.rgb)) * amt * B.a, k); vec4 d = texture(uA, clamp(uv + vec2(dp, 0.0), 0.0, 1.0)); if (uTrans == 0) return mix(A, d, k); return mix(mix(A, d, pre50(k)), fim(A, B), post50(k)); }
 vec4 mx_dissolve(vec4 A, vec4 B, float k, vec2 uv){ float n = fbm(uv * vec2(uRes.x / uRes.y, 1.0) * 6.0); float s = uSmooth * 0.5 + 0.01; float m = 1.0 - smoothstep(k - s, k + s, n); return mix(A, fim(A, B), m); }
 // to Black / to White / to Color: até 50 % o de baixo vai para a cor; depois a camada sai da cor (sem pôr por cima)
 vec4 mx_toblack(vec4 A, vec4 B, float k, vec2 uv){ return k < 0.5 ? vec4(A.rgb - 2.0 * k, A.a) : vec4(B.rgb - 2.0 * (1.0 - k), B.a); }
