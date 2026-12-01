@@ -48,6 +48,18 @@ try {
   const u2 = await call('colocar_url', { camada: 3, coluna: 3, url: 'http://exemplo.com/a.mp4' });
   const u3 = await call('colocar_url', { camada: 3, coluna: 3, url: 'https://example.com/' });
   confere('colocar_url recusa http e página que não é mídia', u2.isError && /https/.test(txt(u2)) && u3.isError && /não é vídeo nem imagem/.test(txt(u3)), txt(u2) + ' / ' + txt(u3));
+  // texto com estilo, ver uma camada, crossfader com tempo
+  const estilos = JSON.parse(txt(await call('listar_estilos_texto')));
+  const t1 = await call('colocar_texto', { camada: 4, coluna: 1, texto: 'FESTA\nNA RUA', estilo: 'riso', no_ar: true });
+  const T4 = await ev(`const L = S.layers[S.layers.length - 4], c = L.clips[0]; return { on: L.on, fx: (c.fx || []).map(f => f.id), fonte: c.text && c.text.caixas && c.text.caixas[0].f, linhas: c.text && c.text.caixas.map(k => (k.trechos || []).map(r => r.t).join('')).join('|') };`);
+  confere('colocar_texto no estilo Riso Brasil: cartaz em Anton com o efeito, no ar', estilos.some(e => e.id === 'riso') && !t1.isError && T4.on === 0 && T4.fx.includes('risobrasil') && T4.fonte === 'Anton' && /FESTA/.test(T4.linhas) && /RUA/.test(T4.linhas), JSON.stringify(T4));
+  const t2 = await call('colocar_texto', { camada: 4, coluna: 2, texto: 'X', estilo: 'nao-existe' });
+  confere('estilo que não existe vira erro explicado', t2.isError && /listar_estilos_texto/.test(txt(t2)), txt(t2));
+  const vc = await call('ver_camada', { camada: 4, largura: 320 });
+  confere('ver_camada devolve a imagem só daquela camada', !vc.isError && vc.content.some(c => c.type === 'image' && c.data.length > 1000), txt(vc));
+  const cf = await call('crossfader', { posicao: 1, segundos: 1 });
+  const x0 = await ev(`return S.xfade.pos;`); await wait(1400); const x1 = await ev(`return S.xfade.pos;`);
+  confere('crossfader com segundos anda aos poucos e chega', !cf.isError && x0 < 0.95 && x1 === 1, x0.toFixed(2) + ' → ' + x1);
   const err = await call('por_no_ar', { camada: 99, coluna: 1 });
   confere('camada que não existe vira erro explicado', err.isError && /não existe a camada 99/.test(txt(err)), txt(err));
   const img = await call('ver_composicao', { largura: 480 });

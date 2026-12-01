@@ -232,6 +232,13 @@ async function prepareClip(li, col, fmt) {
 function putSource(li, col, id) { const c = C.sourceClip(id); if (c) putClip(li, col, c); return c; }
 // Texto Riso (09-06): um cartaz já no estilo da skill estilo-riso-halftone-brasil (Anton, azul e destaque vermelho com sombra verde)
 // com o efeito Riso Brasil no clipe (papel amarelo, retícula, chapas desencontradas). Dois cliques abrem o editor de texto.
+// texto com um estilo pronto (ESTILOS_CARTAZ: riso, lambe, neon…); o Riso Brasil leva também o efeito no clipe
+async function putTextoEstilo(li, col, texto, estilo) {
+  const p = ESTILOS_CARTAZ.find(e => e.id === estilo); if (!p) throw new Error('estilo desconhecido: ' + estilo);
+  if (p.id === 'riso') return putTextoRiso(li, col, texto);
+  const c = putText(li, col, null, 'cartaz'); let inst = []; try { inst = await listFonts(); } catch { }
+  c.text.caixas = caixasDoEstilo(p, texto, inst); c.name = String(texto).split('\n')[0].slice(0, 40); C.renderText(c); render(); return c;
+}
 async function putTextoRiso(li, col, texto = 'DEZ ANOS DEPOIS\nFOI GOLPE') {
   const c = putText(li, col, null, 'cartaz'), p = ESTILOS_CARTAZ.find(e => e.id === 'riso');
   let inst = []; try { inst = await listFonts(); } catch { }
@@ -2042,7 +2049,7 @@ async function alternarWebcam() {
 // (os valores também mudam por código, sem evento: por isso a conferência periódica)
 function aquaSliders() { const sync = () => { for (const r of document.querySelectorAll('input[type=range]')) { const mn = +r.min || 0, mx = r.max === '' ? 100 : +r.max, p = mx > mn ? Math.max(0, Math.min(1, (+r.value - mn) / (mx - mn))) * 100 : 0, v = p.toFixed(1) + '%'; if (r.style.getPropertyValue('--p') !== v) r.style.setProperty('--p', v); } }; addEventListener('input', sync, true); setInterval(sync, 120); sync(); }
 aquaSliders();
-window.projecionista = { renderProjView, putCamera, putTextoRiso, saidasDialog, aplicaSaidas, get saidas() { return saidas; }, loopQps: () => loop.qps, iaDialog, putIaGen, iaTrocarImagem, get textEditor() { return textEditor; }, webcam, alternarWebcam, keymap, putPhone, frames: () => loop.total || 0, undo: undoComp, redo: redoComp, markUndo, hist, recordingToClip, automape, setAutomapeGrid, automapeGridOn, menubar, settingsDialog, applySettings, insertColumn, removeColumn, duplicateColumn, insertLayer, duplicateLayer, copyClip, pasteClip, toggleTestCard, addDeck, switchDeck, removeDeck, duplicateDeck, newGroup, setLayerGroup, removeGroup, duplicateGroup, addLayerToGroup, fadeTo, bpm: state.bpm, tapBpm: (t) => tap(state.bpm, t), pending: () => pending.length, apc, stepClip, EFFECTS, audio, mkAudioFx, seg, applyProjectors, projectorWizard, autosave, cols: () => COLS, state, engine, putFiles, putSource, putText, putPath, prepareClip, trigger, eject, triggerColumn, moveClip, clearCell, render, ao, M, C, laser, putLaserClip, panels, browser, recorder, comps,
+window.projecionista = { renderProjView, putCamera, putTextoRiso, putTextoEstilo, ESTILOS_CARTAZ, saidasDialog, aplicaSaidas, get saidas() { return saidas; }, loopQps: () => loop.qps, iaDialog, putIaGen, iaTrocarImagem, get textEditor() { return textEditor; }, webcam, alternarWebcam, keymap, putPhone, frames: () => loop.total || 0, undo: undoComp, redo: redoComp, markUndo, hist, recordingToClip, automape, setAutomapeGrid, automapeGridOn, menubar, settingsDialog, applySettings, insertColumn, removeColumn, duplicateColumn, insertLayer, duplicateLayer, copyClip, pasteClip, toggleTestCard, addDeck, switchDeck, removeDeck, duplicateDeck, newGroup, setLayerGroup, removeGroup, duplicateGroup, addLayerToGroup, fadeTo, bpm: state.bpm, tapBpm: (t) => tap(state.bpm, t), pending: () => pending.length, apc, stepClip, EFFECTS, audio, mkAudioFx, seg, applyProjectors, projectorWizard, autosave, cols: () => COLS, state, engine, putFiles, putSource, putText, putPath, prepareClip, trigger, eject, triggerColumn, moveClip, clearCell, render, ao, M, C, laser, putLaserClip, panels, browser, recorder, comps,
   probe: (pts) => engine.probe(state.layers, pts),
   probeScreen: (sc, pts) => engine.probeScreen(sc, state.layers, state.screens, pts),
   serialize: () => serializeComposition(state, laser, COLS), load: loadComposition, reset: resetComposition,

@@ -219,13 +219,13 @@ export class Browser {
     const ch = this.chat; if (!ch) return;
     if (ev.tipo === 'texto') ch.msgs.push({ tipo: 'texto', texto: ev.texto });
     else if (ev.tipo === 'resultado') {   // leitura mostra só o que olhou; ação mostra a frase curta que a ferramenta devolveu
-      const LER = { estado: 'olhou o estado', listar_efeitos: 'olhou os efeitos', listar_fontes: 'olhou as fontes', listar_misturas: 'olhou as misturas', listar_composicoes: 'olhou as composições', ver_composicao: 'olhou a Composição' };
+      const LER = { listar_estilos_texto: 'olhou os estilos de texto', ver_camada: 'olhou uma camada', estado: 'olhou o estado', listar_efeitos: 'olhou os efeitos', listar_fontes: 'olhou as fontes', listar_misturas: 'olhou as misturas', listar_composicoes: 'olhou as composições', ver_composicao: 'olhou a Composição' };
       const t = ev.erro ? String(ev.texto || '').split(String.fromCharCode(10))[0].slice(0, 160) : LER[ev.nome] || String(ev.texto || '').split(String.fromCharCode(10))[0].slice(0, 160);
       ch.msgs.push({ tipo: 'ferramenta', nome: LER[ev.nome] && !ev.erro ? '' : ev.nome, erro: ev.erro, texto: t });
     }
     else if (ev.tipo === 'erro') ch.msgs.push({ tipo: 'erro', texto: ev.texto });
     else if (ev.tipo === 'aviso') ch.msgs.push({ tipo: 'aviso', texto: ev.texto });
-    else if (ev.tipo === 'fim' && ev.uso) ch.msgs.push({ tipo: 'uso', texto: (ev.uso.entrada + ev.uso.saida).toLocaleString('pt-BR') + ' tokens' });
+    else if (ev.tipo === 'fim' && ev.uso) ch.msgs.push({ tipo: 'uso', texto: (ev.uso.entrada + ev.uso.saida + (ev.uso.cache || 0)).toLocaleString('pt-BR') + ' tokens' + (ev.uso.cache ? ' (' + ev.uso.cache.toLocaleString('pt-BR') + ' do cache, mais baratos)' : '') });
     if (this.tab === 'claude') this.render();
   }
   renderRec(P) {

@@ -7,7 +7,7 @@ const SISTEMA = `Você é o assistente do OpenLuz, um programa livre de VJ e pro
 Você controla o programa pelas ferramentas: veja o estado antes de mexer, faça o que foi pedido e diga em uma ou duas frases o que
 fez. Camadas e colunas são numeradas como na tela (camada 1 é a de baixo, coluna 1 a da esquerda). Fale em português do Brasil,
 curto e direto, sem jargão. Se algo pedido não existe (uma fonte, um efeito), diga e ofereça o mais parecido, sem inventar.
-Para visuais novos, escreva o shader com criar_visual. Para olhar o resultado, use ver_composicao. Tudo que você mexer volta com Ctrl+Z.`;
+Para visuais novos, escreva o shader com criar_visual. Para textos, use colocar_texto com um estilo (o Riso Brasil é o estilo do Felipe). Para olhar o resultado, use ver_composicao. Tudo que você mexer volta com Ctrl+Z.`;
 
 function instalarChat({ ipcMain, janela, conector, chaveClaude, log }) {
   let conversa = [], ocupado = false, parar = false;
@@ -36,6 +36,7 @@ function instalarChat({ ipcMain, janela, conector, chaveClaude, log }) {
         try {
           r = await client.beta.messages.create({
             model, max_tokens: 16000, system: SISTEMA, tools, messages: conversa,
+            cache_control: { type: 'ephemeral' },   // guarda o começo da conversa: os pedidos seguintes saem bem mais baratos
             output_config: { effort: 'medium' },
             betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',   // recusa por engano: o próprio serviço tenta outro modelo
           });
@@ -45,7 +46,7 @@ function instalarChat({ ipcMain, janela, conector, chaveClaude, log }) {
           if (e instanceof C.APIError) throw new Error('o Claude respondeu com erro ' + e.status + ': ' + e.message);
           throw e;
         }
-        uso.entrada += r.usage.input_tokens || 0; uso.saida += r.usage.output_tokens || 0;
+        uso.entrada += r.usage.input_tokens || 0; uso.saida += r.usage.output_tokens || 0; uso.cache = (uso.cache || 0) + (r.usage.cache_read_input_tokens || 0);
         conversa.push({ role: 'assistant', content: r.content });   // inteiro, com os blocos de raciocínio: o próximo pedido precisa deles
         for (const b of r.content) if (b.type === 'text' && b.text.trim()) manda({ tipo: 'texto', texto: b.text });
         if (r.stop_reason === 'refusal') { manda({ tipo: 'aviso', texto: 'o Claude recusou este pedido' }); break; }
