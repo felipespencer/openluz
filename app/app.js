@@ -1548,8 +1548,12 @@ function saidasDialog() {
 function conectorDialog() {
   if (!D || !D.mcp) return;
   let est = null, aberto = true;
-  const copia = (txt) => { navigator.clipboard.writeText(txt).then(() => toast('Copiado'), () => toast('Não consegui copiar')); };
-  const caixa = (txt) => { const box = el('div', 'pv mcpUrl'); const i = el('input'); i.readOnly = true; i.value = txt; i.onfocus = () => i.select(); const b = el('button', '', 'Copiar'); b.type = 'button'; b.onclick = () => copia(txt); box.append(i, b); return box; };
+  // copia pelo Windows (D.mcp.copiar); o clipboard do navegador falhava sem avisar
+  const copia = (txt) => (D.mcp.copiar ? D.mcp.copiar(txt) : navigator.clipboard.writeText(txt)).then(() => toast('Copiado'), () => toast('Não consegui copiar'));
+  // clicar no campo seleciona tudo (o select() no foco era desfeito pelo clique) e Ctrl+C copia o endereço inteiro
+  const caixa = (txt) => { const box = el('div', 'pv mcpUrl'); const i = el('input'); i.readOnly = true; i.value = txt; i.onmouseup = (e) => { e.preventDefault(); i.select(); }; i.onfocus = () => i.select();
+    i.onkeydown = (e) => { e.stopPropagation(); if ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'C')) { e.preventDefault(); i.select(); copia(txt); } };
+    const b = el('button', '', 'Copiar'); b.type = 'button'; b.onclick = () => copia(txt); box.append(i, b); return box; };
   const quando = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? s + ' s' : Math.round(s / 60) + ' min'; };
   openDialog({
     title: 'Conectar IA', width: 640, onClose: () => { aberto = false; },
@@ -2049,7 +2053,7 @@ async function alternarWebcam() {
 // (os valores também mudam por código, sem evento: por isso a conferência periódica)
 function aquaSliders() { const sync = () => { for (const r of document.querySelectorAll('input[type=range]')) { const mn = +r.min || 0, mx = r.max === '' ? 100 : +r.max, p = mx > mn ? Math.max(0, Math.min(1, (+r.value - mn) / (mx - mn))) * 100 : 0, v = p.toFixed(1) + '%'; if (r.style.getPropertyValue('--p') !== v) r.style.setProperty('--p', v); } }; addEventListener('input', sync, true); setInterval(sync, 120); sync(); }
 aquaSliders();
-window.projecionista = { renderProjView, putCamera, putTextoRiso, putTextoEstilo, ESTILOS_CARTAZ, saidasDialog, aplicaSaidas, get saidas() { return saidas; }, loopQps: () => loop.qps, iaDialog, putIaGen, iaTrocarImagem, get textEditor() { return textEditor; }, webcam, alternarWebcam, keymap, putPhone, frames: () => loop.total || 0, undo: undoComp, redo: redoComp, markUndo, hist, recordingToClip, automape, setAutomapeGrid, automapeGridOn, menubar, settingsDialog, applySettings, insertColumn, removeColumn, duplicateColumn, insertLayer, duplicateLayer, copyClip, pasteClip, toggleTestCard, addDeck, switchDeck, removeDeck, duplicateDeck, newGroup, setLayerGroup, removeGroup, duplicateGroup, addLayerToGroup, fadeTo, bpm: state.bpm, tapBpm: (t) => tap(state.bpm, t), pending: () => pending.length, apc, stepClip, EFFECTS, audio, mkAudioFx, seg, applyProjectors, projectorWizard, autosave, cols: () => COLS, state, engine, putFiles, putSource, putText, putPath, prepareClip, trigger, eject, triggerColumn, moveClip, clearCell, render, ao, M, C, laser, putLaserClip, panels, browser, recorder, comps,
+window.projecionista = { renderProjView, putCamera, putTextoRiso, putTextoEstilo, ESTILOS_CARTAZ, conectorDialog, saidasDialog, aplicaSaidas, get saidas() { return saidas; }, loopQps: () => loop.qps, iaDialog, putIaGen, iaTrocarImagem, get textEditor() { return textEditor; }, webcam, alternarWebcam, keymap, putPhone, frames: () => loop.total || 0, undo: undoComp, redo: redoComp, markUndo, hist, recordingToClip, automape, setAutomapeGrid, automapeGridOn, menubar, settingsDialog, applySettings, insertColumn, removeColumn, duplicateColumn, insertLayer, duplicateLayer, copyClip, pasteClip, toggleTestCard, addDeck, switchDeck, removeDeck, duplicateDeck, newGroup, setLayerGroup, removeGroup, duplicateGroup, addLayerToGroup, fadeTo, bpm: state.bpm, tapBpm: (t) => tap(state.bpm, t), pending: () => pending.length, apc, stepClip, EFFECTS, audio, mkAudioFx, seg, applyProjectors, projectorWizard, autosave, cols: () => COLS, state, engine, putFiles, putSource, putText, putPath, prepareClip, trigger, eject, triggerColumn, moveClip, clearCell, render, ao, M, C, laser, putLaserClip, panels, browser, recorder, comps,
   probe: (pts) => engine.probe(state.layers, pts),
   probeScreen: (sc, pts) => engine.probeScreen(sc, state.layers, state.screens, pts),
   serialize: () => serializeComposition(state, laser, COLS), load: loadComposition, reset: resetComposition,

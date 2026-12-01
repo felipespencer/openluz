@@ -157,6 +157,8 @@ function criaConector({ app, ipcMain, janela, log, versao }) {
     return { path: arq, name: path.basename(arq), size: buf.length };
   });
   ipcMain.handle('mcp:get', () => estado());
+  // copiar pela área de transferência do Windows: a do navegador falha em silêncio nesta janela
+  ipcMain.handle('mcp:copiar', (_e, txt) => { require('electron').clipboard.writeText(String(txt || '')); return true; });
   ipcMain.handle('mcp:set', async (_e, novo) => {
     const antes = cfg.chave;
     cfg = { ...cfg, ...novo }; if (novo && novo.novaChave) { cfg.chave = crypto.randomBytes(24).toString('base64url'); delete cfg.novaChave; }
