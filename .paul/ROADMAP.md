@@ -251,6 +251,9 @@ batida); a IA vira a fonte "Texto com IA". Pedido de 2026-11-07; maquete `editor
 - [x] 09-01: editor com várias caixas, efeitos e animação; fontes separadas (aprovado 2026-11-09)
 - [x] 09-02: fonte ✦ IA generativa (imagens por pedido; aprovado 2026-11-09)
 - [ ] 09-03: Higgsfield (SOUL 2) como serviço de imagem, opcional e pago (pedido de 2026-11-09); vídeo do Higgsfield num plano seguinte
+- [ ] 09-04: Higgsfield vídeo e foto: pelo Claude com o conector do Higgsfield (ferramenta colocar_url) e direto na ✦ IA generativa (pedido de 2026-12-01)
+- [ ] 09-05: ✦ Visual com IA: a IA escreve o shader de uma fonte animada, ao vivo e grátis; também pelo conector (pedido de 2026-12-01)
+- [ ] 09-06: estilo riso do Felipe (skill estilo-riso-halftone-brasil): efeito Riso Brasil e estilo no ✦ Visual com IA (pedido de 2026-12-01)
 
 ### Phase 10: Modelos 3D
 
@@ -351,7 +354,9 @@ criar um conector no openluz pra claude e pras outras ias". Absorve a parte de M
 **Research:** Likely (MCP por stdio ou HTTP local a partir do Electron; quem pode ligar, com permissão; o que expor sem travar o show)
 
 **Plans:**
-- [ ] 16-01: desenho do conector (ferramentas, permissões, como ligar no Claude e em outras IAs) e maquete antes de construir
+- [ ] 16-01: conector MCP para o Claude (servidor no PC + ponte stdio + OpenLuz › Conectar IA…); desenho aprovado antes
+- [ ] 16-02: ChatGPT (HTTPS público por túnel)
+- [ ] 16-03: ferramentas gratuitas que leem MCP (LM Studio, Open WebUI, modelos locais pelo Ollama)
 
 ## Ideias para um marco futuro
 

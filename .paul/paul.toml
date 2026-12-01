@@ -22,8 +22,8 @@ plans_completed = 10
 
 [loop]
 position = "PLAN"
-plan = "12-29"
-plan_path = "phases/12-revisao-geral/12-28-PLAN.md"
+plan = "16-01"
+plan_path = "phases/16-conector-ias/16-01-PLAN.md"
 
 [satellite]
 groom = true

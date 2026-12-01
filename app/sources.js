@@ -4,6 +4,7 @@
 const P = (key, label, def, min, max, step = 0.01, unit = '') => ({ key, label, def, min, max, step, unit });
 export const SOURCES = [
   { id: 'blank', name: 'Blank', desc: 'Nada: uma camada transparente.', params: [], glsl: `vec4 src(vec2 uv){ return vec4(0.0); }` },
+  { id: 'visualia', name: '✦ Visual com IA', desc: 'Descreva o visual e a IA escreve o código dele: roda ao vivo, de graça, com controles próprios e na batida.', params: [], glsl: `vec4 src(vec2 uv){ return vec4(0.0); }` },
   { id: 'solidcolor', name: 'Solid Color', desc: 'Uma cor só.', params: [P('hue', 'Matiz', 0, 0, 1), P('sat', 'Saturação', 1, 0, 1), P('val', 'Brilho', 1, 0, 1)], glsl: `vec4 src(vec2 uv){ return vec4(hsv2rgb(vec3(hue, sat, val)), 1.0); }` },
   { id: 'checkered', name: 'Checkered', desc: 'Xadrez.', params: [P('size', 'Tamanho', 8, 1, 64, 1), P('speed', 'Velocidade', 0, -2, 2, 0.05)], glsl: `vec4 src(vec2 uv){ vec2 p = floor(uv * vec2(size, size * uRes.y / uRes.x) + uTime * speed); return vec4(vec3(mod(p.x + p.y, 2.0)), 1.0); }` },
   { id: 'gradient', name: 'Gradient', desc: 'Degradê entre duas cores.', params: [P('hue1', 'Matiz 1', 0.6, 0, 1), P('hue2', 'Matiz 2', 0.9, 0, 1), P('angle', 'Ângulo', 0, 0, 6.28, 0.05)], glsl: `vec4 src(vec2 uv){ float t = dot(uv - 0.5, vec2(cos(angle), sin(angle))) + 0.5; return vec4(mix(hsv2rgb(vec3(hue1, 1.0, 1.0)), hsv2rgb(vec3(hue2, 1.0, 1.0)), clamp(t, 0.0, 1.0)), 1.0); }` },

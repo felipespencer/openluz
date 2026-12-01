@@ -1,7 +1,7 @@
 {
   "name": "openluz",
   "productName": "OpenLuz",
-  "version": "0.3.0-beta.10",
+  "version": "0.3.0-beta.11",
   "description": "OpenLuz: software livre de VJ e projeção mapeada, no jeito do Resolume",
   "license": "GPL-3.0",
   "main": "main.js",
@@ -22,6 +22,7 @@
       "lasercube.js",
       "ia-main.js",
       "ia-imagem-main.js",
+      "mcp-main.js",
       "app/**/*",
       "package.json",
       "!node_modules/onnxruntime-node/bin/napi-v6/{darwin,linux}/**",

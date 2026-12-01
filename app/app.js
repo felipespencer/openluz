@@ -26,6 +26,9 @@ import { WebcamOut } from './webcam.js';
 import { tickFace, marcaNaPrevia, desenharMarca, nativoSaiu as rostoSaiu } from './face.js';
 import { initSplitters } from './splitters.js';
 import { paintScan } from './laser-model.js';
+import { ligaConector } from './mcp.js';
+import { ESTILOS_CARTAZ, caixasDoEstilo } from './cartaz.js';
+import { listFonts } from './text.js';
 import { BPM, SNAPS, advance, tap, resync, setBpm, click, effBpm, applyAnims } from './beat.js';
 import { APC40 } from './apc40.js';
 import { AudioEngine, mkAudioFx } from './audio.js';
@@ -227,6 +230,15 @@ async function prepareClip(li, col, fmt) {
   preparingNow.delete(c.path); render();
 }
 function putSource(li, col, id) { const c = C.sourceClip(id); if (c) putClip(li, col, c); return c; }
+// Texto Riso (09-06): um cartaz já no estilo da skill estilo-riso-halftone-brasil (Anton, azul e destaque vermelho com sombra verde)
+// com o efeito Riso Brasil no clipe (papel amarelo, retícula, chapas desencontradas). Dois cliques abrem o editor de texto.
+async function putTextoRiso(li, col, texto = 'DEZ ANOS DEPOIS\nFOI GOLPE') {
+  const c = putText(li, col, null, 'cartaz'), p = ESTILOS_CARTAZ.find(e => e.id === 'riso');
+  let inst = []; try { inst = await listFonts(); } catch { }
+  c.text.fundo = 'none'; c.text.caixas = caixasDoEstilo(p, texto, inst); c.name = 'Texto Riso';
+  const d = EFFECTS.find(e => e.id === 'risobrasil'); if (d) c.fx = [{ id: d.id, params: Object.fromEntries(d.params.map(q => [q.key, q.def])), bypass: false, anim: {}, panim: {} }];
+  C.renderText(c); render(); return c;
+}
 function putText(li, col, text, animator = false) { const c = C.textClip(text, animator); putClip(li, col, c); return c; }
 async function putCamera(li, col, cam) { try { putClip(li, col, await C.cameraClip(cam.id, cam.label)); } catch (e) { toast('Câmera: ' + e.message); } }
 const dropClip = (c) => { engine.drop(c.id); if (c.player) { c.player.close(); c.player = null; } C.freeClip(c); };
@@ -283,6 +295,7 @@ function dropInto(li, col, d, files, ctrl) {
   if (d.path) return putPath(li, col, d.path, d.name);
   if (d.source) return putSource(li, col, d.source);
   if (d.iagen) return putIaGen(li, col);
+  if (d.text === 'riso') return putTextoRiso(li, col);
   if (d.text === 'cartaz') return putText(li, col, null, 'cartaz');
   if (d.text === 'ia') { const c = C.textClip(null, false); c.text.iaFonte = true; putClip(li, col, c); return c; }   // Text Block com o ✦ Montar com IA
   if (d.text) return putText(li, col, null, d.text === 'animator');
@@ -1524,6 +1537,44 @@ function saidasDialog() {
     } }],
   });
 }
+// ---------- Conectar IA (Fase 16, 16-01): liga o servidor MCP para o Claude e outras IAs, no PC e pela internet ----------
+function conectorDialog() {
+  if (!D || !D.mcp) return;
+  let est = null, aberto = true;
+  const copia = (txt) => { navigator.clipboard.writeText(txt).then(() => toast('Copiado'), () => toast('Não consegui copiar')); };
+  const caixa = (txt) => { const box = el('div', 'pv mcpUrl'); const i = el('input'); i.readOnly = true; i.value = txt; i.onfocus = () => i.select(); const b = el('button', '', 'Copiar'); b.type = 'button'; b.onclick = () => copia(txt); box.append(i, b); return box; };
+  const quando = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? s + ' s' : Math.round(s / 60) + ' min'; };
+  openDialog({
+    title: 'Conectar IA', width: 640, onClose: () => { aberto = false; },
+    build: (body, K, redo) => {
+      if (!est) { D.mcp.get().then(s => { est = s; if (aberto) redo(); }); body.appendChild(el('p', 'dtext', 'Lendo…')); return; }
+      const muda = (c) => D.mcp.set(c).then(s => { est = s; if (aberto) redo(); });
+      body.appendChild(el('p', 'dtext', 'Deixa o Claude (e outras IAs que falam MCP) ver e controlar o OpenLuz: o que está no ar, pôr clipes, mexer em camadas, misturas e efeitos. Tudo o que a IA mexer volta com Ctrl+Z.'));
+      body.appendChild(K.pseg('Permissão', 'Permissão|Só ver: a IA olha o estado e a Composição. Pode mexer: ela também põe clipes no ar e muda camadas e efeitos.', [['ver', 'Só ver'], ['mexer', 'Pode mexer']], est.nivel, v => muda({ nivel: v })));
+      body.appendChild(K.phead('Neste computador', 'Neste computador|Para o Claude Code e programas que rodam aqui. Só aceita ligações do próprio PC.'));
+      body.appendChild(K.pcheck('Ligado', 'Neste computador|Liga o servidor em 127.0.0.1.', est.local, v => muda({ local: v }), est.local ? 'ligado' : 'desligado'));
+      if (est.urlLocal) {
+        body.appendChild(K.prow('Endereço', '', caixa(est.urlLocal)));
+        body.appendChild(K.prow('Claude Code', 'Claude Code|Cole no terminal uma vez; depois é só pedir ao Claude.', caixa('claude mcp add --transport http openluz ' + est.urlLocal)));
+      }
+      body.appendChild(K.phead('Pela internet', 'Pela internet|Para controlar de outro computador ou do celular pelo claude.ai (ou ChatGPT). Um túnel do Cloudflare leva um endereço https até este PC.'));
+      body.appendChild(K.pcheck('Ligado', 'Pela internet|Na primeira vez baixa o cloudflared (gratuito). O endereço muda a cada vez que liga.', est.internet, v => muda({ internet: v, local: v || est.local }), est.internet ? 'ligado' : 'desligado'));
+      if (est.internet) {
+        if (est.urlPublica) {
+          body.appendChild(K.prow('Endereço', 'Endereço público|Quem tiver este endereço controla o OpenLuz: não mande para ninguém. "Nova chave" invalida o antigo.', caixa(est.urlPublica)));
+          body.appendChild(el('p', 'dtext', 'No claude.ai: Configurações › Conectores › Adicionar conector personalizado, e cole o endereço.'));
+        } else body.appendChild(K.prow('Endereço', '', el('span', 'pinfo' + (est.erroTunel ? ' aviso' : ''), est.erroTunel ? 'erro: ' + est.erroTunel : 'abrindo o túnel… (na primeira vez baixa o cloudflared)')));
+      }
+      body.appendChild(K.pbutton('Nova chave', 'Nova chave|Troca a chave secreta: os endereços antigos param de funcionar e será preciso colar o novo.', () => muda({ novaChave: true })));
+      if (est.registro && est.registro.length) {
+        body.appendChild(K.phead('O que a IA fez', ''));
+        for (const r of est.registro.slice(0, 8)) body.appendChild(el('p', 'dtext mcpReg', quando(r.t) + ' · ' + r.txt));
+      }
+    },
+    buttons: [{ label: 'Fechar' }],
+  });
+  D.mcp.onEstado && D.mcp.onEstado((s) => { est = s; });
+}
 function settingsDialog(nova) {
   const s = { ...state.settings, name: state.name };
   openDialog({
@@ -1748,6 +1799,7 @@ addEventListener('blur', () => keymap.releaseAll());   // tecla de clipe piano p
 const menuDefs = () => [
   { label: 'OpenLuz', items: () => [
     { label: 'Preferências…', key: 'Ctrl+,', fn: preferencesDialog },
+    { label: 'Conectar IA…', disabled: !(D && D.mcp), fn: () => conectorDialog() },
     { label: 'IA (Texto com IA)…', fn: () => iaDialog() }, '-',
     { label: 'Abrir o registro de travamentos', disabled: !D, fn: () => D.log.show() }, '-',
     { label: 'Sobre', fn: aboutDialog }, '-',
@@ -1990,10 +2042,11 @@ async function alternarWebcam() {
 // (os valores também mudam por código, sem evento: por isso a conferência periódica)
 function aquaSliders() { const sync = () => { for (const r of document.querySelectorAll('input[type=range]')) { const mn = +r.min || 0, mx = r.max === '' ? 100 : +r.max, p = mx > mn ? Math.max(0, Math.min(1, (+r.value - mn) / (mx - mn))) * 100 : 0, v = p.toFixed(1) + '%'; if (r.style.getPropertyValue('--p') !== v) r.style.setProperty('--p', v); } }; addEventListener('input', sync, true); setInterval(sync, 120); sync(); }
 aquaSliders();
-window.projecionista = { renderProjView, putCamera, saidasDialog, aplicaSaidas, get saidas() { return saidas; }, loopQps: () => loop.qps, iaDialog, putIaGen, iaTrocarImagem, get textEditor() { return textEditor; }, webcam, alternarWebcam, keymap, putPhone, frames: () => loop.total || 0, undo: undoComp, redo: redoComp, markUndo, hist, recordingToClip, automape, setAutomapeGrid, automapeGridOn, menubar, settingsDialog, applySettings, insertColumn, removeColumn, duplicateColumn, insertLayer, duplicateLayer, copyClip, pasteClip, toggleTestCard, addDeck, switchDeck, removeDeck, duplicateDeck, newGroup, setLayerGroup, removeGroup, duplicateGroup, addLayerToGroup, fadeTo, bpm: state.bpm, tapBpm: (t) => tap(state.bpm, t), pending: () => pending.length, apc, stepClip, EFFECTS, audio, mkAudioFx, seg, applyProjectors, projectorWizard, autosave, cols: () => COLS, state, engine, putFiles, putSource, putText, putPath, prepareClip, trigger, eject, triggerColumn, moveClip, clearCell, render, ao, M, C, laser, putLaserClip, panels, browser, recorder, comps,
+window.projecionista = { renderProjView, putCamera, putTextoRiso, saidasDialog, aplicaSaidas, get saidas() { return saidas; }, loopQps: () => loop.qps, iaDialog, putIaGen, iaTrocarImagem, get textEditor() { return textEditor; }, webcam, alternarWebcam, keymap, putPhone, frames: () => loop.total || 0, undo: undoComp, redo: redoComp, markUndo, hist, recordingToClip, automape, setAutomapeGrid, automapeGridOn, menubar, settingsDialog, applySettings, insertColumn, removeColumn, duplicateColumn, insertLayer, duplicateLayer, copyClip, pasteClip, toggleTestCard, addDeck, switchDeck, removeDeck, duplicateDeck, newGroup, setLayerGroup, removeGroup, duplicateGroup, addLayerToGroup, fadeTo, bpm: state.bpm, tapBpm: (t) => tap(state.bpm, t), pending: () => pending.length, apc, stepClip, EFFECTS, audio, mkAudioFx, seg, applyProjectors, projectorWizard, autosave, cols: () => COLS, state, engine, putFiles, putSource, putText, putPath, prepareClip, trigger, eject, triggerColumn, moveClip, clearCell, render, ao, M, C, laser, putLaserClip, panels, browser, recorder, comps,
   probe: (pts) => engine.probe(state.layers, pts),
   probeScreen: (sc, pts) => engine.probeScreen(sc, state.layers, state.screens, pts),
   serialize: () => serializeComposition(state, laser, COLS), load: loadComposition, reset: resetComposition,
   askClose, clipMenuItems,
   screens: () => state.screens, setScreens, openOutputs, displays: () => displays, setDisplaysTeste: (d) => { displays = d; renderProjView(); }, /* 12-22: a bateria monta arranjos de monitores */ outWins: () => state.screens.map(sc => sc.win).filter(w => w && !w.closed) };
-projPronto = true; renderProjView();   // vista Projetores: agora ao, recorder e o laço já existem
+projPronto = true; renderProjView();
+ligaConector(window.projecionista, D);   // conector para IAs (Fase 16): as ferramentas ficam prontas; o servidor só liga se a pessoa ligar   // vista Projetores: agora ao, recorder e o laço já existem

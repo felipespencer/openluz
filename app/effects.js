@@ -57,6 +57,36 @@ const BASE = [
   { id: 'dotscreen', name: 'Dot Screen', desc: 'Retícula de pontos, como impressão.', params: [P('size', 'Tamanho', 8, 2, 40, 1, ' px'), P('angle', 'Ângulo', 0.4, 0, 3.14, 0.01)], glsl: `vec4 fx(vec2 uv){ vec4 c = tex(uv); float l = lum(un(c)); vec2 p = uv * uRes; float s = sin(angle), co = cos(angle); vec2 q = vec2(co * p.x - s * p.y, s * p.x + co * p.y) / size; float d = length(fract(q) - 0.5); float v = step(d, l * 0.7); return pre(vec3(v), c.a); }` },
   { id: 'lorez', name: 'LoRez', desc: 'Pixela a imagem.', params: [P('size', 'Pixel', 16, 2, 128, 1, ' px')], glsl: `vec4 fx(vec2 uv){ vec2 p = floor(uv * uRes / size) * size + size * 0.5; return tex(p / uRes); }` },
   { id: 'mirror', name: 'Mirror', desc: 'Espelha a metade esquerda sobre a direita.', params: [P('axis', 'Eixo', 0, 0, 1, 1), P('center', 'Centro', 0.5, 0, 1)], glsl: `vec4 fx(vec2 uv){ if (axis < 0.5) { uv.x = uv.x > center ? 2.0 * center - uv.x : uv.x; } else { uv.y = uv.y > center ? 2.0 * center - uv.y : uv.y; } return tex(uv); }` },
+  // Riso Brasil (09-06): o estilo da skill estilo-riso-halftone-brasil do Felipe. Cada tinta é uma chapa com retícula de pontos
+  // no seu ângulo e o seu erro de registro; as chapas multiplicam sobre o papel (amarelo #FFDD00 ou creme #FCF9F0), com falhas e grão.
+  // A quantidade de cada tinta sai da projeção do que o pixel escurece sobre o que a tinta tira, dividida entre as tintas que mais
+  // combinam com a cor (as mais parecidas ganham quase tudo).
+  { id: 'risobrasil', name: 'Riso Brasil', desc: 'Risografia com cara de Brasil: tintas vivas, retícula, papel amarelo e chapas desencontradas (estilo do Felipe).',
+    params: [P('tintas', 'Tintas', 5, 2, 7, 1), { key: 'fundo', label: 'Papel', def: 0, opts: ['Amarelo', 'Creme', 'Branco'] }, P('ponto', 'Ponto', 9, 3, 40, 0.5), P('registro', 'Registro', 3, 0, 14, 0.5),
+      P('contraste', 'Contraste', 0.6, 0, 1), P('falhas', 'Falhas', 0.35, 0, 1), P('grao', 'Grão', 0.3, 0, 1)],
+    glsl: `const vec3 RI0 = vec3(0.063, 0.165, 0.588), RI1 = vec3(0.933, 0.141, 0.173), RI2 = vec3(0.0, 0.62, 0.286), RI3 = vec3(1.0, 0.243, 0.588),
+      RI4 = vec3(1.0, 0.478, 0.102), RI5 = vec3(0.0, 0.651, 0.651), RI6 = vec3(0.42, 0.184, 0.627);
+    vec3 riInk(int i){ return i == 0 ? RI0 : i == 1 ? RI1 : i == 2 ? RI2 : i == 3 ? RI3 : i == 4 ? RI4 : i == 5 ? RI5 : RI6; }
+    // cor do pixel (vista pela chapa i, com o erro de registro dela) e o quanto ela se parece com cada tinta; o preto sai de azul + vermelho
+    vec3 riCor(vec2 uv, int i){ vec2 o = vec2(cos(float(i) * 2.4 + 0.6), sin(float(i) * 2.4 + 0.6)) * registro * (0.6 + 0.4 * fract(float(i) * 0.618)) / uRes;
+      vec4 c = tex(uv + o); vec3 u = mix(vec3(1.0), un(c), c.a); return clamp((u - 0.5) * (1.0 + contraste * 1.2) + 0.5, 0.0, 1.0); }
+    float riCov(vec3 u, int i, int n){ float k = 7.0, wp = exp(-k * dot(u - 1.0, u - 1.0)), wk = exp(-k * dot(u - RI0 * RI1, u - RI0 * RI1)), s = wp + wk, wi = 0.0;
+      for (int j = 0; j < 7; j++) { if (j >= n) break; float w = exp(-k * dot(u - riInk(j), u - riInk(j))); s += w; if (j == i) wi = w; }
+      if (i <= 1) wi += wk;   // preto = azul por cima do vermelho
+      return clamp(wi / max(s, 1e-4), 0.0, 1.0); }
+    float riPonto(vec2 px, int i, float cov){ float a = 0.2618 + float(i) * 0.7854 + float(i / 4) * 0.4363; mat2 r = mat2(cos(a), -sin(a), sin(a), cos(a));
+      vec2 q = r * px / ponto, f = fract(q) - 0.5; float rad = sqrt(cov) * 0.7, aa = 1.2 / ponto; return smoothstep(rad + aa, rad - aa, length(f)); }
+    vec4 fx(vec2 uv){
+      vec3 papel = fundo < 0.5 ? vec3(1.0, 0.867, 0.0) : fundo < 1.5 ? vec3(0.988, 0.976, 0.941) : vec3(1.0);
+      int n = int(tintas + 0.5); vec2 px = uv * uRes; vec3 o = papel;
+      for (int i = 0; i < 7; i++) { if (i >= n) break; float cov = riCov(riCor(uv, i), i, n);
+        float falha = step(1.0 - falhas * 0.22, hash(floor(px / 2.0) + float(i) * 17.0)) + falhas * 0.35 * smoothstep(0.75, 1.0, hash(vec2(floor(px.x / 3.0) + float(i) * 31.0, 7.0)));
+        // cor cheia sai chapada; meio-tom vira ponto de retícula
+        float chapa = cov > 0.82 ? 1.0 : riPonto(px, i, cov / 0.82);
+        float tinta = chapa * (1.0 - clamp(falha, 0.0, 1.0)) * (0.88 + 0.12 * hash(floor(px / 9.0) + float(i)));
+        o *= mix(vec3(1.0), riInk(i), tinta); }
+      o *= 1.0 - grao * 0.12 * hash(px + fract(uTime * 0.0));
+      return vec4(o, 1.0); }` },
   { id: 'mirrorquad', name: 'Mirror Quad', desc: 'Espelha nos quatro cantos.', params: [], glsl: `vec4 fx(vec2 uv){ return tex(vec2(uv.x > 0.5 ? 1.0 - uv.x : uv.x, uv.y > 0.5 ? 1.0 - uv.y : uv.y) * 2.0); }` },
   { id: 'kaleidoscope', name: 'Kaleidoscope', desc: 'Caleidoscópio em volta do centro.', params: [P('segments', 'Segmentos', 6, 2, 24, 1), P('rot', 'Giro', 0, -2, 2, 0.05)], glsl: `vec4 fx(vec2 uv){ vec2 p = uv - 0.5; p.x *= uRes.x / uRes.y; float a = atan(p.y, p.x) + uTime * rot, r = length(p); float seg = 6.2831853 / segments; a = mod(a, seg); a = abs(a - seg * 0.5); vec2 q = vec2(cos(a), sin(a)) * r; q.x /= uRes.x / uRes.y; return tex(q + 0.5); }` },
   { id: 'tile', name: 'Tile', desc: 'Repete a imagem em ladrilhos.', params: [P('x', 'Horizontal', 2, 1, 16, 1), P('y', 'Vertical', 2, 1, 16, 1)], glsl: `vec4 fx(vec2 uv){ return tex(fract(uv * vec2(x, y))); }` },

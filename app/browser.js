@@ -155,6 +155,7 @@ export class Browser {
     if (this.match('Text Block')) mk('Text Block', 'Texto escrito com as fontes do Windows: tamanho, largura da linha, espaçamento, contorno e brilho como no Resolume.', { text: 'block' });
     if (this.match('Texto')) mk('Texto', 'Cartaz no jeito do Canva: várias caixas de texto, cor e fonte por pedaço, efeitos (sombra, neon, vazado, contorno, fundo, eco, glitch, degradê, curva) e animação na batida. Dois cliques no clipe abrem o editor.', { text: 'cartaz' });
     if (this.match('IA generativa')) mk('✦ IA generativa', 'Escreva o que quer ver e a IA faz a imagem aqui dentro (Gemini, Pollinations sem chave, ComfyUI no próprio PC, OpenAI ou Higgsfield): 1, 2 ou 4 versões, um clique escolhe, dá para variar e fazer maior. A imagem fica salva em arquivo.', { iagen: true });
+    if (this.match('Texto Riso')) mk('Texto Riso', 'Cartaz no estilo riso do Felipe: Anton, papel amarelo, tintas vivas, retícula e chapas desencontradas. Dois cliques abrem o editor; o efeito Riso Brasil fica no clipe.', { text: 'riso' });
     if (this.match('Texto com IA')) mk('Texto com IA', 'Escreva do jeito que sair e a IA (Gemini, Groq, Ollama ou Claude) monta o cartaz em três versões; anima na batida, escreve a partir de um pedido e separa texto longo em clipes.', { text: 'ia' });
     if (this.match('Laser')) mk('Laser (espelho)', 'O que o LaserCube está desenhando aparece na projeção, no mesmo lugar.', { lasermirror: true });
     list.appendChild(el('div', 'grp', 'DISPOSITIVOS DE CAPTURA'));

@@ -211,12 +211,17 @@ export function drawText(cv, t, c, now = performance.now() / 1000) {
 
 // fontes do Windows, como no Resolume (ele lista as famílias instaladas); sem permissão, uma lista curta
 let fontList = null;
+// fontes que vêm com o programa (app/fonts, licença OFL): Anton, do estilo Riso Brasil (09-06); entram em qualquer PC
+export const FONTES_EMBUTIDAS = [['Anton', 'fonts/Anton-Regular.ttf']];
+export const fontesEmbutidas = Promise.all(FONTES_EMBUTIDAS.map(async ([nome, arq]) => { try { const f = new FontFace(nome, 'url(' + arq + ')'); await f.load(); document.fonts.add(f); return nome; } catch { return null; } }));
 export async function listFonts() {
   if (fontList) return fontList;
+  const extras = (await fontesEmbutidas).filter(Boolean);
   try {
     const all = await window.queryLocalFonts();
     fontList = [...new Set(all.map(f => f.family))].sort((a, b) => a.localeCompare(b));
   } catch { }
-  if (!fontList || !fontList.length) fontList = ['Arial', 'Bahnschrift', 'Calibri', 'Cambria', 'Comic Sans MS', 'Consolas', 'Courier New', 'Georgia', 'Impact', 'Segoe UI', 'Tahoma', 'Times New Roman', 'Trebuchet MS', 'Verdana'];
+  if (fontList && fontList.length) fontList = [...new Set([...fontList, ...extras])].sort((a, b) => a.localeCompare(b));
+  if (!fontList || !fontList.length) fontList = [...extras, 'Arial', 'Bahnschrift', 'Calibri', 'Cambria', 'Comic Sans MS', 'Consolas', 'Courier New', 'Georgia', 'Impact', 'Segoe UI', 'Tahoma', 'Times New Roman', 'Trebuchet MS', 'Verdana'];
   return fontList;
 }

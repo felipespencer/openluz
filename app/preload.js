@@ -33,6 +33,9 @@ contextBridge.exposeInMainWorld('projDesktop', {
   pathOf: (file) => { try { return webUtils.getPathForFile(file) || ''; } catch { return ''; } },
   fs: { roots: () => ipcRenderer.invoke('fs:roots'), list: (dir) => ipcRenderer.invoke('fs:list', dir) },
   prefs: { get: () => ipcRenderer.invoke('prefs:get'), set: (p) => ipcRenderer.invoke('prefs:set', p) },
+  // conector para IAs (Fase 16)
+  mcp: { get: () => ipcRenderer.invoke('mcp:get'), set: (c) => ipcRenderer.invoke('mcp:set', c), ferramentas: (l) => ipcRenderer.send('mcp:ferramentas', l),
+    onChamada: (fn) => ipcRenderer.on('mcp:chamada', (_e, m) => fn(m)), responde: (r) => ipcRenderer.send('mcp:resposta', r), onEstado: (fn) => ipcRenderer.on('mcp:estado', (_e, s) => fn(s)), baixar: (url, nome) => ipcRenderer.invoke('mcp:baixar', url, nome) },
   presets: {
     list: () => ipcRenderer.invoke('presets:list'),
     load: (name) => ipcRenderer.invoke('presets:load', name),

@@ -9,6 +9,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const { LaserCube } = require('./lasercube.js');
+const { criaConector } = require('./mcp-main.js');
 
 // Baterias de teste: PROJ_USERDATA põe o programa noutra pasta de dados (chaves, composições e trava próprias).
 if (process.env.PROJ_USERDATA) app.setPath('userData', process.env.PROJ_USERDATA);
@@ -145,7 +146,7 @@ const COMP_DIR = () => path.join(app.getPath('userData'), 'composicoes');
 const REC_DIR = (dir) => dir || path.join(app.getPath('videos'), 'OpenLuz');
 const safeName = (name) => { const s = String(name).replace(/[\\/:*?"<>|]/g, '').trim(); if (!s) throw new Error('nome vazio'); return s; };
 const ORIGIN = 'app://projecionista';
-const ALLOWED = /^\/[\w./-]+\.(html|css|js|mjs|png|svg|ico|wasm|onnx|txt)$/;
+const ALLOWED = /^\/[\w./-]+\.(html|css|js|mjs|png|svg|ico|wasm|onnx|txt|ttf)$/;
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
@@ -314,6 +315,8 @@ app.whenReady().then(async () => {
   localSrv.on('error', (e) => logLine('erro', 'servidor local: ' + (e.message || e)));
   localSrv.listen(0, '127.0.0.1', () => { localPort = localSrv.address().port; });
   ipcMain.handle('local:port', () => localPort);
+  // conector para IAs (Fase 16): servidor MCP, desligado até a pessoa ligar em OpenLuz › Conectar IA…
+  criaConector({ app, ipcMain, janela: () => mainWin, log: (k, m) => logLine(k, m), versao: app.getVersion() });
   // Celular como fonte: a página /celular (https na rede local, certificado próprio) manda a câmera por WebRTC para a janela.
   // Sinalização mínima: o celular faz POST /celular/oferta com a oferta SDP e fica esperando a resposta; a janela responde por phone:answer.
   const https = require('https'); const os = require('os');

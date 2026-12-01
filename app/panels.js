@@ -3,6 +3,7 @@
 import { el, ICON, propsKit, fmtN } from './panel.js';
 import { FITS } from './engine.js';
 import { CAM_IMG, camCaps, camAgora, camResolucoes, camQps, camFormato, camAjusta, camZera, camTroca, camLista, camAtualizaLista, camLe } from './camera.js';
+import { VIS_ID, VIS_ESTILOS, visPedido, visValida } from './visual-ia.js';
 import { MIXER_OPTS, MIXER_OPT, mixerById, mixerColor, mixerSmooth, mixerExpo } from './mixers.js';
 import { EFFECTS, effectById, mkFx } from './effects.js';
 import { sourceById } from './sources.js';
@@ -280,6 +281,55 @@ export class Panels {
     this.fxRows(P, { fx: E.compFx }, 'da composição');
   }
   // parâmetros que alguns modos de mistura/transição têm: cor (to Color) e suavidade (Luma Key, Dissolve, Wipe…)
+  // ✦ Visual com IA (09-05, maquete criacao-ia-mockup.html): pedido, Gerar, Outra versão, Ver código e os controles da IA
+  visRows(P, clip) {
+    const v = clip.vis, H = (t) => '✦ Visual com IA · ' + t;
+    P.appendChild(this.phead('✦ ' + v.nome, H('A IA escreve o código deste visual. Ele roda ao vivo na placa, de graça, e os controles abaixo foram criados por ela.')));
+    const ta = el('textarea', 'visPedido'); ta.rows = 3; ta.placeholder = 'Descreva o visual: "ondas de neon rosa pulsando na batida", "túnel em espiral azul"…'; ta.value = v.pedido || '';
+    ta.oninput = () => { v.pedido = ta.value; }; ta.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter' && e.ctrlKey) this.visGerar(clip); };
+    P.appendChild(this.prow('Pedido', H('Pedido|O que você quer ver. Ctrl+Enter gera.'), ta));
+    P.appendChild(this.pseg('Estilo', H('Estilo|Livre: a IA escolhe. Riso Brasil: segue a risografia do Felipe (papel amarelo, tintas vivas, retícula, chapas desencontradas).'), VIS_ESTILOS, v.estilo || 'livre', x => { v.estilo = x; }));
+    const bts = el('div', 'pv visBts');
+    const b = (txt, cls, fn, dis) => { const x = el('button', cls, txt); x.type = 'button'; x.disabled = !!dis; x.onclick = fn; bts.appendChild(x); return x; };
+    const ocupado = v.status === 'gerando';
+    b(ocupado ? 'Gerando…' : 'Gerar', 'visGerar', () => this.visGerar(clip), ocupado);
+    b('Outra versão', '', () => this.visGerar(clip, true), ocupado);
+    b(v.verCodigo ? 'Esconder código' : 'Ver código', '', () => { v.verCodigo = !v.verCodigo; this.render(); });
+    P.appendChild(this.prow('', '', bts));
+    if (v.erro || v.servico) P.appendChild(this.prow('', '', el('span', 'pinfo' + (v.erro ? ' aviso' : ''), v.erro ? v.erro : 'feito por ' + v.servico)));
+    if (v.verCodigo) {
+      const cod = el('textarea', 'visCodigo'); cod.rows = 12; cod.spellcheck = false; cod.value = v.glsl; cod.onkeydown = (e) => e.stopPropagation();
+      P.appendChild(this.prow('Código', H('Código|GLSL que roda na placa. Pode editar e aplicar.'), cod));
+      const ap = el('div', 'pv visBts'), x = el('button', '', 'Aplicar código'); x.type = 'button';
+      x.onclick = () => { const erro = this.ctx.engine.testaFonte(cod.value, v.params); if (erro) { v.erro = 'não compilou: ' + erro.slice(0, 300); this.render(); return; } this.ctx.markUndo(); v.glsl = cod.value; v.erro = ''; clip.thumb = ''; this.ctx.renderGrid(); this.render(); };
+      ap.appendChild(x); P.appendChild(this.prow('', '', ap));
+    }
+    if (v.params.length) P.appendChild(this.phead('Controles', H('Controles|Criados pela IA para este visual. Aceitam ♪ na batida.')));
+    for (const p of v.params) this.paramRows(P, clip, p, H(p.label + '|Controle criado pela IA.'));
+  }
+  async visGerar(clip, outra) {
+    const D = window.projDesktop, v = clip.vis;
+    if (!D || !D.ia) { this.ctx.toast('A IA só funciona no programa instalado no Windows'); return; }
+    const texto = String(v.pedido || '').trim(); if (!texto) { this.ctx.toast('Escreva o que quer ver no Pedido'); return; }
+    v.status = 'gerando'; v.erro = ''; this.render();
+    const pede = async (anterior, erro) => { const req = visPedido(texto + (outra ? '\n(Faça uma versão diferente da anterior.)' : ''), anterior, erro, v.estilo); if (window.__iaServico) req.servico = window.__iaServico; return D.ia.pedir(req); };
+    try {
+      let r = await pede(), novo = null, erro = '';
+      for (let tentativa = 0; tentativa < 2; tentativa++) {
+        if (!r.ok) { v.erro = 'Não deu: ' + r.erro; if (r.semServico) this.ctx.iaDialog(() => this.render()); return; }
+        try { novo = visValida(r.resposta); erro = this.ctx.engine.testaFonte(novo.glsl, novo.params); } catch (e) { novo = null; erro = e.message; }
+        if (!erro) break;
+        if (tentativa === 0) r = await pede(novo ? novo.glsl : String((r.resposta && r.resposta.glsl) || ''), erro);
+      }
+      if (erro) { v.erro = 'A IA errou o código duas vezes (' + erro.split('\n')[0].slice(0, 160) + '). Tente pedir de outro jeito.'; return; }
+      this.ctx.markUndo();
+      const antes = clip.params; clip.params = {}; for (const p of novo.params) clip.params[p.key] = p.def;
+      if (clip.panim) for (const k of Object.keys(clip.panim)) if (!(k in clip.params)) delete clip.panim[k];
+      Object.assign(v, { nome: novo.nome, params: novo.params, glsl: novo.glsl, servico: (r.servico || 'teste') + (r.modelo ? ' · ' + r.modelo : ''), erro: '' });
+      clip.name = '✦ ' + novo.nome; clip.thumb = ''; void antes;
+      this.ctx.renderGrid();
+    } finally { v.status = ''; this.render(); }
+  }
   // controle da câmera (12-28, maquete camera-mockup.html): formato, imagem, exposição e cor; só o que o aparelho tem
   cameraRows(P, clip) {
     const H = (t) => 'Câmera · ' + t, k = camCaps(clip) || {}, cam = clip.cam || {}, def = clip.camDef || {}, re = () => this.render();
@@ -737,8 +787,11 @@ export class Panels {
     if (clip.kind === 'video') this.transportRows(P, clip);
     else if (clip.kind === 'source') {
       const def = sourceById(clip.source);
-      P.appendChild(this.phead(def.name, def.name + '|' + def.desc));
-      for (const p of def.params) this.paramRows(P, clip, p, def.name + ' · ' + p.label + '|' + def.desc);
+      if (clip.source === VIS_ID && clip.vis) this.visRows(P, clip);
+      else {
+        P.appendChild(this.phead(def.name, def.name + '|' + def.desc));
+        for (const p of def.params) this.paramRows(P, clip, p, def.name + ' · ' + p.label + '|' + def.desc);
+      }
     } else if (clip.kind === 'model3d') {
       // modelo 3D: o que veio no arquivo, a animação dele e os controles (♪ na batida nos números)
       const inf = info3d(clip), H = (t) => 'Modelo 3D · ' + t;

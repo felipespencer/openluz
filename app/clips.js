@@ -10,6 +10,7 @@ import { cloneFx } from './effects.js';
 import { drawText, textDefaults, migrateText, ANIM_KEYS } from './text.js';
 import { animValue } from './beat.js';
 import { faceDefaults, faceSerial } from './face.js';
+import { VIS_ID, VIS_INICIAL } from './visual-ia.js';
 import { CAM_PADRAO, camLembrada, camFormatoPedido, camPrepara, camLe, camAtualizaLista } from './camera.js';
 import { desenharCartaz, cartazPadrao, ehCartaz, animada, textoDe } from './cartaz.js';
 import * as M3 from './model3d.js';
@@ -150,6 +151,7 @@ export function setBeatLoop(c, n) {
 export function sourceClip(id) {
   const def = sourceById(id); if (!def) return null;
   const c = base('source', def.name); c.source = id; c.params = {}; for (const p of def.params) c.params[p.key] = p.def;
+  if (id === VIS_ID) { c.vis = VIS_INICIAL(); for (const p of c.vis.params) c.params[p.key] = p.def; c.name = '✦ ' + c.vis.nome; }
   c.w = 1920; c.h = 1080; c.fit = 'stretch'; c.seed = Math.random() * 100; c.thumb = ''; return c;
 }
 // modelo 3D (model3d.js): lê o arquivo, monta a cena e desenha num canvas 2D que vira textura, como o texto
@@ -284,7 +286,7 @@ export function cloneClip(c) {
   if (c.kind === 'video' && c.anim) n.player = c.player.clone();
   else if (c.kind === 'video') { const v = document.createElement('video'); v.muted = true; v.loop = false; v.playsInline = true; v.preload = 'auto'; v.src = c.url; v.playbackRate = c.speed; n.el = v; if (c.player) { n.player = new FramePlayer(c.path, c.player.desktop, c.url); n.player.config = c.player.config; n.player.samples = c.player.samples; n.player.allIntra = c.player.allIntra; Object.assign(n.player, { w: c.player.w, h: c.player.h, duration: c.player.duration, fps: c.player.fps, codec: c.player.codec }); n.player.newDecoder(); n.player.ready = true; n.player.audio = v; n.player.want(); } }
   n.tr = { ...c.tr }; n.audio = { ...c.audio };
-  if (c.kind === 'source') { n.params = { ...c.params }; n.seed = Math.random() * 100; }
+  if (c.kind === 'source') { n.params = { ...c.params }; n.seed = Math.random() * 100; if (c.vis) n.vis = JSON.parse(JSON.stringify({ ...c.vis, status: '' })); }
   if (c.kind === 'text') { n.text = JSON.parse(JSON.stringify(c.text)); n.animHist = null; n.el = document.createElement('canvas'); n.el.width = 1920; n.el.height = 1080; renderText(n); }
   if (c.kind === 'camera' || c.kind === 'capture') { const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = c.stream; v.play().catch(() => { }); n.el = v; if (c.cap) { n.cap = { ...c.cap }; if (c.cap.key) webUse.set(c.cap.key, (webUse.get(c.cap.key) || 0) + 1); } }
   if (c.kind === 'lasermirror') { n.el = document.createElement('canvas'); n.el.width = n.el.height = 1080; }
@@ -372,7 +374,7 @@ export function serializeClip(c) {
   if (!c) return null;
   const o = { kind: c.kind, name: c.name, fit: c.fit, speed: c.speed, fx: c.fx, transform: c.transform, ap: c.ap, tr: { in: c.tr.in, out: c.tr.out, mode: c.tr.mode, dir: c.tr.dir, sync: c.tr.sync, beats: c.tr.beats, away: c.tr.away, syncMode: c.tr.syncMode, beatsSet: c.tr.beatsSet, catchUp: c.tr.catchUp, cues: c.tr.cues ? [...c.tr.cues] : undefined }, audio: c.audio, panim: c.panim || {}, afx: c.afx || [], blend: c.blend, opacity: c.opacity, trig: c.trig, ignoreColumn: c.ignoreColumn, trans: c.trans ? { ...c.trans } : undefined };
   if (c.kind === 'video' || c.kind === 'image') { if (!c.path) return { ...o, missing: true }; o.path = c.path; }
-  if (c.kind === 'source') { o.source = c.source; o.params = c.params; }
+  if (c.kind === 'source') { o.source = c.source; o.params = c.params; if (c.vis) o.vis = { pedido: c.vis.pedido, estilo: c.vis.estilo, nome: c.vis.nome, params: c.vis.params, glsl: c.vis.glsl, servico: c.vis.servico }; }
   if (c.kind === 'text') o.text = c.text;
   if (c.kind === 'model3d') { o.path = c.path; o.params = c.params; }
   if (c.iagen) o.iagen = { ...c.iagen, gerando: false, erro: '' };   // ✦ IA generativa: o pedido e as versões vão junto
@@ -404,7 +406,7 @@ export async function deserializeClip(o, ctx) {
 }
 // põe num clipe vivo o que foi salvo dele (nome, ajuste, efeitos, transporte, parâmetros…): ao abrir a composição e ao desfazer
 export function applyClipProps(c, o) {
-  if (o.kind === 'source' && c.params) Object.assign(c.params, o.params || {});
+  if (o.kind === 'source' && c.params) { if (o.vis && c.source === VIS_ID) c.vis = { ...VIS_INICIAL(), ...JSON.parse(JSON.stringify(o.vis)), status: '', erro: '' }; Object.assign(c.params, o.params || {}); }
   if (o.kind === 'model3d' && c.params) Object.assign(c.params, o.params || {});
   if (o.kind === 'camera' && c.kind === 'camera' && o.face) { const d = faceDefaults(); c.face = { on: !!o.face.on, params: { ...d.params, ...(o.face.params || {}) }, panim: JSON.parse(JSON.stringify(o.face.panim || {})) }; }   // Ctrl+Z do Seguir rosto
   if (o.kind === 'text' && c.text) { c.text = ehCartaz(o.text) ? JSON.parse(JSON.stringify(o.text)) : migrateText({ ...(o.text || {}) }); c.animHist = null; renderText(c); }

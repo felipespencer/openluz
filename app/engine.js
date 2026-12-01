@@ -100,6 +100,7 @@ void main(){
 const FS_COPY = `#version 300 es
 precision highp float; in vec2 v; out vec4 o; uniform sampler2D uTex; uniform int uOpaque;
 void main(){ vec4 c = texture(uTex, v); o = uOpaque != 0 ? vec4(c.rgb, 1.0) : c; }`;
+const hashTxt = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const FX_HEAD = `#version 300 es
 precision highp float; in vec2 v; out vec4 o; uniform sampler2D uTex; uniform sampler2D uPrev; uniform vec2 uRes; uniform float uTime;
 `;
@@ -242,22 +243,36 @@ export class Engine {
   }
   // fonte gerada: um shader desenhado numa textura do tamanho da composição
   renderSource(clip) {
-    const gl = this.gl, def = sourceById(clip.source);
-    if (!def) return this.white;
+    const gl = this.gl, base = sourceById(clip.source);
+    if (!base) return this.white;
+    // ✦ Visual com IA (09-05): o código e os controles vêm do próprio clipe; programa guardado pelo código
+    const vis = clip.vis && clip.vis.glsl ? clip.vis : null, def = vis ? { id: 'vis:' + vis.glsl.length + ':' + hashTxt(vis.glsl + vis.params.map(p => p.key).join()), params: vis.params, glsl: vis.glsl } : base;
     let f = this.srcFbo.get(clip.id);
     if (!f) { f = this.fbo(this.W, this.H); this.srcFbo.set(clip.id, f); }
     let pr = this.srcProg.get(def.id);
     if (!pr) {
-      const fs = FX_HEAD + def.params.map(uDecl).join('\n') + '\n' + EFFECT_HELPERS + def.glsl + '\nvoid main(){ vec4 c = src(v); o = vec4(c.rgb * c.a, c.a); }';
-      pr = this.program(VS_QUAD, fs, ['uRes', 'uTime', ...def.params.map(p => p.key)]); this.srcProg.set(def.id, pr);
+      try { pr = this.sourceProgram(def); } catch (e) { if (vis) { vis.erro = vis.erro || String(e.message || e); return this.white; } throw e; }
+      this.srcProg.set(def.id, pr);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, f.fb); gl.viewport(0, 0, f.w, f.h); gl.disable(gl.BLEND);
     gl.useProgram(pr.p); gl.bindVertexArray(this.quadVao);
     gl.uniform2f(pr.u.uRes, f.w, f.h); gl.uniform1f(pr.u.uTime, this.time + (clip.seed || 0));
+    if (pr.u.uBeat) gl.uniform1f(pr.u.uBeat, this.beat ? this.beat.beat : this.time * 2);
+    if (pr.u.uAudio) { const a = (this.beat && this.beat.audio) || {}; gl.uniform3f(pr.u.uAudio, a.bass || 0, a.mid || 0, a.high || 0); }
     for (const p of def.params) this.setParam(pr, p, this.paramValue(clip, p));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.enable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return f.t;
+  }
+  // shader de fonte: o cabeçalho, os controles como uniforms, os auxiliares, o src() e o main
+  sourceProgram(def) {
+    const fs = FX_HEAD + 'uniform float uBeat; uniform vec3 uAudio;\n' + def.params.map(uDecl).join('\n') + '\n' + EFFECT_HELPERS + def.glsl + '\nvoid main(){ vec4 c = src(v); o = vec4(c.rgb * c.a, c.a); }';
+    return this.program(VS_QUAD, fs, ['uRes', 'uTime', 'uBeat', 'uAudio', ...def.params.map(p => p.key)]);
+  }
+  // compila à parte (✦ Visual com IA): devolve '' se compilou, ou a mensagem do compilador
+  testaFonte(glsl, params) {
+    try { const pr = this.sourceProgram({ params, glsl }); this.gl.deleteProgram(pr.p); return ''; }
+    catch (e) { return String(e.message || e).replace(/^(shader|programa): /, ''); }
   }
   setParam(pr, p, v) {
     if (p.color && p.alpha) { const [r, g, b, a] = hexRgba(v); this.gl.uniform4f(pr.u[p.key], r, g, b, a); }

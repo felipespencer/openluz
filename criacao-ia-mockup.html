@@ -1,0 +1,133 @@
+<title>Maquete: criação com IA (09-03, 09-04, 09-05)</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  :root{ --bg:#0d0d0f; --bg2:#1b1b1e; --bg3:#26272b; --line:#2c2d31; --txt:#e6e6e6; --dim:#9a9ca2; --live:#3fd0b6; --accent:#e2b13c; --ia:#b98cff; color-scheme:dark; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--bg); color:var(--txt); font:13px/1.45 system-ui, "Segoe UI", sans-serif; }
+  .pad{ padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+  header{ padding-block:16px 4px; } h1{ font-size:17px; margin:0 0 4px; } header p{ margin:0; color:var(--dim); max-width:900px; }
+  h2{ font-size:14px; color:var(--accent); margin:22px 0 8px; }
+  .wrap{ display:flex; gap:22px; flex-wrap:wrap; align-items:flex-start; }
+  .side{ max-width:380px; color:var(--dim); } .side ul{ margin:0; padding-left:18px; } .side li{ margin:4px 0; } .side b{ color:var(--txt); }
+  .pan{ width:440px; max-width:100%; background:var(--bg2); border:1px solid var(--line); }
+  .tab{ padding:6px 12px; background:#141518; border-bottom:1px solid var(--line); font-size:12px; }
+  .trk{ display:flex; gap:8px; padding:6px 8px; background:#3d2f5a; align-items:center; }
+  .trk .th{ width:50px; height:30px; border:1px solid rgba(255,255,255,.22); background:#111; overflow:hidden; } .trk .th canvas{ width:100%; height:100%; display:block; }
+  .trk small{ display:block; color:#c9c9c9; font-size:11px; }
+  .sec{ padding:5px 8px; background:#202125; color:var(--dim); font-size:11px; letter-spacing:.06em; text-transform:uppercase; border-top:1px solid var(--line); }
+  .row{ display:grid; grid-template-columns:110px minmax(0,1fr) 40px; gap:8px; align-items:center; padding:3px 8px; color:var(--dim); }
+  .row select{ grid-column:2 / -1; height:22px; background:var(--bg3); color:var(--txt); border:1px solid #3a3b41; }
+  .row input[type=range]{ width:100%; accent-color:var(--ia); } .row output{ color:var(--txt); text-align:right; font-variant-numeric:tabular-nums; }
+  textarea{ width:calc(100% - 16px); margin:4px 8px; min-height:52px; background:var(--bg3); color:var(--txt); border:1px solid #3a3b41; font:12px system-ui; padding:6px; resize:vertical; }
+  .bt{ display:flex; gap:6px; padding:4px 8px 8px; } .bt button{ height:24px; padding:0 12px; background:var(--bg3); color:var(--txt); border:1px solid #3a3b41; cursor:pointer; } .bt button.p{ background:var(--ia); color:#1a0f2e; border-color:var(--ia); font-weight:600; }
+  .msg{ padding:2px 8px 6px; font-size:11px; color:var(--dim); min-height:18px; } .msg.ok{ color:var(--live); }
+  pre{ margin:0 8px 8px; padding:6px; background:#0b0b0d; border:1px solid var(--line); color:#a9d7c9; font:10.5px/1.35 ui-monospace, Consolas, monospace; max-height:150px; overflow:auto; }
+  .tela{ width:440px; max-width:100%; aspect-ratio:16/9; background:#000; border:1px solid var(--line); position:relative; }
+  .tela canvas{ width:100%; height:100%; display:block; } .tela span{ position:absolute; left:6px; top:4px; font-size:10px; color:var(--dim); }
+  .chat{ width:440px; max-width:100%; background:#f5f3ee; color:#222; border-radius:8px; padding:10px; font-size:13px; }
+  .chat .eu{ background:#e8e4da; padding:8px 10px; border-radius:8px; margin:0 0 8px 40px; }
+  .chat .ia{ padding:4px 2px; } .chat .tool{ font:11px ui-monospace, Consolas, monospace; color:#6b5a3e; background:#ece6d8; border-radius:5px; padding:4px 7px; margin:4px 0; }
+  .grid{ display:grid; grid-template-columns:repeat(4, 72px); gap:4px; margin-top:8px; } .grid div{ height:40px; background:#1b1b1e; border:2px solid transparent; font-size:9px; color:var(--dim); padding:2px; }
+  .grid .on{ border-color:var(--live); background:linear-gradient(135deg,#ff2d90,#3a0a5a); color:#fff; }
+  .tabela{ border-collapse:collapse; font-size:12px; } .tabela td, .tabela th{ border:1px solid var(--line); padding:5px 8px; text-align:left; } .tabela th{ color:var(--dim); font-weight:500; }
+</style>
+<header class="pad">
+  <h1>Criação com IA no OpenLuz</h1>
+  <p>Três jeitos de criar imagem e vídeo, dos mais baratos para os mais caros. Os desenhos aqui são de mentira, mas o visual da parte 1 é um shader de verdade, como a IA escreveria.</p>
+</header>
+<div class="pad">
+  <h2>1. ✦ Visual com IA (09-05): a IA escreve o código, roda ao vivo e de graça</h2>
+  <div class="wrap">
+    <div class="pan">
+      <div class="tab">Clipe</div>
+      <div class="trk"><div class="th"><canvas id="mini" width="100" height="60"></canvas></div><div><span>✦ Visual com IA</span><small>Fonte · roda na placa · grátis</small></div></div>
+      <div class="sec">Pedido</div>
+      <textarea id="pedido">ondas de neon rosa e roxo pulsando na batida</textarea>
+      <div class="row"><span>IA</span><select><option>Ollama (no PC, grátis)</option><option>Groq</option><option>Gemini</option><option>Claude</option></select></div>
+      <div class="bt"><button class="p" id="gerar">Gerar</button><button id="var">Outra versão</button><button id="cod">Ver código</button></div>
+      <div class="msg" id="msg">Pronto. A IA criou 3 controles.</div>
+      <pre id="code" hidden></pre>
+      <div class="sec">Controles que a IA criou</div>
+      <div class="row"><span>Cor 1</span><input type="range" id="c1" min="0" max="1" step="0.01" value="0.9"><output>0.90</output></div>
+      <div class="row"><span>Ondas</span><input type="range" id="on" min="1" max="20" step="1" value="8"><output>8</output></div>
+      <div class="row"><span>Pulso ♪</span><input type="range" id="pu" min="0" max="1" step="0.01" value="0.6"><output>0.60</output></div>
+    </div>
+    <div>
+      <div class="tela"><canvas id="cv" width="640" height="360"></canvas><span>Composição · a 120 BPM</span></div>
+      <div class="side" style="margin-top:10px">
+        <ul>
+          <li>Você escreve o que quer e clica em <b>Gerar</b>. A IA devolve um shader no formato das fontes do OpenLuz e os controles dele.</li>
+          <li>Antes de ir ao ar, o código é <b>compilado à parte</b>. Se der erro, volta para a IA consertar uma vez; se continuar errado, aparece a mensagem e nada vai ao ar.</li>
+          <li>Os controles aceitam <b>♪ na batida</b> e o som, como qualquer fonte.</li>
+          <li>O código fica salvo no clipe. <b>Ver código</b> mostra e deixa editar.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <h2>2. Pelo Claude com o conector do Higgsfield (09-04): créditos da sua assinatura</h2>
+  <div class="wrap">
+    <div class="chat">
+      <div class="eu">Gera um vídeo de 5 s de fumaça neon roxa no Higgsfield e põe na camada 2, coluna 3 do OpenLuz, no ar.</div>
+      <div class="ia">Vou gerar no Higgsfield.</div>
+      <div class="tool">higgsfield · generate_video → pronto (5 s, 16:9)</div>
+      <div class="tool">openluz · colocar_url(camada 2, coluna 3, no_ar) → baixado em Vídeos\OpenLuz\IA</div>
+      <div class="ia">Pronto: o vídeo está no ar na camada 2, coluna 3.</div>
+    </div>
+    <div class="side">
+      <ul>
+        <li>Você já tem o Higgsfield ligado no Claude (2186 créditos, Ultra). O OpenLuz ganha só a ferramenta <b>colocar_url</b>, que baixa o arquivo e põe na casa.</li>
+        <li>Funciona com foto e vídeo, e também do celular pelo claude.ai.</li>
+        <li>O arquivo fica em <b>Vídeos\OpenLuz\IA</b> (o Higgsfield apaga o dele em 7 dias).</li>
+      </ul>
+      <div class="grid"><div>C1</div><div>C2</div><div class="on">fumaça-neon.mp4</div><div>C4</div></div>
+    </div>
+  </div>
+
+  <h2>3. Direto no OpenLuz pela API do Higgsfield (09-03 imagem, 09-04 vídeo)</h2>
+  <div class="wrap">
+    <table class="tabela">
+      <tr><th>Onde</th><th>Fonte ✦ IA generativa › Serviço: Higgsfield</th></tr>
+      <tr><td>Imagem</td><td>SOUL 2 (já feito no 09-03)</td></tr>
+      <tr><td>Vídeo</td><td>novo: texto → vídeo e foto → vídeo, 5 ou 10 s</td></tr>
+      <tr><td>Chave</td><td>do console.higgsfield.ai (ID:segredo)</td></tr>
+      <tr><td>Crédito</td><td>saldo da API, que pode ser <b>separado</b> da assinatura; em novembro a sua chave estava sem saldo</td></tr>
+    </table>
+    <div class="side">
+      <ul>
+        <li>Serve para quem não usa o Claude. Se a chave estiver sem saldo, a mensagem diz isso e lembra o caminho 2.</li>
+        <li>Nenhum teste gasta crédito sem você mandar.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="side" style="margin:24px 0 30px">Responda <b>aprovado</b> para as três partes, ou diga o que muda.</p>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const FS = `precision highp float; uniform vec2 uRes; uniform float uTime, uBeat, c1, ondas, pulso;
+vec3 hsv(float h){ vec3 k = clamp(abs(fract(h + vec3(0., 2., 1.) / 3.) * 6. - 3.) - 1., 0., 1.); return k; }
+void main(){ vec2 uv = gl_FragCoord.xy / uRes; vec2 p = uv * 2. - 1.; p.x *= uRes.x / uRes.y;
+  float b = pow(1. - fract(uBeat), 3.) * pulso, d = 0.;
+  for (float i = 0.; i < 20.; i++) { if (i >= ondas) break; float y = sin(p.x * (1.5 + i * .35) + uTime * (0.6 + i * .07) + i) * (.25 + b * .3) + (i / ondas - .5) * 1.4;
+    d += .012 / abs(p.y - y); }
+  vec3 col = mix(hsv(c1), hsv(c1 - .18), uv.x) * d; gl_FragColor = vec4(col, 1.); }`;
+function liga(cv) {
+  const gl = cv.getContext('webgl'); if (!gl) return null;
+  const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }')); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
+  const bu = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bu); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const a = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+  const u = (n) => gl.getUniformLocation(pr, n); return { gl, u: { r: u('uRes'), t: u('uTime'), b: u('uBeat'), c1: u('c1'), o: u('ondas'), p: u('pulso') } };
+}
+const G = [liga($('cv')), liga($('mini'))].filter(Boolean);
+for (const i of document.querySelectorAll('input[type=range]')) i.oninput = () => { i.nextElementSibling.value = (+i.value).toFixed(i.step === '1' ? 0 : 2); };
+function quadro(t) {
+  for (const { gl, u } of G) { gl.viewport(0, 0, gl.canvas.width, gl.canvas.height); gl.uniform2f(u.r, gl.canvas.width, gl.canvas.height); gl.uniform1f(u.t, t / 1000); gl.uniform1f(u.b, t / 500); gl.uniform1f(u.c1, +$('c1').value); gl.uniform1f(u.o, +$('on').value); gl.uniform1f(u.p, +$('pu').value); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+  requestAnimationFrame(quadro);
+}
+requestAnimationFrame(quadro);
+$('cod').onclick = () => { $('code').hidden = !$('code').hidden; $('code').textContent = FS; };
+const gera = (txt) => { $('msg').className = 'msg'; $('msg').textContent = 'Pedindo à IA… (na maquete, de mentira)'; setTimeout(() => { $('c1').value = Math.random(); $('on').value = 4 + Math.floor(Math.random() * 12); for (const i of document.querySelectorAll('input[type=range]')) i.oninput(); $('msg').className = 'msg ok'; $('msg').textContent = txt; }, 900); };
+$('gerar').onclick = () => gera('Pronto em 4 s. Compilou de primeira; 3 controles.');
+$('var').onclick = () => gera('Outra versão pronta.');
+</script>

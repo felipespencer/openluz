@@ -153,7 +153,14 @@ async function pedir(s, modelo, k, { system, user, schema }) {
 }
 
 // serviço de mentira para a bateria (tools/ia-check.mjs): responde na hora, sem rede, sempre igual
-function falso({ user }) {
+function falso({ user, tipo }) {
+  if (tipo === 'visual') {
+    // QUEBRADO na primeira tentativa: código que não compila; a segunda (com o erro) volta certa
+    if (/QUEBRADO/.test(user) && !/não compilou/.test(user)) return { nome: 'Quebrado', controles: [], glsl: 'vec4 src(vec2 uv){ return vec4(cor_que_nao_existe, 1.0); }' };
+    if (/SEMPRE_ERRADO/.test(user)) return { nome: 'Errado', controles: [], glsl: 'vec4 src(vec2 uv){ return vec4(nada); }' };
+    return { nome: 'Anéis de teste', controles: [{ id: 'hue', nome: 'Cor', padrao: 0.3, min: 0, max: 1 }, { id: 'aneis', nome: 'Anéis', padrao: 6, min: 1, max: 20 }],
+      glsl: 'vec4 src(vec2 uv){ vec2 p = uv - 0.5; p.x *= uRes.x / uRes.y; float r = length(p); float a = 0.5 + 0.5 * sin(r * aneis * 6.2832 - uTime * 2.0 + fract(uBeat)); return vec4(hsv2rgb(vec3(hue, 0.9, a)), 1.0); }' };
+  }
   const m = /TEXTO:\n([\s\S]*?)\n---/.exec(user); const txt = (m ? m[1] : 'TESTE').trim();
   const frases = txt.split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).filter(Boolean);
   const v = (nome, tam, cor, anim) => ({ nome, linhas: frases.slice(0, 3).map((f, i) => ({ texto: f.toUpperCase(), fonte: i ? 'Arial' : 'Impact', estilo: i ? 'Regular' : 'Bold', tamanho: i ? tam / 2 : tam, cor: i ? '#ffffffff' : cor, espaco: 0 })), alinhar: 'center', vertical: 'center', contorno: 0, corContorno: '#000000ff', brilhoFora: 0, animar: anim, clipes: frases });
