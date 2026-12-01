@@ -305,6 +305,8 @@ modelo novo Fable 5.2). Primeiro só leitura; conserto depois, com as baterias r
 - [x] 12-23: barra de progresso da transição de clipe na camada da grade (pedido de 2026-11-30: "na transição dos clipes preciso de uma barrinha mostrando a transição ali em layers"); maquete antes — fechado em 2026-11-30
 - [x] 12-24: conta-gotas para pegar a cor do Chroma Key direto da imagem (pedido de 2026-11-30: "nos efeitos de chroma key tem que ter o drop pra eu pegar a cor do croma"); maquete antes, junto com o 12-23 — fechado em 2026-11-30
 - [x] 12-25: coluna da direita só com Composição e Prévia, a Prévia mostrando o que sai nos projetores (pedido de 2026-11-30); maquete antes — fechado em 2026-11-30
+- [x] 12-28: controle da câmera — resolução, quadros por segundo e ajustes — fechado em 2026-11-30
+- [ ] 12-29: formato das saídas (projetores, webcam virtual, REC; transmissão reservada para a Fase 15) — maquete em camera-mockup.html, sem o aprovado
 - [ ] parado no "risco 1" (decisão do Felipe, 2026-11-14): C2, D, E, F só se ele pedir
 
 ### Phase 13: Porta de entrada

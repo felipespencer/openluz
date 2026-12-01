@@ -1,0 +1,131 @@
+<title>Maquete: câmera e saídas (12-28)</title>
+<style>
+  :root{ --bg:#0d0d0f; --bg2:#1b1b1e; --bg3:#26272b; --line:#2c2d31; --txt:#e6e6e6; --dim:#9a9ca2; --live:#3fd0b6; --accent:#e2b13c; color-scheme:dark; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--bg); color:var(--txt); font:13px/1.4 system-ui, "Segoe UI", sans-serif; }
+  header{ padding:16px max(16px, env(safe-area-inset-right, 0px)) 4px max(16px, env(safe-area-inset-left, 0px)); } h1{ font-size:17px; margin:0 0 4px; } header p{ margin:0; color:var(--dim); max-width:860px; }
+  .wrap{ display:flex; gap:24px; padding:14px max(16px, env(safe-area-inset-right, 0px)) 30px max(16px, env(safe-area-inset-left, 0px)); flex-wrap:wrap; align-items:flex-start; }
+  .pan{ width:420px; max-width:100%; background:var(--bg2); border:1px solid var(--line); }
+  .tab{ padding:6px 12px; background:#141518; border-bottom:1px solid var(--line); font-size:12px; }
+  .trk{ display:flex; gap:8px; padding:6px 8px; background:#2c5a4b; align-items:center; }
+  .trk .th{ width:50px; height:36px; border:1px solid rgba(255,255,255,.22); background:#3a7d4d; }
+  .trk small{ display:block; color:#c9c9c9; font-size:11px; }
+  .sec{ padding:5px 8px; background:#202125; color:var(--dim); font-size:11px; letter-spacing:.06em; text-transform:uppercase; border-top:1px solid var(--line); display:flex; justify-content:space-between; }
+  .row{ display:grid; grid-template-columns:118px minmax(0,1fr) 46px; gap:8px; align-items:center; padding:3px 8px; color:var(--dim); }
+  .row select{ grid-column:2 / -1; height:22px; background:var(--bg3); color:var(--txt); border:1px solid #3a3b41; }
+  .row input[type=range]{ width:100%; accent-color:var(--live); } .row output{ color:var(--txt); text-align:right; font-variant-numeric:tabular-nums; }
+  .row .info{ grid-column:2 / -1; color:var(--txt); }
+  .seg{ grid-column:2 / -1; display:flex; } .seg button{ flex:1; height:22px; background:var(--bg3); color:var(--txt); border:1px solid #3a3b41; cursor:pointer; } .seg button.on{ background:var(--live); color:#06251d; border-color:var(--live); }
+  .ok{ color:var(--live); } .warn{ color:var(--accent); }
+  .side{ max-width:380px; color:var(--dim); display:flex; flex-direction:column; gap:10px; }
+  .side h2{ color:var(--accent); font-size:13px; margin:6px 0 0; }
+  .side ul{ margin:0; padding-left:18px; } .side li{ margin:3px 0; }
+  .prev{ width:420px; max-width:100%; aspect-ratio:16/9; background:#000; border:1px solid var(--line); position:relative; overflow:hidden; }
+  .prev canvas{ width:100%; height:100%; display:block; }
+  .tag{ position:absolute; left:6px; bottom:6px; font-size:11px; background:rgba(0,0,0,.7); padding:1px 6px; }
+  .dlg{ width:560px; max-width:100%; background:var(--bg2); border:1px solid #3a3b41; box-shadow:0 10px 40px rgba(0,0,0,.5); }
+  .dlg .tit{ padding:8px 12px; background:#141518; border-bottom:1px solid var(--line); font-weight:600; }
+  .dlg .pe{ display:flex; justify-content:flex-end; gap:6px; padding:8px 12px; border-top:1px solid var(--line); } .dlg .pe button{ height:24px; padding:0 14px; background:var(--bg3); color:var(--txt); border:1px solid #3a3b41; } .dlg .pe button.p{ background:var(--live); color:#06251d; border-color:var(--live); }
+  .nota{ grid-column:1 / -1; color:var(--dim); font-size:11px; padding:0 0 4px; }
+  h3{ font-size:14px; margin:0 0 6px; padding:0 max(16px, env(safe-area-inset-left, 0px)); color:var(--accent); }
+</style>
+<header>
+  <h1>Controle da câmera no painel Clipe</h1>
+  <p>Valores reais da sua <b>HDMI USB Camera</b>: aguenta até 3840×2160 e 60 qps, e hoje abre em 640×480. A imagem aqui é de mentira; mexa nos controles para ver o efeito.</p>
+</header>
+<div class="wrap">
+  <div style="display:flex; flex-direction:column; gap:10px">
+    <div class="prev"><canvas id="cv" width="640" height="360"></canvas><span class="tag" id="tag"></span></div>
+    <div class="pan">
+      <div class="tab">Clipe</div>
+      <div class="trk"><div class="th"></div><div><span>HDMI USB Camera</span><small id="trk">Câmera, 1920×1080, 30 qps</small></div></div>
+      <div class="sec"><span>Formato</span></div>
+      <div class="row"><span>Câmera</span><select id="dev"><option>HDMI USB Camera (32e4:3415)</option><option>S21 Ultra (Câmera Virtual do Windows)</option></select></div>
+      <div class="row"><span>Resolução</span><select id="res"></select></div>
+      <div class="row"><span>Quadros/s</span><select id="fps"><option>60</option><option selected>30</option><option>25</option><option>15</option></select></div>
+      <div class="row"><span>Chegando</span><span class="info ok" id="chega"></span></div>
+      <div class="sec"><span>Imagem</span><span style="cursor:pointer" id="zera">padrão ↺</span></div>
+      <div class="row"><span>Brilho</span><input type="range" id="bri" min="0" max="200" value="100"><output for="bri">100</output></div>
+      <div class="row"><span>Contraste</span><input type="range" id="con" min="0" max="200" value="100"><output for="con">100</output></div>
+      <div class="row"><span>Saturação</span><input type="range" id="sat" min="0" max="200" value="100"><output for="sat">100</output></div>
+      <div class="row"><span>Nitidez</span><input type="range" id="nit" min="0" max="200" value="100"><output for="nit">100</output></div>
+      <div class="row"><span>Zoom</span><input type="range" id="zoom" min="0" max="200" value="0"><output for="zoom">0</output></div>
+      <div class="sec"><span>Exposição e cor</span></div>
+      <div class="row"><span>Exposição</span><div class="seg" data-k="exp"><button class="on">Automática</button><button>Manual</button></div></div>
+      <div class="row" id="rowExp" hidden><span>Tempo</span><input type="range" id="expt" min="625" max="80000" step="625" value="20000"><output for="expt">20000</output></div>
+      <div class="row"><span>Compensação</span><input type="range" id="expc" min="0" max="40" value="20"><output for="expc">20</output></div>
+      <div class="row"><span>Balanço de branco</span><div class="seg" data-k="wb"><button class="on">Automático</button><button>Manual</button></div></div>
+      <div class="row" id="rowWb" hidden><span>Temperatura</span><input type="range" id="temp" min="0" max="150" value="75"><output for="temp">75</output></div>
+      <div class="sec"><span>Seguir rosto</span><span>(como hoje)</span></div>
+    </div>
+  </div>
+  <div class="side">
+    <h2>Como funciona</h2>
+    <ul>
+      <li>Câmera nova abre em <b>1920×1080</b> (ou a maior que ela tiver até isso). 4K só se você escolher, porque pesa.</li>
+      <li><b>Resolução</b> e <b>Quadros/s</b> só listam o que o aparelho aceitou de verdade. Trocar muda na hora, sem tirar o clipe do ar.</li>
+      <li><b>Chegando</b> mostra o que está entrando de fato. Se a câmera não der o que você pediu, aparece em amarelo.</li>
+      <li>Os ajustes de <b>Imagem</b> e <b>Exposição e cor</b> são do próprio aparelho. Só aparecem os que ele tem: no celular (S21) só há Resolução e Quadros/s.</li>
+      <li><b>Câmera</b> troca o aparelho do clipe sem refazer o clipe.</li>
+      <li>Tudo fica guardado na composição e é lembrado por câmera para o próximo clipe.</li>
+    </ul>
+    <p>Se for isso, responda <b>aprovado</b>.</p>
+  </div>
+</div>
+<h3>2. Formato das saídas (OUTPUT › Formato das saídas…)</h3>
+<div class="wrap">
+  <div class="dlg">
+    <div class="tit">Formato das saídas</div>
+    <div class="sec"><span>Projetores</span></div>
+    <div class="row"><span>Composição</span><select><option>1920×1080 (Full HD)</option><option>3840×1080 (dois lado a lado)</option><option>1080×1920 (em pé)</option><option>3840×2160 (4K)</option><option>Personalizado…</option></select></div>
+    <div class="row"><span>Quadros/s</span><select id="qpsP"><option selected>30</option><option>50</option><option>60</option></select></div>
+    <div class="row"><span>Medido agora</span><span class="info" id="medido"></span></div>
+    <div class="nota">Cada projetor recebe a parte dele na resolução do próprio monitor. É o mesmo de Composição › Configurações; mudar aqui muda lá.</div>
+    <div class="sec"><span>Webcam virtual (Meet, OBS…)</span></div>
+    <div class="row"><span>Resolução</span><select><option selected>1920×1080</option><option>1280×720</option><option>1080×1920 (em pé)</option><option>Igual à composição</option></select></div>
+    <div class="row"><span>Quadros/s</span><select><option selected>30</option><option>60</option></select></div>
+    <div class="sec"><span>Gravação (REC)</span></div>
+    <div class="row"><span>Resolução</span><select><option selected>Igual à fonte</option><option>1920×1080</option><option>1280×720</option><option>3840×2160</option></select></div>
+    <div class="row"><span>Quadros/s</span><select><option selected>30</option><option>60</option></select></div>
+    <div class="row"><span>Qualidade</span><div class="seg"><button>Baixa</button><button class="on">Normal</button><button>Alta</button></div></div>
+    <div class="row"><span>Formato</span><select><option selected>WebM (leve, sai na hora)</option><option>MP4 H.264 (converte ao parar)</option></select></div>
+    <div class="sec"><span>Transmissão ao vivo</span><span>Fase 15</span></div>
+    <div class="row"><span>Serviço</span><select disabled><option>YouTube · Instagram · Twitch…</option></select></div>
+    <div class="nota">Entra quando a Fase 15 for feita: aqui ficarão a resolução (deitada ou em pé), os quadros/s e a qualidade da transmissão.</div>
+    <div class="pe"><button>Cancelar</button><button class="p">OK</button></div>
+  </div>
+  <div class="side">
+    <h2>Saídas</h2>
+    <ul>
+      <li>Um lugar só para o formato de tudo que sai do OpenLuz.</li>
+      <li><b>Projetores</b>: o tamanho e os quadros/s da composição. Neste PC o motor segura ~30 qps com dois projetores; 60 mostra em amarelo se não aguentar.</li>
+      <li><b>Webcam virtual</b> deixa de ser fixa em 1920×1080.</li>
+      <li><b>REC</b> ganha resolução, quadros/s e a opção de sair em MP4.</li>
+      <li><b>Transmissão</b> fica reservada para a Fase 15.</li>
+    </ul>
+    <p>Responda <b>aprovado</b> para as duas partes, ou diga o que muda.</p>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const RES = { hdmi: ['3840×2160', '2560×1440', '1920×1080', '1280×720', '640×480'], cel: ['1280×720', '640×480'] };
+function lista() { const cel = $('dev').selectedIndex === 1; $('res').innerHTML = RES[cel ? 'cel' : 'hdmi'].map(r => `<option${r === (cel ? '1280×720' : '1920×1080') ? ' selected' : ''}>${r}</option>`).join(''); $('fps').innerHTML = (cel ? ['30', '15'] : ['60', '30', '25', '15']).map(f => `<option${f === '30' ? ' selected' : ''}>${f}</option>`).join('');
+  for (const s of document.querySelectorAll('.sec')) { const i = [...document.querySelectorAll('.sec')].indexOf(s); if (i === 1 || i === 2) { let n = s.nextElementSibling; s.hidden = cel; while (n && !n.classList.contains('sec')) { if (n.id !== 'rowExp' && n.id !== 'rowWb') n.hidden = cel; n = n.nextElementSibling; } } } at(); }
+function at() { const r = $('res').value, f = $('fps').value, pesado = r === '3840×2160' && f === '60'; $('chega').textContent = pesado ? r + ' a 30 qps (a câmera não deu 60 nessa resolução)' : r + ' a ' + f + ' qps'; $('chega').className = 'info ' + (pesado ? 'warn' : 'ok'); $('trk').textContent = 'Câmera, ' + r + ', ' + (pesado ? 30 : f) + ' qps'; $('tag').textContent = r; }
+$('dev').onchange = lista; $('res').onchange = at; $('fps').onchange = at;
+for (const s of document.querySelectorAll('.seg')) s.onclick = (e) => { if (e.target.tagName !== 'BUTTON') return; s.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target)); const man = e.target.textContent === 'Manual'; $(s.dataset.k === 'exp' ? 'rowExp' : 'rowWb').hidden = !man; };
+for (const i of document.querySelectorAll('input[type=range]')) i.oninput = () => { i.nextElementSibling.value = i.value; };
+$('zera').onclick = () => { for (const [k, v] of [['bri', 100], ['con', 100], ['sat', 100], ['nit', 100], ['zoom', 0]]) { $(k).value = v; $(k).nextElementSibling.value = v; } };
+const cv = $('cv'), g = cv.getContext('2d');
+function quadro(t) {
+  const n = (k) => +$(k).value, z = 1 + n('zoom') / 200, man = !$('rowExp').hidden, expo = man ? n('expt') / 20000 : 1, wb = !$('rowWb').hidden ? (n('temp') - 75) / 75 : 0;
+  g.save(); g.filter = `brightness(${n('bri') / 100 * (0.6 + 0.4 * Math.min(2, expo)) * (0.75 + n('expc') / 80)}) contrast(${n('con') / 100}) saturate(${n('sat') / 100})`;
+  g.translate(320, 180); g.scale(z, z); g.translate(-320, -180);
+  const gr = g.createLinearGradient(0, 0, 640, 360); gr.addColorStop(0, `rgb(${60 + wb * 40},90,${120 - wb * 40})`); gr.addColorStop(1, `rgb(${30 + wb * 40},40,${60 - wb * 30})`); g.fillStyle = gr; g.fillRect(0, 0, 640, 360);
+  g.fillStyle = '#e1a57e'; g.beginPath(); g.arc(320 + 30 * Math.sin(t / 900), 140, 50, 0, 7); g.fill();
+  g.fillStyle = '#3150a8'; g.beginPath(); g.moveTo(220, 360); g.quadraticCurveTo(230, 210, 320 + 30 * Math.sin(t / 900), 200); g.quadraticCurveTo(410, 210, 420, 360); g.fill();
+  g.restore(); requestAnimationFrame(quadro);
+}
+const med = () => { const q = +$('qpsP').value; $('medido').textContent = q > 30 ? '29,8 qps: este PC não aguenta ' + q + ' com dois projetores' : '29,8 qps'; $('medido').className = 'info ' + (q > 30 ? 'warn' : 'ok'); }; $('qpsP').onchange = med; med();
+lista(); requestAnimationFrame(quadro);
+</script>

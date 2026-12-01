@@ -10,6 +10,7 @@ import { cloneFx } from './effects.js';
 import { drawText, textDefaults, migrateText, ANIM_KEYS } from './text.js';
 import { animValue } from './beat.js';
 import { faceDefaults, faceSerial } from './face.js';
+import { CAM_PADRAO, camLembrada, camFormatoPedido, camPrepara, camLe, camAtualizaLista } from './camera.js';
 import { desenharCartaz, cartazPadrao, ehCartaz, animada, textoDe } from './cartaz.js';
 import * as M3 from './model3d.js';
 
@@ -204,12 +205,16 @@ export function hsvCss(h, s, v) {
   return `rgb(${r * 255 | 0},${g * 255 | 0},${b * 255 | 0})`;
 }
 // câmera: um elemento de vídeo ligado ao dispositivo
-export async function cameraClip(deviceId, label) {
-  const stream = await navigator.mediaDevices.getUserMedia({ video: deviceId ? { deviceId: { exact: deviceId } } : true, audio: false });
-  const c = base('camera', label || 'Câmera'); c.deviceId = deviceId || ''; c.stream = stream; c.face = faceDefaults();   // Seguir rosto (11-01), desligado
+// cam: formato e ajustes guardados (composição); sem eles, o que foi usado da última vez nesta câmera, ou 1920×1080 a 30 qps (12-28)
+export async function cameraClip(deviceId, label, cam) {
+  const pedido = { ...CAM_PADRAO(), ...(cam || camLembrada(label) || {}) };
+  const stream = await navigator.mediaDevices.getUserMedia({ video: { ...(deviceId ? { deviceId: { exact: deviceId } } : {}), ...camFormatoPedido(pedido) }, audio: false });
+  const c = base('camera', label || 'Câmera'); c.deviceId = deviceId || ''; c.camLabel = label || ''; c.cam = pedido; c.stream = stream; c.face = faceDefaults();   // Seguir rosto (11-01), desligado
   const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = stream; await v.play().catch(() => { });
   await new Promise(r => { if (v.videoWidth) r(); else v.onloadedmetadata = r; });
   c.el = v; c.w = v.videoWidth || 1280; c.h = v.videoHeight || 720;
+  v.addEventListener('resize', () => camLe(c));   // a câmera mudou de resolução: o clipe acompanha
+  await camPrepara(c); camAtualizaLista();
   try { const cv = document.createElement('canvas'); cv.width = 160; cv.height = Math.round(160 * c.h / c.w); cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height); c.thumb = cv.toDataURL('image/jpeg', 0.7); } catch { }
   return c;
 }
@@ -284,7 +289,7 @@ export function cloneClip(c) {
   if (c.kind === 'camera' || c.kind === 'capture') { const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = c.stream; v.play().catch(() => { }); n.el = v; if (c.cap) { n.cap = { ...c.cap }; if (c.cap.key) webUse.set(c.cap.key, (webUse.get(c.cap.key) || 0) + 1); } }
   if (c.kind === 'lasermirror') { n.el = document.createElement('canvas'); n.el.width = n.el.height = 1080; }
   if (c.kind === 'model3d') { n.params = { ...c.params }; n.m3 = null; n.el = document.createElement('canvas'); n.el.width = M3.W; n.el.height = M3.H; M3.carregar(c.path).then(l => M3.montar(n, l)).catch(() => { }); }   // cada casa tem a sua cena
-  if (c.kind === 'camera') { n.face = c.face ? faceSerial(c.face) : faceDefaults(); n._crop = n._cropPx = n._fx = n._faces = n._seguido = n._faceRd = null; n._faceBusy = false; }   // a cópia segue o rosto sozinha
+  if (c.kind === 'camera') { n.deviceId = c.deviceId; n.camLabel = c.camLabel; n.cam = c.cam ? JSON.parse(JSON.stringify(c.cam)) : null; n.camDef = c.camDef; if (n.el) n.el.addEventListener('resize', () => camLe(n)); n.face = c.face ? faceSerial(c.face) : faceDefaults(); n._crop = n._cropPx = n._fx = n._faces = n._seguido = n._faceRd = null; n._faceBusy = false; }   // a cópia segue o rosto sozinha
   n.ap = { ...c.ap }; n.panim = JSON.parse(JSON.stringify(c.panim || {})); n.afx = (c.afx || []).map(f => ({ ...f, params: { ...f.params } })); n.srcNode = n.gainNode = n.panNode = null; n.afxNodes = [];
   return n;
 }
@@ -371,7 +376,7 @@ export function serializeClip(c) {
   if (c.kind === 'text') o.text = c.text;
   if (c.kind === 'model3d') { o.path = c.path; o.params = c.params; }
   if (c.iagen) o.iagen = { ...c.iagen, gerando: false, erro: '' };   // ✦ IA generativa: o pedido e as versões vão junto
-  if (c.kind === 'camera') { o.deviceId = c.deviceId; o.face = faceSerial(c.face); }
+  if (c.kind === 'camera') { o.deviceId = c.deviceId; o.face = faceSerial(c.face); if (c.cam && !c.phone) o.cam = JSON.parse(JSON.stringify(c.cam)); }
   if (c.kind === 'capture') o.cap = { srcName: c.cap.srcName, url: c.cap.url, w: c.cap.w, h: c.cap.h, youtube: c.cap.youtube || undefined };
   if (c.kind === 'laser') o.laserId = c.laserId;
   return o;
@@ -385,7 +390,7 @@ export async function deserializeClip(o, ctx) {
     else if (o.kind === 'source') c = sourceClip(o.source);
     else if (o.kind === 'model3d') { if (!o.path) return null; c = await model3dClip(o.path, o.name); }
     else if (o.kind === 'text') c = textClip(null, ehCartaz(o.text) ? 'cartaz' : !!(o.text && o.text.animator), o.text || {});
-    else if (o.kind === 'camera') { c = await cameraClip(o.deviceId, o.name); if (c && o.face) c.face = { ...faceDefaults(), ...faceSerial(o.face), params: { ...faceDefaults().params, ...(o.face.params || {}) } }; }
+    else if (o.kind === 'camera') { c = await cameraClip(o.deviceId, o.name, o.cam); if (c && o.face) c.face = { ...faceDefaults(), ...faceSerial(o.face), params: { ...faceDefaults().params, ...(o.face.params || {}) } }; }
     else if (o.kind === 'capture') {
       let url = o.cap && o.cap.url, yt = o.cap && o.cap.youtube;
       if (yt) { const D = window.projDesktop; const port = D && D.localPort ? await D.localPort() : 0; url = 'http://127.0.0.1:' + port + '/yt.html?v=' + yt; }   // a porta do servidor local muda a cada abertura

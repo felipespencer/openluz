@@ -2,6 +2,7 @@
 // Clipe (meio). Autopilot, master, mistura, transição, transformação e a cadeia de efeitos.
 import { el, ICON, propsKit, fmtN } from './panel.js';
 import { FITS } from './engine.js';
+import { CAM_IMG, camCaps, camAgora, camResolucoes, camQps, camFormato, camAjusta, camZera, camTroca, camLista, camAtualizaLista, camLe } from './camera.js';
 import { MIXER_OPTS, MIXER_OPT, mixerById, mixerColor, mixerSmooth, mixerExpo } from './mixers.js';
 import { EFFECTS, effectById, mkFx } from './effects.js';
 import { sourceById } from './sources.js';
@@ -279,6 +280,47 @@ export class Panels {
     this.fxRows(P, { fx: E.compFx }, 'da composição');
   }
   // parâmetros que alguns modos de mistura/transição têm: cor (to Color) e suavidade (Luma Key, Dissolve, Wipe…)
+  // controle da câmera (12-28, maquete camera-mockup.html): formato, imagem, exposição e cor; só o que o aparelho tem
+  cameraRows(P, clip) {
+    const H = (t) => 'Câmera · ' + t, k = camCaps(clip) || {}, cam = clip.cam || {}, def = clip.camDef || {}, re = () => this.render();
+    const vale = (n) => (cam.adj && cam.adj[n] != null ? cam.adj[n] : (camAgora(clip)[n] ?? def[n] ?? (k[n] ? k[n].min : 0)));
+    P.appendChild(this.phead('Formato', H('O que a câmera manda para o OpenLuz. Só aparecem resoluções e quadros/s que o aparelho dá.')));
+    const lista = camLista(); if (!lista.length) camAtualizaLista().then(l => { if (l.length) re(); });
+    const opts = lista.length ? lista.map(d => [d.id, d.label]) : [[clip.deviceId, clip.camLabel || clip.name]];
+    if (!opts.some(o => o[0] === clip.deviceId)) opts.unshift([clip.deviceId, clip.camLabel || clip.name]);
+    P.appendChild(this.pselect('Câmera', H('Troca o aparelho deste clipe sem refazer o clipe.'), opts, clip.deviceId, v => {
+      const d = lista.find(x => x.id === v); if (!d || v === clip.deviceId) return;
+      camTroca(clip, d.id, d.label).then(() => { clip.name = d.label; this.ctx.renderGrid && this.ctx.renderGrid(); re(); }).catch(e => this.ctx.toast('Câmera: ' + e.message));
+    }));
+    const real = clip.camReal || camLe(clip);
+    const res = camResolucoes(clip).map(([w, h]) => [w + 'x' + h, w + '×' + h + (w === 3840 ? ' (4K, pesado)' : '')]);
+    P.appendChild(this.pselect('Resolução', H('Quanto maior, mais nítido e mais pesado. Muda na hora, sem tirar o clipe do ar.'), res, (cam.w || real.w) + 'x' + (cam.h || real.h), v => {
+      const [w, h] = v.split('x').map(Number); camFormato(clip, w, h, cam.fps || 30).then(re);
+    }));
+    P.appendChild(this.pselect('Quadros/s', H('Quantos quadros por segundo a câmera manda.'), camQps(clip).map(f => [String(f), String(f)]), String(cam.fps || real.fps || 30), v => {
+      camFormato(clip, cam.w || real.w, cam.h || real.h, +v).then(re);
+    }));
+    const difere = (cam.w && (real.w !== cam.w || real.h !== cam.h)) || (cam.fps && real.fps && Math.abs(real.fps - cam.fps) > 1);
+    const info = el('span', 'pinfo' + (difere ? ' aviso' : ''), real.w + '×' + real.h + (real.fps ? ' a ' + real.fps + ' qps' : '') + (difere ? ' (a câmera não deu o pedido)' : ''));
+    P.appendChild(this.prow('Chegando', H('O que está entrando de fato. Em amarelo quando a câmera não dá o que foi pedido.'), info));
+    const img = CAM_IMG.filter(([n]) => k[n]);
+    if (img.length) {
+      const zera = el('button', 'mini', 'padrão ↺'); zera.type = 'button'; zera.title = 'Volta brilho, contraste e o resto ao padrão do aparelho';
+      zera.onclick = (e) => { e.stopPropagation(); camZera(clip).then(re); };
+      P.appendChild(this.phead('Imagem', H('Ajustes feitos na própria câmera, antes de chegar ao OpenLuz.'), zera));
+      for (const [n, nome] of img) P.appendChild(this.pnum(nome, H(nome + '|Ajuste do aparelho.'), vale(n), { min: k[n].min, max: k[n].max, step: k[n].step || 1, bar: true, reset: def[n] ?? k[n].min }, v => { camAjusta(clip, n, v); }));
+    }
+    const temExp = (k.exposureMode || []).includes('manual'), temWb = (k.whiteBalanceMode || []).includes('manual');
+    if (temExp || temWb || k.exposureCompensation) {
+      P.appendChild(this.phead('Exposição e cor', H('Automático deixa a câmera decidir; Manual libera o valor.')));
+      const exp = cam.exp || camAgora(clip).exposureMode || 'continuous', wb = cam.wb || camAgora(clip).whiteBalanceMode || 'continuous';
+      if (temExp) P.appendChild(this.pseg('Exposição', H('Exposição|Automática acompanha a luz; Manual fixa o tempo.'), [['continuous', 'Automática'], ['manual', 'Manual']], exp, v => { camAjusta(clip, 'exp', v).then(re); }));
+      if (temExp && exp === 'manual' && k.exposureTime) P.appendChild(this.pnum('Tempo', H('Tempo de exposição|Maior = mais claro e mais rastro.'), vale('exposureTime'), { min: k.exposureTime.min, max: k.exposureTime.max, step: k.exposureTime.step || 1, bar: true, reset: def.exposureTime ?? k.exposureTime.min }, v => { camAjusta(clip, 'exposureTime', v); }));
+      if (k.exposureCompensation) P.appendChild(this.pnum('Compensação', H('Compensação da exposição|Clareia ou escurece o automático.'), vale('exposureCompensation'), { min: k.exposureCompensation.min, max: k.exposureCompensation.max, step: k.exposureCompensation.step || 1, bar: true, reset: def.exposureCompensation ?? k.exposureCompensation.min }, v => { camAjusta(clip, 'exposureCompensation', v); }));
+      if (temWb) P.appendChild(this.pseg('Balanço de branco', H('Balanço de branco|Automático acompanha a luz; Manual fixa a temperatura.'), [['continuous', 'Automático'], ['manual', 'Manual']], wb, v => { camAjusta(clip, 'wb', v).then(re); }));
+      if (temWb && wb === 'manual' && k.colorTemperature) P.appendChild(this.pnum('Temperatura', H('Temperatura de cor|Fixa a cor do branco.'), vale('colorTemperature'), { min: k.colorTemperature.min, max: k.colorTemperature.max, step: k.colorTemperature.step || 1, bar: true, reset: def.colorTemperature ?? k.colorTemperature.min }, v => { camAjusta(clip, 'colorTemperature', v); }));
+    }
+  }
   // linha do conta-gotas (12-24): o botão arma, o próximo clique na Prévia ou na Composição devolve a cor
   gotaRow(o_que, set, desligar) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'gotaBtn'; b.title = 'Conta-gotas: clique aqui e depois na imagem (Esc cancela)';
@@ -770,7 +812,8 @@ export class Panels {
         num('Brilho fora', 'Animated Glow Out', 'Soma ao brilho de fora de cada pedaço.', 'aGlowOut', { min: 0, max: 1, step: 0.01, dec: 2, reset: 0 });
       }
     } else if (clip.kind === 'camera') {
-      P.appendChild(this.prow('Câmera', '', el('span', 'pinfo', clip.name + ' · ' + clip.w + ' × ' + clip.h)));
+      if (clip.phone) P.appendChild(this.prow('Câmera', '', el('span', 'pinfo', clip.name + ' · ' + clip.w + ' × ' + clip.h)));
+      else this.cameraRows(P, clip);
       // Seguir rosto (11-01): acha o rosto no próprio PC e recorta a imagem em volta dele, acompanhando a pessoa
       const f = clip.face || (clip.face = faceDefaults()), H = (t) => 'Seguir rosto · ' + t;
       P.appendChild(this.phead('Seguir rosto', H('Acha o rosto na imagem da câmera, aqui no PC e sem internet, e recorta em volta dele como um cinegrafista. Não sabe de quem é o rosto e não guarda nada.')));

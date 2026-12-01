@@ -678,3 +678,4 @@ input[type=range].sa{ height:14px; } input[type=range].sa::-webkit-slider-runnab
 #gridHint b{ font-size:15px; font-weight:600; color:var(--fg, #ddd); } #gridHint span{ font-size:12px; }
 #gridHint[hidden], #airHint[hidden]{ display:none; }
 #airHint{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; color:#cfcfcf; font-size:13px; text-align:center; padding:0 10px; }
+.pinfo.aviso{ color:var(--warn) !important; }

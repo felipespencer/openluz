@@ -164,7 +164,7 @@ module.exports = (win, app, laser) => {
         trans.push = await probeT('pushleft', 500); trans.preto = await probeT('toblack', 500);
         L[0].transition = 0; L[0].transMode = 'alpha'; await S(600); P.eject(0);
         window.__step='passo: mistura';
-        // mistura da camada: verde (camada de cima) sobre vermelho; 50 Multiply → preto, 50 Add → amarelo, Alpha → verde, Add a 50 % do fader → amarelo (Add a 100 % seria verde: vira normal por cima, como no Resolume)
+        // mistura da camada: verde (camada de cima) sobre vermelho; 50 Multiply → preto, 50 Add → amarelo, Alpha → verde, Add a 50 % do fader → meio amarelo (desde o 12-27 a mistura é cheia em 100 %; antes vira normal por cima, como no Resolume)
         P.putSource(1,5,'solidcolor'); L[1].clips[5].params.hue = 0; P.trigger(1,5); P.trigger(0,2); await S(150);
         L[0].blend = 'multiply50'; trans.mult = P.probe(mid)[0]; L[0].blend = 'add50'; trans.add = P.probe(mid)[0]; L[0].blend = 'alpha'; trans.alpha = P.probe(mid)[0];
         L[0].opacity = 0.5; L[0].blend = 'add'; trans.add50 = P.probe(mid)[0]; L[0].opacity = 1;
@@ -468,7 +468,7 @@ module.exports = (win, app, laser) => {
       const Ca = r.captura;
       ok('fonte Captura: página web num navegador escondido', !Ca.erro && Ca.green[1] > 200 && Ca.green[0] < 100 && Ca.mudou && Ca.telas >= 1,
         Ca.erro || ('página ' + Ca.w + '×' + Ca.h + ', verde ' + Ca.green + ', quadrado ' + (Ca.mudou ? 'andou' : 'parado') + '; ' + Ca.fontes + ' fontes de captura (' + Ca.telas + ' telas)'));
-      ok('modos de mistura da camada', Tm.mult[0] < 30 && Tm.mult[1] < 30 && Tm.add[0] > 200 && Tm.add[1] > 200 && Tm.alpha[1] > 200 && Tm.alpha[0] < 40 && Tm.add50[0] > 200 && Tm.add50[1] > 200 && Tm.chroma[0] > 200 && Tm.chroma[1] < 40,
+      ok('modos de mistura da camada', Tm.mult[0] < 30 && Tm.mult[1] < 30 && Tm.add[0] > 200 && Tm.add[1] > 200 && Tm.alpha[1] > 200 && Tm.alpha[0] < 40 && Tm.add50[0] > 200 && Tm.add50[1] > 100 && Tm.add50[1] < 160 && Tm.chroma[0] > 200 && Tm.chroma[1] < 40,
         'verde sobre vermelho: 50 Multiply ' + Tm.mult + ', 50 Add ' + Tm.add + ', Alpha ' + Tm.alpha + ', Add a 50 % ' + Tm.add50 + ', Chroma Key ' + Tm.chroma);
       const Cp = r.comp;
       ok('salvar e abrir a composição', Cp.nome === 'teste' && Cp.camadas === 5 && Cp.primeira === 'Topo' && Cp.clipes.join() === Cp.antes.join() && Cp.fx === 1 && Cp.blur === 0.5 && Cp.kinds.includes('source') && Cp.kinds.includes('text'),
