@@ -1484,6 +1484,46 @@ function applySettings(s) {
   const c = parseInt(s.bg.slice(1), 16); engine.bg = [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
   renderScreens();
 }
+// ---------- Formato das saídas (12-29, maquete camera-mockup.html): projetores (a composição), webcam virtual, gravação; a
+// transmissão fica reservada para a Fase 15. Webcam e gravação ficam nas preferências; projetores, na composição.
+const SAIDAS = () => ({ cam: { w: 1920, h: 1080, fps: 30 }, rec: { res: 'fonte', fps: 30, fmt: 'webm' } });
+let saidas = SAIDAS();
+function aplicaSaidas(s, avisa) {
+  saidas = { cam: { ...SAIDAS().cam, ...(s && s.cam) }, rec: { ...SAIDAS().rec, ...(s && s.rec) } };
+  Object.assign(recorder.opts, saidas.rec);
+  return webcam.formato(saidas.cam.w, saidas.cam.h, saidas.cam.fps).then(r => { if (avisa && r && r.ok === false) toast('Webcam virtual: ' + (r.erro || 'não religou')); });
+}
+function saidasDialog() {
+  const s = JSON.parse(JSON.stringify(saidas)), c = { w: state.settings.w, h: state.settings.h, fps: state.settings.fps };
+  openDialog({
+    title: 'Formato das saídas', width: 560,
+    build: (body, K) => {
+      body.appendChild(K.phead('Projetores', 'Projetores|A composição: tamanho e quadros/s. Cada projetor recebe a parte dele na resolução do próprio monitor. É o mesmo de Composição › Configurações.'));
+      const cur = SIZES.find(z => z[0] === c.w && z[1] === c.h);
+      body.appendChild(K.pselect('Composição', 'Composição|O tamanho da imagem que as telas recortam.', [...SIZES.map(z => [z[0] + 'x' + z[1], z[2]]), ...(cur ? [] : [[c.w + 'x' + c.h, 'Personalizado ' + c.w + '×' + c.h]])], c.w + 'x' + c.h, v => { const [w, h] = v.split('x').map(Number); c.w = w; c.h = h; }));
+      body.appendChild(K.pselect('Quadros/s', 'Quadros/s|Quantas vezes por segundo a composição é desenhada e mandada às saídas.', [['24', '24'], ['25', '25'], ['30', '30'], ['50', '50'], ['60', '60']], String(c.fps), v => { c.fps = +v; }));
+      const q = loop.qps || 0, pouco = q && q < c.fps - 2;
+      body.appendChild(K.prow('Medido agora', 'Medido agora|Quantos quadros o motor está fazendo por segundo. Em amarelo quando o PC não alcança o pedido.', el('span', 'pinfo' + (pouco ? ' aviso' : ''), q ? q + ' qps' + (pouco ? ': este PC não alcança ' + c.fps : '') : '—')));
+      body.appendChild(K.phead('Webcam virtual (Meet, OBS…)', 'Webcam virtual|O que o OpenLuz manda como câmera para outros programas.'));
+      body.appendChild(K.pselect('Resolução', 'Resolução da webcam virtual|Ligada, ela religa com o tamanho novo.', [['1920x1080', '1920×1080'], ['1280x720', '1280×720'], ['1080x1920', '1080×1920 (em pé)'], ['comp', 'Igual à composição (' + c.w + '×' + c.h + ')']], s.cam.comp ? 'comp' : s.cam.w + 'x' + s.cam.h, v => { if (v === 'comp') { s.cam.comp = true; } else { s.cam.comp = false; const [w, h] = v.split('x').map(Number); s.cam.w = w; s.cam.h = h; } }));
+      body.appendChild(K.pselect('Quadros/s', 'Quadros/s da webcam virtual|', [['30', '30'], ['60', '60']], String(s.cam.fps), v => { s.cam.fps = +v; }));
+      body.appendChild(K.phead('Gravação (REC)', 'Gravação|Como sai o arquivo do botão REC.'));
+      body.appendChild(K.pselect('Resolução', 'Resolução da gravação|Igual à fonte grava no tamanho da composição (ou da tela escolhida).', [['fonte', 'Igual à fonte'], ['1920x1080', '1920×1080'], ['1280x720', '1280×720'], ['3840x2160', '3840×2160'], ['1080x1920', '1080×1920 (em pé)']], s.rec.res, v => { s.rec.res = v; }));
+      body.appendChild(K.pselect('Quadros/s', 'Quadros/s da gravação|Acima dos quadros/s da composição, repete quadros.', [['30', '30'], ['60', '60']], String(s.rec.fps), v => { s.rec.fps = +v; }));
+      body.appendChild(K.pseg('Qualidade', 'Qualidade da gravação|Mais qualidade, arquivo maior.', [['low', 'Baixa'], ['normal', 'Normal'], ['high', 'Alta']], recorder.opts.preset, v => { recorder.opts.preset = v; }));
+      body.appendChild(K.pselect('Formato', 'Formato|WebM sai na hora. MP4 (H.264) toca em qualquer lugar e é convertido ao parar, pela placa de vídeo quando der.', [['webm', 'WebM (leve, sai na hora)'], ['mp4', 'MP4 H.264 (converte ao parar)']], s.rec.fmt, v => { s.rec.fmt = v; }));
+      body.appendChild(K.phead('Transmissão ao vivo', 'Transmissão ao vivo|YouTube, Instagram, Twitch… Entra com a Fase 15.'));
+      body.appendChild(K.prow('Serviço', 'Transmissão|Ainda não existe: fica aqui quando a Fase 15 for feita.', el('span', 'pinfo', 'em breve (Fase 15)')));
+      body.appendChild(K.prow('Banda de saída', 'Banda de saída|Quantos megabits por segundo a live manda (ex.: 3, 4,5, 6 Mbps). Entra com a Fase 15.', el('span', 'pinfo', 'em breve (Fase 15)')));
+    },
+    buttons: [{ label: 'Cancelar' }, { label: 'OK', primary: true, fn: () => {
+      if (c.w !== state.settings.w || c.h !== state.settings.h || c.fps !== state.settings.fps) { markUndo(); applySettings({ ...state.settings, w: c.w, h: c.h, fps: c.fps }); render(); }
+      if (s.cam.comp) { s.cam.w = state.settings.w; s.cam.h = state.settings.h; }
+      aplicaSaidas(s, true);
+      if (D) D.prefs.get().then(p => D.prefs.set({ ...p, saidas })).catch(() => { });
+    } }],
+  });
+}
 function settingsDialog(nova) {
   const s = { ...state.settings, name: state.name };
   openDialog({
@@ -1788,6 +1828,7 @@ const menuDefs = () => [
     { label: 'Automático (projetor ligado)', check: open && sc.device === 'auto', fn: () => { sc.enabled = true; sc.voltaSaida = false; if (sc.win && !sc.win.closed) setScreenDevice(sc, 'auto'); else { sc.device = 'auto'; openOutputs(); } } }, '-',
     { label: 'Mostrar saídas (trazer para a frente)', disabled: !open, fn: () => openOutputs() },
     { label: 'Projetores…', fn: () => projectorWizard(false) },
+    { label: 'Formato das saídas…', fn: () => saidasDialog() },
     { label: 'Avançada…', fn: () => ao.show() },
     { label: 'Automape…', fn: () => automape.open() }, '-',
     { label: 'Identificar telas', fn: () => { ao.identify(); if (!open) toast('Abra a saída para ver o nome em cada tela'); } },
@@ -1879,9 +1920,10 @@ function frame() {
   panels.tick();
   // taxa de quadros da composição: desenha só quando passou 1/fps
   if (now - (loop.lastDraw || 0) < 1 / state.settings.fps - 0.0015) { tickAutopilot(now); return; }
-  loop.lastDraw = now; loop.frames = (loop.frames || 0) + 1;
+  // o relógio dos quadros anda em passos de 1/fps (e não para o instante do desenho): 25 qps num monitor de 60 Hz dava 20 (12-29)
+  { const p = 1 / state.settings.fps; loop.lastDraw = now - (loop.lastDraw || 0) > 2 * p ? now : (loop.lastDraw || 0) + p; } loop.frames = (loop.frames || 0) + 1;
   loop.total = (loop.total || 0) + 1;
-  if (now - (loop.fpsAt || 0) >= 1) { if (!$('fpsBox').hidden) $('fpsBox').textContent = loop.frames + ' fps · ' + state.layers.filter(L => L.on >= 0).length + ' no ar · ' + COLS + ' colunas'; loop.frames = 0; loop.fpsAt = now; }
+  if (now - (loop.fpsAt || 0) >= 1) { if (!$('fpsBox').hidden) $('fpsBox').textContent = loop.frames + ' fps · ' + state.layers.filter(L => L.on >= 0).length + ' no ar · ' + COLS + ' colunas'; loop.qps = loop.frames; loop.frames = 0; loop.fpsAt = now; }
   { const s = previewCell(), tn = now; for (const L of state.layers) C.tickText(liveClip(L), tn); if (s && s.clip) C.tickText(s.clip, tn); }
   { const s = previewCell(); for (const L of state.layers) C.tick3d(liveClip(L), now); if (s && s.clip) C.tick3d(s.clip, now); }
   { const s = previewCell(), vis = new Set(state.layers.map(L => liveClip(L)).filter(Boolean)); if (s && s.clip) vis.add(s.clip); for (const c of vis) tickFace(c, now, engine, state.bpm, engine.W / engine.H); }   // Seguir rosto: pede quadros ao detector e anda o recorte   // modelo 3D: a cena anda e é desenhada uma vez por quadro   // Text Animator: valores animados chegando a cada pedaço com atraso
@@ -1920,6 +1962,7 @@ function frame() {
   tickAutopilot(now);
 }
 const webcam = new WebcamOut(engine, D);
+if (D) D.prefs.get().then(p => { if (p && p.saidas) aplicaSaidas(p.saidas); }).catch(() => { });
 // um processo nativo morreu: cada peça solta o que esperava e se refaz; a webcam avisa, porque ela para de verdade
 if (D && D.onNativoSaiu) D.onNativoSaiu((qual) => {
   if (qual === 'seg') seg.nativoSaiu();
@@ -1947,7 +1990,7 @@ async function alternarWebcam() {
 // (os valores também mudam por código, sem evento: por isso a conferência periódica)
 function aquaSliders() { const sync = () => { for (const r of document.querySelectorAll('input[type=range]')) { const mn = +r.min || 0, mx = r.max === '' ? 100 : +r.max, p = mx > mn ? Math.max(0, Math.min(1, (+r.value - mn) / (mx - mn))) * 100 : 0, v = p.toFixed(1) + '%'; if (r.style.getPropertyValue('--p') !== v) r.style.setProperty('--p', v); } }; addEventListener('input', sync, true); setInterval(sync, 120); sync(); }
 aquaSliders();
-window.projecionista = { renderProjView, putCamera, iaDialog, putIaGen, iaTrocarImagem, get textEditor() { return textEditor; }, webcam, alternarWebcam, keymap, putPhone, frames: () => loop.total || 0, undo: undoComp, redo: redoComp, markUndo, hist, recordingToClip, automape, setAutomapeGrid, automapeGridOn, menubar, settingsDialog, applySettings, insertColumn, removeColumn, duplicateColumn, insertLayer, duplicateLayer, copyClip, pasteClip, toggleTestCard, addDeck, switchDeck, removeDeck, duplicateDeck, newGroup, setLayerGroup, removeGroup, duplicateGroup, addLayerToGroup, fadeTo, bpm: state.bpm, tapBpm: (t) => tap(state.bpm, t), pending: () => pending.length, apc, stepClip, EFFECTS, audio, mkAudioFx, seg, applyProjectors, projectorWizard, autosave, cols: () => COLS, state, engine, putFiles, putSource, putText, putPath, prepareClip, trigger, eject, triggerColumn, moveClip, clearCell, render, ao, M, C, laser, putLaserClip, panels, browser, recorder, comps,
+window.projecionista = { renderProjView, putCamera, saidasDialog, aplicaSaidas, get saidas() { return saidas; }, loopQps: () => loop.qps, iaDialog, putIaGen, iaTrocarImagem, get textEditor() { return textEditor; }, webcam, alternarWebcam, keymap, putPhone, frames: () => loop.total || 0, undo: undoComp, redo: redoComp, markUndo, hist, recordingToClip, automape, setAutomapeGrid, automapeGridOn, menubar, settingsDialog, applySettings, insertColumn, removeColumn, duplicateColumn, insertLayer, duplicateLayer, copyClip, pasteClip, toggleTestCard, addDeck, switchDeck, removeDeck, duplicateDeck, newGroup, setLayerGroup, removeGroup, duplicateGroup, addLayerToGroup, fadeTo, bpm: state.bpm, tapBpm: (t) => tap(state.bpm, t), pending: () => pending.length, apc, stepClip, EFFECTS, audio, mkAudioFx, seg, applyProjectors, projectorWizard, autosave, cols: () => COLS, state, engine, putFiles, putSource, putText, putPath, prepareClip, trigger, eject, triggerColumn, moveClip, clearCell, render, ao, M, C, laser, putLaserClip, panels, browser, recorder, comps,
   probe: (pts) => engine.probe(state.layers, pts),
   probeScreen: (sc, pts) => engine.probeScreen(sc, state.layers, state.screens, pts),
   serialize: () => serializeComposition(state, laser, COLS), load: loadComposition, reset: resetComposition,

@@ -5,7 +5,7 @@ export class Recorder {
   constructor(ctx) {
     this.c = ctx; this.state = 'idle'; this.files = []; this.rec = null; this.chunks = []; this.t0 = 0; this.timer = null;
     // after: 'clip' = a gravação vira um clipe na grade (como o Resolume), 'show' = abre a pasta, 'nothing'
-    this.opts = { source: 'comp', after: 'clip', media: 'video', preset: 'normal', start: 'now', startSecs: 3, stop: 'manual', stopSecs: 10 };
+    this.opts = { source: 'comp', after: 'clip', media: 'video', preset: 'normal', start: 'now', startSecs: 3, stop: 'manual', stopSecs: 10, res: 'fonte', fps: 30, fmt: 'webm' };   // res/fps/fmt: OUTPUT › Formato das saídas (12-29)
     if (ctx.desktop) ctx.desktop.rec.list(ctx.dir).then(l => { this.files = l; ctx.onChange(); }).catch(() => { });
   }
   screens() { return this.c.screens(); }
@@ -26,7 +26,18 @@ export class Recorder {
     let canvas = this.c.compCanvas; this.tela = null;
     // gravando uma tela, ela passa a ser desenhada mesmo com a janela de saída fechada (o laço olha recorder.tela); antes o arquivo saía vazio
     if (o.source.startsWith('screen:')) { const sc = this.screens().find(s => String(s.id) === o.source.slice(7)); if (sc) { canvas = this.c.screenCanvas(sc); this.tela = sc; } }
-    const stream = canvas.captureStream(30); this.stream = stream;
+    // resolução diferente da fonte: um canvas do tamanho pedido recebe a fonte encaixada a cada quadro
+    this.escala = null;
+    if (o.res && o.res !== 'fonte') {
+      const [w, h] = o.res.split('x').map(Number);
+      if (w && h && (w !== canvas.width || h !== canvas.height)) {
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'), src = canvas;
+        const pinta = () => { if (this.escala !== pinta) return; const k = Math.min(w / src.width, h / src.height), dw = src.width * k, dh = src.height * k; g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.drawImage(src, (w - dw) / 2, (h - dh) / 2, dw, dh); requestAnimationFrame(pinta); };
+        this.escala = pinta; pinta(); canvas = cv;
+      }
+    }
+    this.cvGravado = { w: canvas.width, h: canvas.height };
+    const stream = canvas.captureStream(o.fps || 30); this.stream = stream;
     if (o.media === 'video+mic') { try { const mic = await navigator.mediaDevices.getUserMedia({ audio: true }); for (const t of mic.getAudioTracks()) stream.addTrack(t); } catch (e) { this.c.toast('Sem microfone: ' + e.message); } }
     const bps = { high: 20e6, normal: 8e6, low: 3e6 }[o.preset] || 8e6;
     // VP8 primeiro: codifica mais leve que o VP9 e não rouba quadros da composição enquanto grava
@@ -60,14 +71,15 @@ export class Recorder {
   // chamado pela grade quando o último clipe no ar acaba
   onAllEnded() { if (this.state === 'recording' && this.opts.stop === 'ended') this.stop(); }
   async finish() {
-    this.state = 'idle'; this.tela = null;
+    this.state = 'idle'; this.tela = null; this.escala = null;
     try { if (this.stream) for (const t of this.stream.getTracks()) t.stop(); } catch { } this.stream = null;   // solta o microfone e a captura do canvas
     if (this.disco != null) {   // gravação em pedaços: espera o último pedaço chegar ao disco e fecha o arquivo
       const id = this.disco; this.disco = null;
       try {
         await this.fila; const info = await this.c.desktop.rec.end(id);
         if (!info.size) this.c.toast('A gravação saiu vazia: ' + info.name);
-        else { this.files.push(info); this.c.toast('Gravado: ' + info.name + ' (' + (info.size / 1e6).toFixed(1) + ' MB)'); if (this.opts.after === 'show') this.c.desktop.rec.show(info.path); if (this.opts.after === 'clip' && this.c.toClip) await this.c.toClip(info.path, info.name, null); }
+        else {
+          if (this.opts.fmt === 'mp4' && this.c.desktop.rec.mp4) { this.c.toast('Convertendo para MP4…'); try { const m = await this.c.desktop.rec.mp4(info.path); Object.assign(info, m); } catch (e) { this.c.toast('Ficou em WebM (não converteu: ' + e.message + ')'); } } this.files.push(info); this.c.toast('Gravado: ' + info.name + ' (' + (info.size / 1e6).toFixed(1) + ' MB)'); if (this.opts.after === 'show') this.c.desktop.rec.show(info.path); if (this.opts.after === 'clip' && this.c.toClip) await this.c.toClip(info.path, info.name, null); }
       } catch (e) { this.c.toast('Não consegui salvar: ' + e.message); }
       this.c.onChange(); return;
     }

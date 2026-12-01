@@ -496,7 +496,23 @@ app.whenReady().then(async () => {
   ipcMain.handle('rec:begin', (_e, name, dir) => { const d = REC_DIR(dir); fs.mkdirSync(d, { recursive: true }); const full = path.join(d, safeName(name)); const fd = fs.openSync(full, 'w'); const id = ++recSeq; recAbertas.set(id, { fd, full, name: safeName(name) }); return id; });
   ipcMain.handle('rec:chunk', async (_e, id, bytes) => { const r = recAbertas.get(id); if (!r) throw new Error('gravação não está aberta'); await new Promise((ok, no) => fs.write(r.fd, Buffer.from(bytes), (e) => e ? no(e) : ok())); return true; });
   ipcMain.handle('rec:end', (_e, id) => { const r = recAbertas.get(id); if (!r) throw new Error('gravação não está aberta'); recAbertas.delete(id); fs.closeSync(r.fd); return { name: r.name, path: r.full, size: fs.statSync(r.full).size }; });
-  ipcMain.handle('rec:list', (_e, dir) => { const d = REC_DIR(dir); try { return fs.readdirSync(d).filter(f => f.endsWith('.webm')).map(f => ({ name: f, path: path.join(d, f), size: fs.statSync(path.join(d, f)).size })); } catch { return []; } });
+  ipcMain.handle('rec:list', (_e, dir) => { const d = REC_DIR(dir); try { return fs.readdirSync(d).filter(f => /\.(webm|mp4)$/i.test(f)).map(f => ({ name: f, path: path.join(d, f), size: fs.statSync(path.join(d, f)).size })); } catch { return []; } });
+  // gravação em MP4 (12-29): converte o .webm gravado e apaga o .webm se der certo; pela placa NVIDIA quando houver
+  ipcMain.handle('rec:mp4', (_e, src) => new Promise((resolve, reject) => {
+    src = String(src); if (!/\.webm$/i.test(src) || !fs.existsSync(src)) return reject(new Error('arquivo não achado'));
+    const out = src.replace(/\.webm$/i, '.mp4');
+    const roda = (venc) => new Promise((ok) => {
+      const args = ['-y', '-hide_banner', '-loglevel', 'error', '-i', src, ...venc, '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '192k', out];
+      let p; try { p = spawn(findFfmpeg(), args, { windowsHide: true }); } catch { return ok(false); }
+      p.on('error', () => ok(false)); p.on('close', (code) => ok(code === 0 && fs.existsSync(out) && fs.statSync(out).size > 0));
+    });
+    (async () => {
+      const ok = await roda(['-c:v', 'h264_nvenc', '-preset', 'p5', '-cq', '19']) || await roda(['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18']);
+      if (!ok) return reject(new Error('o ffmpeg não converteu'));
+      try { fs.unlinkSync(src); } catch { }
+      resolve({ name: path.basename(out), path: out, size: fs.statSync(out).size });
+    })();
+  }));
   ipcMain.handle('rec:show', (_e, p) => { shell.showItemInFolder(String(p)); return true; });
   ipcMain.handle('media:prepare', (e, src, fmt) => prepareMedia(String(src), fmt, (f) => { if (!e.sender.isDestroyed()) e.sender.send('media:progress', { src, f }); }));
   ipcMain.handle('media:read', (_e, p) => { const b = fs.readFileSync(String(p)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); });

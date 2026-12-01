@@ -29,7 +29,7 @@ let cam = null;   // { h, p, u8, dv, off, FS, W, H, inc, t0 }
 function obsInstalado() {
   try { execFileSync('reg', ['query', 'HKCR\\CLSID\\' + CLSID + '\\InprocServer32'], { stdio: 'ignore', windowsHide: true }); return true; } catch { return false; }
 }
-function ligar(W, H) {
+function ligar(W, H, fps) {
   if (cam) return { ok: true };
   if (!k32) return { ok: false, motivo: 'nativo', erro: koffiErr };
   if (process.env.PROJ_WEBCAM_SEM_OBS || !obsInstalado()) return { ok: false, motivo: 'sem-obs' };
@@ -40,7 +40,7 @@ function ligar(W, H) {
   const h = k32.criar(-1, null, RW, 0, total, NOME); if (!h) return { ok: false, motivo: 'nativo', erro: 'CreateFileMapping ' + k32.erro() };
   const p = k32.mapear(h, ACESSO_TOTAL, 0, 0, 0); if (!p) { k32.fechar(h); return { ok: false, motivo: 'nativo', erro: 'MapViewOfFile ' + k32.erro() }; }
   const cab = Buffer.alloc(80); cab.writeUInt32LE(1, 8); for (let i = 0; i < 3; i++) cab.writeUInt32LE(off[i], 12 + i * 4);
-  cab.writeUInt32LE(0, 24); cab.writeUInt32LE(W, 28); cab.writeUInt32LE(H, 32); cab.writeBigUInt64LE(333333n, 40);
+  cab.writeUInt32LE(0, 24); cab.writeUInt32LE(W, 28); cab.writeUInt32LE(H, 32); cab.writeBigUInt64LE(BigInt(Math.round(1e7 / (fps || 30))), 40);
   const a = koffi.address(p); k32.copiar(a, cab, 80);
   cam = { h, p, a, off, FS, W, H, inc: 0, t0: Date.now(), ts: Buffer.alloc(8), idx: Buffer.alloc(12) };
   return { ok: true };
@@ -63,7 +63,7 @@ process.parentPort.on('message', (ev) => {
   const port = ev.ports[0]; if (!port) return;
   port.on('message', (e) => {
     const m = e.data; if (!m) return;
-    if (m.type === 'ligar') port.postMessage({ type: 'status', ...ligar(m.W, m.H) });
+    if (m.type === 'ligar') port.postMessage({ type: 'status', ...ligar(m.W, m.H, m.fps) });
     else if (m.type === 'quadro') { escrever(m.buf); port.postMessage({ type: 'feito' }); }
     else if (m.type === 'desligar') { desligar(); port.postMessage({ type: 'status', ok: false, motivo: 'desligada' }); }
   });

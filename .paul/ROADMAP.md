@@ -336,6 +336,8 @@ modelo novo Fable 5.2). Primeiro só leitura; conserto depois, com as baterias r
 **Depends on:** nada (o ffmpeg já vai embarcado no instalador; a webcam virtual da Fase 8 já tira a composição do motor)
 **Research:** Likely (RTMP/RTMPS pelo ffmpeg embarcado com o quadro do motor; chave e endereço de cada serviço — o Instagram dá a chave pelo Live Producer; vídeo deitado e em pé (9:16 para Instagram); custo em quadros com dois projetores ligados)
 
+**Uso previsto (Felipe, 2026-11-30):** live para as redes sem projetores E também tudo junto (projetores e live ligados ao mesmo tempo: "quero que também fique tudo ligado"); medir o custo com os dois projetores e a live. Codificar pelo chip da placa (NVENC na RTX 2070 SUPER), com 720p para PC fraco. **Banda de saída escolhível** (bitrate da live, em Mbps), pedido de 2026-11-30. **Botão de destino** (pedido de 2026-11-30): a pessoa escolhe se sai só na live, só nos projetores ou nos dois.
+
 **Plans:**
 - [ ] 15-01: maquete do Saída › Transmitir (serviço, chave, formato, som, botão Ao vivo) e aprovação antes de construir
 

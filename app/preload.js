@@ -69,6 +69,7 @@ contextBridge.exposeInMainWorld('projDesktop', {
     save: (name, bytes, dir) => ipcRenderer.invoke('rec:save', name, bytes, dir),
     list: (dir) => ipcRenderer.invoke('rec:list', dir),
     show: (path) => ipcRenderer.invoke('rec:show', path),
+    mp4: (path) => ipcRenderer.invoke('rec:mp4', path),
   },
 });
 contextBridge.exposeInMainWorld('projLaser', {
