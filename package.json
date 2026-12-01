@@ -23,6 +23,7 @@
       "ia-main.js",
       "ia-imagem-main.js",
       "mcp-main.js",
+      "claude-chat-main.js",
       "app/**/*",
       "package.json",
       "!node_modules/onnxruntime-node/bin/napi-v6/{darwin,linux}/**",

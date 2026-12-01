@@ -110,7 +110,7 @@ export function ligaConector(P, D) {
     const f = FERRAMENTAS.find(x => x.name === nome); let resultado, nota = '';
     try {
       if (!f) throw new Error('ferramenta desconhecida');
-      if (f.mexe && nivel !== 'mexer') resultado = erro('O OpenLuz está em "só ver": a IA pode olhar, mas não mexer. Quem está no computador libera em OpenLuz › Conectar IA….');
+      if (f.mexe && nivel !== 'mexer') resultado = erro('O OpenLuz está em "só ver": a IA pode olhar, mas não mexer. Quem está no computador libera escolhendo "Pode mexer" (na aba ✦ Claude ou em OpenLuz › Conectar IA…).');
       else {
         if (f.mexe) P.markUndo();
         const r = await roda[nome](args || {});

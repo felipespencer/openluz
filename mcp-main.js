@@ -27,13 +27,13 @@ function criaConector({ app, ipcMain, janela, log, versao }) {
   const estado = () => ({ ...cfg, porta, urlLocal: porta ? `http://127.0.0.1:${porta}/mcp/${cfg.chave}` : '', urlPublica: urlPublica ? `${urlPublica}/mcp/${cfg.chave}` : '', erroTunel, registro });
 
   // pergunta à janela; ela roda a ferramenta e responde
-  function chamaJanela(nome, args) {
+  function chamaJanela(nome, args, nivel = cfg.nivel) {
     const w = janela(); if (!w || w.isDestroyed()) return Promise.resolve({ isError: true, content: [{ type: 'text', text: 'A janela do OpenLuz não está aberta.' }] });
     const id = ++seq;
     return new Promise((ok) => {
       const t = setTimeout(() => { esperando.delete(id); ok({ isError: true, content: [{ type: 'text', text: 'O OpenLuz não respondeu a tempo.' }] }); }, 30000);
       esperando.set(id, (r) => { clearTimeout(t); ok(r); });
-      w.webContents.send('mcp:chamada', { id, nome, args: args || {}, nivel: cfg.nivel });
+      w.webContents.send('mcp:chamada', { id, nome, args: args || {}, nivel });
     });
   }
   ipcMain.on('mcp:resposta', (_e, { id, resultado, nota }) => { const f = esperando.get(id); if (f) { esperando.delete(id); f(resultado); } if (nota) anota(nota); });
@@ -165,6 +165,6 @@ function criaConector({ app, ipcMain, janela, log, versao }) {
   });
   app.on('before-quit', () => { clearInterval(vigia); if (srv) { srv.close(); srv = null; } });   // o túnel fica vivo para o mesmo endereço valer ao reabrir
   aplica();
-  return { estado };
+  return { estado, executa: chamaJanela, ferramentas: () => ferramentas };
 }
 module.exports = { criaConector };

@@ -316,7 +316,9 @@ app.whenReady().then(async () => {
   localSrv.listen(0, '127.0.0.1', () => { localPort = localSrv.address().port; });
   ipcMain.handle('local:port', () => localPort);
   // conector para IAs (Fase 16): servidor MCP, desligado até a pessoa ligar em OpenLuz › Conectar IA…
-  criaConector({ app, ipcMain, janela: () => mainWin, log: (k, m) => logLine(k, m), versao: app.getVersion() });
+  const conector = criaConector({ app, ipcMain, janela: () => mainWin, log: (k, m) => logLine(k, m), versao: app.getVersion() });
+  // Claude dentro do OpenLuz (16-04): a aba Claude conversa com o Claude, que usa as mesmas ferramentas do conector
+  require('./claude-chat-main.js').instalarChat({ ipcMain, janela: () => mainWin, conector, chaveClaude: require('./ia-main.js').chaveClaude, log: (k, m) => logLine(k, m) });
   // Celular como fonte: a página /celular (https na rede local, certificado próprio) manda a câmera por WebRTC para a janela.
   // Sinalização mínima: o celular faz POST /celular/oferta com a oferta SDP e fica esperando a resposta; a janela responde por phone:answer.
   const https = require('https'); const os = require('os');

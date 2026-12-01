@@ -1724,7 +1724,7 @@ function renderRecBtn() {
 }
 const recorder = new Recorder({ compCanvas: monCanvas, screens: () => state.screens, screenCanvas, desktop: D, toast, onChange: () => { if (browser.tab === 'rec') browser.render(); renderRecBtn(); }, dir: window.__recDir || '', toClip: recordingToClip });
 $('btnRec').onclick = () => { if (recorder.state === 'idle') recorder.start(); else recorder.stop(); };
-const browser = new Browser({
+const browser = new Browser({ iaDialog: (depois) => iaDialog(depois),
   desktop: D, toast, setDrag: (d) => { drag = d; }, preview: previewFile, recorder, comps, prepareFile, preparingFile: (p) => preparingNow.has(p) ? preparingNow.get(p) : null,
   putInSelection: (d) => { const s = state.sel || { l: state.selLayer, c: 0 }; const col = state.sel ? s.c : state.layers[s.l].clips.findIndex(c => !c); dropInto(s.l, col < 0 ? 0 : col, d, null, false); },
   addEffectToSelection: (id) => { const c = selectedClip(); if (!c) { toast('Selecione um clipe primeiro'); return; } c.fx.push(mkFx(id)); render(); },

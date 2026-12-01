@@ -356,6 +356,7 @@ criar um conector no openluz pra claude e pras outras ias". Absorve a parte de M
 **Plans:**
 - [ ] 16-01: conector MCP para o Claude (servidor no PC + ponte stdio + OpenLuz › Conectar IA…); desenho aprovado antes
 - [ ] 16-02: ChatGPT (HTTPS público por túnel)
+- [ ] 16-04: Claude dentro do OpenLuz (aba ✦ Claude, chave da API) — feito em 2026-12-01, falta o olhar do Felipe
 - [ ] 16-03: ferramentas gratuitas que leem MCP (LM Studio, Open WebUI, modelos locais pelo Ollama)
 
 ## Ideias para um marco futuro

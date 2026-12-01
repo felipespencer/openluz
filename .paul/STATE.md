@@ -35,6 +35,7 @@ PLAN ──▶ APPLY ──▶ UNIFY
   ✓        ✓        ○     [09-06: Riso Brasil (efeito + estilo no Visual com IA + fonte Texto Riso, pedido "quero como fonte mais pra criar texto") aplicado, só local; compila 105/0, 30 qps; texto chapado e sombra em pontos; Anton não instalada (cai no Impact); falta o olho do Felipe]
   ✓        ✓        ○     [09-05: aplicado, só local; falta o aprovado no programa]
   ✓        ◐        ○     [09-04: Tarefa 1 (colocar_url) feita; Tarefa 2 (vídeo pela API) espera saldo/ok para gastar]
+  ✓        ✓        ○     [16-04: aba ✦ Claude feita na madrugada de 2026-12-01 (Felipe dormindo, "pode dar ok"); Claude real 7/7; falta o olhar dele]
   ✓        ✓        ○     [16-01: túnel solto (detached) reaproveitado ao reabrir: mesmo endereço até o PC reiniciar (conferido 2026-12-01); aplicado, só local: mcp-check 18/18; Claude Code (haiku) ligou e pôs clipe no ar; túnel trycloudflare respondeu initialize; falta o teste do Felipe no claude.ai]
   ✓        ✓        ○     [12-29: aplicado, só local: saidas-check 12/12; 30 baterias e 10 avulsas aprovadas; ritmo do motor em passos de 1/fps (25 qps dava 20); falta o aprovado no programa]
   ✓        -        -     [02-15: DISPENSADO em 2026-11-30 pelo Felipe ("o que tem já tá bem")]

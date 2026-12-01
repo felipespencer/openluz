@@ -33,7 +33,7 @@ export class Browser {
   render() {
     $('browserTabs').querySelectorAll('[data-tab]').forEach(t => t.classList.toggle('on', t.dataset.tab === this.tab));
     const P = $('browserPan'); P.textContent = ''; P.className = 'pbody browser ' + this.tab;
-    ({ files: () => this.renderFiles(P), comps: () => this.renderComps(P), fx: () => this.renderFx(P), src: () => this.renderSrc(P), rec: () => this.renderRec(P) })[this.tab]();
+    ({ files: () => this.renderFiles(P), comps: () => this.renderComps(P), fx: () => this.renderFx(P), src: () => this.renderSrc(P), rec: () => this.renderRec(P), claude: () => this.renderClaude(P) })[this.tab]();
   }
   searchBox(P, help) {
     const s = el('input', 'search'); s.type = 'search'; s.placeholder = 'Buscar'; s.value = this.search; s.dataset.help = help || 'Buscar|Filtra a lista pelo nome.';
@@ -175,6 +175,59 @@ export class Browser {
     list.appendChild(el('div', 'vazio', 'Fora por enquanto (ver o rumo).'));
   }
   // ---------- Gravar ----------
+  // ---------- ✦ Claude (16-04): conversa com o Claude, que mexe no programa pelas ferramentas do conector ----------
+  renderClaude(P) {
+    const D = window.projDesktop, ch = this.chat || (this.chat = { msgs: [], nivel: 'mexer', modelo: 'claude-opus-5-5', ocupado: false, texto: '' });
+    if (!D || !D.claudeChat) { P.appendChild(el('div', 'vazio', 'O Claude só funciona no programa instalado no Windows.')); return; }
+    if (!this.chatLigado) { this.chatLigado = true; D.claudeChat.onEvento((ev) => this.claudeEvento(ev)); }
+    const topo = el('div', 'ccTopo');
+    const nv = el('select'); for (const [v, t] of [['mexer', 'Pode mexer'], ['ver', 'Só ver']]) { const o = el('option', '', t); o.value = v; nv.appendChild(o); } nv.value = ch.nivel; nv.onchange = () => { ch.nivel = nv.value; };
+    nv.title = 'Pode mexer: o Claude põe clipes no ar, mexe em camadas e efeitos. Só ver: ele só olha.';
+    const md = el('select'); for (const [v, t] of [['claude-opus-5-5', 'Opus 5.5'], ['claude-sonnet-5-5', 'Sonnet 5.5']]) { const o = el('option', '', t); o.value = v; md.appendChild(o); } md.value = ch.modelo; md.onchange = () => { ch.modelo = md.value; };
+    md.title = 'Modelo do Claude. Os dois gastam crédito da API (a chave de Configuração › IA).';
+    const nova = el('button', '', 'Nova conversa'); nova.type = 'button'; nova.disabled = ch.ocupado; nova.onclick = async () => { if (await D.claudeChat.nova()) { ch.msgs = []; this.render(); } };
+    topo.append(nv, md, nova); P.appendChild(topo);
+    const lista = el('div', 'ccLista');
+    if (!ch.msgs.length) lista.appendChild(el('div', 'ccDica', 'Peça em português: "põe a coluna 2 no ar", "deixa a camada 3 em Multiply", "cria um visual de túnel neon na camada 2", "o que está no ar?". Tudo que ele mexer volta com Ctrl+Z.'));
+    for (const m of ch.msgs) {
+      if (m.tipo === 'eu') lista.appendChild(el('div', 'ccEu', m.texto));
+      else if (m.tipo === 'texto') lista.appendChild(el('div', 'ccIa', m.texto));
+      else if (m.tipo === 'ferramenta') lista.appendChild(el('div', 'ccFer' + (m.erro ? ' erro' : ''), (m.erro ? '✕ ' : '✓ ') + (m.nome ? m.nome + (m.texto ? ': ' : '') : '') + (m.texto || '')));
+      else if (m.tipo === 'erro') lista.appendChild(el('div', 'ccErro', m.texto));
+      else if (m.tipo === 'aviso' || m.tipo === 'uso') lista.appendChild(el('div', 'ccUso', m.texto));
+    }
+    if (ch.ocupado) lista.appendChild(el('div', 'ccUso', 'o Claude está trabalhando…'));
+    P.appendChild(lista); requestAnimationFrame(() => { lista.scrollTop = lista.scrollHeight; });
+    const caixa = el('div', 'ccCaixa'), ta = el('textarea'); ta.rows = 2; ta.placeholder = 'Escreva para o Claude (Enter envia, Shift+Enter quebra a linha)'; ta.value = ch.texto;
+    ta.oninput = () => { ch.texto = ta.value; };
+    const envia = () => this.claudeEnviar(ta.value);
+    ta.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); envia(); } };
+    const b = el('button', 'ccEnviar', ch.ocupado ? 'Parar' : 'Enviar'); b.type = 'button'; b.onclick = () => ch.ocupado ? D.claudeChat.parar() : envia();
+    caixa.append(ta, b); P.appendChild(caixa);
+    if (this.focarChat) { this.focarChat = false; ta.focus(); }
+  }
+  async claudeEnviar(texto) {
+    const D = window.projDesktop, ch = this.chat; texto = String(texto || '').trim(); if (!texto || ch.ocupado) return;
+    ch.msgs.push({ tipo: 'eu', texto }); ch.texto = ''; ch.ocupado = true; this.focarChat = true; this.render();
+    const r = await D.claudeChat.enviar({ texto, nivel: ch.nivel, modelo: ch.modelo });
+    ch.ocupado = false;
+    if (!r.ok && r.semChave) { ch.msgs.push({ tipo: 'erro', texto: 'Falta a chave do Claude: abra Configuração › IA e cole a chave da API (console.anthropic.com).' }); if (this.c && this.c.iaDialog) this.c.iaDialog(() => this.render()); }
+    else if (!r.ok && !ch.msgs.some(m => m.tipo === 'erro' && m.texto === r.erro)) ch.msgs.push({ tipo: 'erro', texto: r.erro });
+    if (this.tab === 'claude') this.render();
+  }
+  claudeEvento(ev) {
+    const ch = this.chat; if (!ch) return;
+    if (ev.tipo === 'texto') ch.msgs.push({ tipo: 'texto', texto: ev.texto });
+    else if (ev.tipo === 'resultado') {   // leitura mostra só o que olhou; ação mostra a frase curta que a ferramenta devolveu
+      const LER = { estado: 'olhou o estado', listar_efeitos: 'olhou os efeitos', listar_fontes: 'olhou as fontes', listar_misturas: 'olhou as misturas', listar_composicoes: 'olhou as composições', ver_composicao: 'olhou a Composição' };
+      const t = ev.erro ? String(ev.texto || '').split(String.fromCharCode(10))[0].slice(0, 160) : LER[ev.nome] || String(ev.texto || '').split(String.fromCharCode(10))[0].slice(0, 160);
+      ch.msgs.push({ tipo: 'ferramenta', nome: LER[ev.nome] && !ev.erro ? '' : ev.nome, erro: ev.erro, texto: t });
+    }
+    else if (ev.tipo === 'erro') ch.msgs.push({ tipo: 'erro', texto: ev.texto });
+    else if (ev.tipo === 'aviso') ch.msgs.push({ tipo: 'aviso', texto: ev.texto });
+    else if (ev.tipo === 'fim' && ev.uso) ch.msgs.push({ tipo: 'uso', texto: (ev.uso.entrada + ev.uso.saida).toLocaleString('pt-BR') + ' tokens' });
+    if (this.tab === 'claude') this.render();
+  }
   renderRec(P) {
     const R = this.c.recorder, o = R.opts;
     const top = el('div', 'fbar rec');

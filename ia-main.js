@@ -207,4 +207,6 @@ function instalar() {
   });
   require('./ia-imagem-main.js').instalarImagem({ ler, gravar, chave });   // ✦ IA generativa (09-02): mesmas chaves, mesmo cofre
 }
-module.exports = { instalar };
+// a chave do Claude para o chat (claude-chat-main.js); nunca vai para a página
+const chaveClaude = () => chave(ler(), 'claude');
+module.exports = { instalar, chaveClaude };
