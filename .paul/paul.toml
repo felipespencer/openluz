@@ -21,7 +21,7 @@ status = "in_progress"
 plans_completed = 10
 
 [loop]
-position = "PLAN"
+position = "IDLE"
 plan = "02-15"
 plan_path = "phases/02-efeitos-do-resolume/02-15-PLAN.md"
 

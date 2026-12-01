@@ -63,6 +63,13 @@ try {
   await clica(...await posGota(0)); await clica(...await posVerde()); await new Promise(r => setTimeout(r, 400));
   const kh2 = await ev(`return { kh: S.layers[${li}].fx[0].params.keyhue, by: S.layers[${li}].fx[0].bypass };`);
   confere('pegar de novo, com o verde já tirado pela chave, ainda pega o verde', Math.abs(kh2.kh - 1 / 3) < 0.02 && kh2.by === false, JSON.stringify(kh2));
+  // Prévia vazia: o clique não pega o preto e a mira continua armada
+  await ev(`S.pv = null; P.render(); await W(300); return 1;`);
+  await clica(...await posGota(0));
+  { const pv = await ev(`const c = document.querySelector('#prevScr'), r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2];`); await clica(...pv); }
+  const vz = await ev(`return { kh: S.layers[${li}].fx[0].params.keyhue, gota: document.body.classList.contains('gota'), toast: document.getElementById('toast').textContent };`);
+  confere('clicar na Prévia vazia não muda a chave e a mira continua armada', Math.abs(vz.kh - 1 / 3) < 0.02 && vz.gota && /vazia/.test(vz.toast), JSON.stringify(vz));
+  await tecla('Escape', 'Escape');
   // Esc cancela
   pgota = await posGota(0); await clica(...pgota); await tecla('Escape', 'Escape');
   const ainda = await ev(`return { gota: document.body.classList.contains('gota'), on: S.layers[${li}].on, kh: S.layers[${li}].fx[0].params.keyhue };`);

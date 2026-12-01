@@ -148,6 +148,7 @@ for (const id of ['outScr', 'prevScr']) $(id).addEventListener('pointerdown', (e
   const cv = $(id).querySelector($(id).classList.contains('montado') ? '.mont canvas' : 'canvas'); if (!cv) return;
   if (e.target.closest('button')) return;
   e.preventDefault(); e.stopPropagation();
+  if (id === 'prevScr' && !previewCell() && !previewPath) { toast('A Prévia está vazia: clique na cor na Composição, ou no nome de um clipe antes. Esc cancela.'); return; }   // não pega o preto da Prévia vazia
   const r = cv.getBoundingClientRect(), s = Math.min(r.width / cv.width, r.height / cv.height), ox = r.left + (r.width - cv.width * s) / 2, oy = r.top + (r.height - cv.height * s) / 2;
   const x = Math.round((e.clientX - ox) / s), y = Math.round((e.clientY - oy) / s);
   if (x < 0 || y < 0 || x >= cv.width || y >= cv.height) return;
