@@ -55,6 +55,8 @@
       <div class="sec"><span>Como preparar</span></div>
       <div class="row"><span>Resolução</span><div class="seg" id="res"><button class="on">Manter</button><button>1080p</button><button>720p</button></div></div>
       <div class="nota" id="resNota">Fica do tamanho original. Vídeo 4K pesa 4 vezes mais que 1080p para tocar.</div>
+      <div class="row"><span>Transparência</span><div class="seg" id="alfa"><button class="on">Manter</button><button>Tirar (fundo preto)</button></div></div>
+      <div class="nota" id="alfaNota"></div>
       <div class="row"><span>Som</span><div class="seg" id="som"><button class="on">Manter</button><button>Tirar</button></div></div>
       <div class="row"><span>Onde salvar</span><select id="onde"><option>Ao lado do original (nome.proj.mp4)</option><option>Numa pasta que eu escolher…</option></select></div>
       <div class="row"><span></span><label class="chk"><input type="checkbox" id="troca" checked> Trocar os clipes no OpenLuz aberto pela versão preparada</label></div>
@@ -71,6 +73,7 @@
         <li>O Lízu regrava o vídeo com <b>cada quadro inteiro</b> (H.264 todo intra, a mesma ideia do DXV do Resolume). Aí ir, voltar e pular fica liso.</li>
         <li>O arquivo preparado fica <b>de 3 a 6 vezes maior</b>; a coluna Preparado mostra o tamanho de cada um e embaixo aparece o total.</li>
         <li>Vídeo que <b>já está preparado</b> é pulado.</li>
+        <li>Vídeo com <b>fundo transparente</b> (ProRes 4444, HAP Alpha, WebM, MOV PNG) continua transparente no OpenLuz: a imagem e a transparência vão juntas num quadro de altura dobrada e a placa de vídeo junta as duas. Pesa como 2 clipes e o arquivo fica uns 40 % maior.</li>
         <li>Usa o conversor que já vem no OpenLuz: nada novo para instalar, nem no laptop.</li>
         <li>Diminuir para 1080p ou 720p deixa mais leve quando o projetor não mostra mais que isso.</li>
       </ul>
@@ -85,6 +88,7 @@ const EX = [
   { n: 'lambe_tcu_fachada.mp4', w: 1920, h: 1080, fps: 30, s: 24, mb: 38 },
   { n: 'pisca_prefeito_natal_luzinhas.mp4', w: 1080, h: 1920, fps: 30, s: 12, mb: 21 },
   { n: 'riso_halftone_loop.mp4', w: 3840, h: 2160, fps: 30, s: 18, mb: 96 },
+  { n: 'logo_projetemos_alfa.mov', w: 1920, h: 1080, fps: 30, s: 10, mb: 640, alfa: true },
   { n: 'abertura_empena.proj.mp4', w: 1920, h: 1080, fps: 30, s: 40, mb: 410, ja: true },
 ];
 let fila = EX.map(v => ({ ...v, p: v.ja ? 1 : 0 })), rodando = false;
@@ -92,16 +96,20 @@ const sel = (id) => [...$(id).children].findIndex(b => b.classList.contains('on'
 for (const s of document.querySelectorAll('.seg')) s.addEventListener('click', (e) => { if (e.target.tagName !== 'BUTTON' || rodando) return; s.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target)); desenha(); });
 const mb = (x) => x >= 1000 ? (x / 1000).toFixed(1).replace('.', ',') + ' GB' : Math.round(x) + ' MB';
 function saida(v) {   // tamanho e resolução do preparado, a partir de ~ 4,5× o original em 1080p
-  const r = sel('res'), alvo = r === 1 ? 1080 : r === 2 ? 720 : Math.min(v.w, v.h), lado = Math.min(v.w, v.h), k = (alvo / lado) ** 2;
+  const r = sel('res'), lado = Math.min(v.w, v.h), alfa = v.alfa && sel('alfa') === 0; let alvo = r === 1 ? 1080 : r === 2 ? 720 : lado; if (alfa) alvo = Math.min(alvo, 1440);
+  const k = (alvo / lado) ** 2;
   const w = Math.round(v.w * alvo / lado), h = Math.round(v.h * alvo / lado);
-  return { w, h, mb: v.mb * 4.5 * Math.min(1, k) };
+  return { w, h, mb: (v.alfa ? 60 * v.s / 10 : v.mb) * 4.5 * Math.min(1, k) * (alfa ? 1.4 : 1) };
 }
 function desenha() {
   const r = sel('res'); $('resNota').textContent = ['Fica do tamanho original. Vídeo 4K pesa 4 vezes mais que 1080p para tocar.', 'Vídeos maiores que 1080p descem para 1080p; os menores ficam como estão.', 'Tudo desce para 720p: mais leve, bom para PC fraco ou projetor de 720p.'][r];
+  const nAlfa = fila.filter(v => v.alfa).length, ka = sel('alfa') === 0;
+  $('alfaNota').textContent = !nAlfa ? 'Nenhum vídeo da fila tem fundo transparente.' : ka ? nAlfa + ' vídeo da fila tem fundo transparente: ele continua transparente no OpenLuz e pesa para tocar como 2 clipes. Em 4K desce para 1440p.' : 'O fundo transparente vira preto: o clipe fica leve como os outros.';
+  $('alfaNota').className = 'nota' + (nAlfa && ka ? ' warn' : '');
   const tb = $('fila'); tb.textContent = '';
   for (const [i, v] of fila.entries()) {
     const o = saida(v), tr = tb.insertRow();
-    tr.insertCell().outerHTML = '<td class="nome" title="' + v.n + '">' + v.n + '<span class="sub">' + v.s + ' s · ' + v.fps + ' qps</span></td>';
+    tr.insertCell().outerHTML = '<td class="nome" title="' + v.n + '">' + v.n + '<span class="sub">' + v.s + ' s · ' + v.fps + ' qps' + (v.alfa ? ' · <b style="color:var(--accent)">transparente</b>' : '') + '</span></td>';
     tr.insertCell().innerHTML = v.w + '×' + v.h + '<span class="sub">' + mb(v.mb) + '</span>';
     const st = v.ja ? '<span class="st jaesta">já está preparado</span>' : v.p >= 1 ? '<span class="st ok">✓ pronto</span>' : v.p > 0 ? '<div class="barra"><i style="width:' + Math.round(v.p * 100) + '%"></i></div><span class="sub">' + Math.round(v.p * 100) + ' % · faltam ' + Math.ceil(v.s * 0.4 * (1 - v.p)) + ' s</span>' : '<span class="st fila">na fila</span>';
     tr.insertCell().innerHTML = st;
