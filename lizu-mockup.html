@@ -15,7 +15,14 @@
   .barra-tit{ display:flex; align-items:center; gap:4px; height:20px; padding:0 2px 0 4px; background:linear-gradient(90deg, var(--azul), var(--azul2)); color:var(--branco); font-weight:700; }
   .barra-tit .sp{ flex:1; } .barra-tit .nome-prog{ font-size:15px; letter-spacing:.02em; }
   .jan > .barra-tit{ height:26px; } .jan > .barra-tit .ic{ width:20px; height:20px; } .barra-tit .ic{ width:16px; height:16px; }
-  .bt-tit{ width:16px; height:14px; padding:0; font:700 10px/1 var(--fonte); display:grid; place-items:center; }
+  /* botões da barra de título do Windows 95: 16×14, relevo de 2 px, desenho em pixels; o Fechar fica 2 px afastado */
+  .barra-tit .bt-tit{ width:16px; height:14px; min-height:0; padding:0; flex:none; display:block; background:var(--cinza);
+    border:0; box-shadow:inset -1px -1px 0 var(--escuro), inset 1px 1px 0 var(--claro), inset -2px -2px 0 var(--meio), inset 2px 2px 0 var(--sombra); }
+  .barra-tit .bt-tit svg{ display:block; width:16px; height:14px; fill:var(--escuro); shape-rendering:crispEdges; }
+  .barra-tit .bt-tit:active{ padding:0; box-shadow:inset 1px 1px 0 var(--escuro), inset -1px -1px 0 var(--claro), inset 2px 2px 0 var(--meio), inset -2px -2px 0 var(--sombra); }
+  .barra-tit .bt-tit:active svg{ transform:translate(1px,1px); }
+  .barra-tit .bt-tit.fechar{ margin-left:2px; }
+  .jan > .barra-tit .bt-tit{ width:20px; height:18px; } .jan > .barra-tit .bt-tit svg{ width:20px; height:18px; }
   .menu{ display:flex; gap:2px; padding:2px 0; } .menu span{ padding:2px 6px; } .menu span:hover{ background:var(--azul); color:var(--branco); }
   .menu u{ text-decoration:underline; }
   button{ font:12px var(--fonte); color:var(--txt); background:var(--cinza); border:1px solid; border-color:var(--claro) var(--escuro) var(--escuro) var(--claro); box-shadow:inset -1px -1px 0 var(--meio), inset 1px 1px 0 var(--sombra); padding:3px 10px; min-height:23px; cursor:pointer; border-radius:0; }
@@ -56,7 +63,7 @@
       <div class="barra-tit">
         <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="3" width="14" height="10" fill="#000"/><rect x="2" y="4" width="12" height="8" fill="#3fd0b6"/><rect x="0" y="3" width="1" height="10" fill="#fff"/><rect x="3" y="5" width="2" height="2" fill="#fff"/><rect x="7" y="5" width="2" height="2" fill="#fff"/><rect x="11" y="5" width="2" height="2" fill="#fff"/></svg>
         <span class="nome-prog">OpenLuz Lízu</span><span class="sp"></span>
-        <button class="bt-tit" aria-label="Minimizar">_</button><button class="bt-tit" aria-label="Maximizar">□</button><button class="bt-tit" aria-label="Fechar" style="margin-left:2px">×</button>
+        <button class="bt-tit" aria-label="Minimizar"><svg viewBox="0 0 16 14"><path d="M4 9h6v2H4z"/></svg></button><button class="bt-tit" aria-label="Maximizar"><svg viewBox="0 0 16 14"><path d="M3 2h9v2H3zM3 4h1v7H3zM11 4h1v7h-1zM3 10h9v1H3z"/></svg></button><button class="bt-tit fechar" aria-label="Fechar"><svg viewBox="0 0 16 14"><path d="M4 3h2v1H4zM10 3h2v1h-2zM5 4h2v1H5zM9 4h2v1H9zM6 5h4v1H6zM7 6h2v1H7zM6 7h4v1H6zM5 8h2v1H5zM9 8h2v1H9zM4 9h2v1H4zM10 9h2v1h-2z"/></svg></button>
       </div>
       <div class="menu"><span><u>A</u>rquivo</span><span><u>E</u>ditar</span><span><u>F</u>ila</span><span>Aj<u>u</u>da</span></div>
       <div class="solta fundo" id="solta">
@@ -86,7 +93,7 @@
       <div class="status"><span id="resumo"></span><span id="disco">412 GB livres em C:</span></div>
     </div>
     <div class="bloco w95">
-      <div class="barra-tit"><span>LEIAME.TXT - Bloco de Notas</span><span class="sp"></span><button class="bt-tit" aria-label="Fechar">×</button></div>
+      <div class="barra-tit"><span>LEIAME.TXT - Bloco de Notas</span><span class="sp"></span><button class="bt-tit" aria-label="Minimizar"><svg viewBox="0 0 16 14"><path d="M4 9h6v2H4z"/></svg></button><button class="bt-tit" aria-label="Maximizar"><svg viewBox="0 0 16 14"><path d="M3 2h9v2H3zM3 4h1v7H3zM11 4h1v7h-1zM3 10h9v1H3z"/></svg></button><button class="bt-tit fechar" aria-label="Fechar"><svg viewBox="0 0 16 14"><path d="M4 3h2v1H4zM10 3h2v1h-2zM5 4h2v1H5zM9 4h2v1H9zM6 5h4v1H6zM7 6h2v1H7zM6 7h4v1H6zM5 8h2v1H5zM9 8h2v1H9zM4 9h2v1H4zM10 9h2v1h-2z"/></svg></button></div>
       <div class="menu"><span><u>A</u>rquivo</span><span><u>E</u>ditar</span><span><u>P</u>esquisar</span><span>Aj<u>u</u>da</span></div>
       <div class="fundo">
         Maquete do OpenLuz Lízu: prepara os vídeos para rodarem LISOS indo e voltando, como o Alley do Resolume. Abre sozinho pelo atalho "OpenLuz Lízu". Arquivos e números são de exemplo; aperte Preparar todos para ver a fila andar.
