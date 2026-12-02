@@ -28,8 +28,9 @@
   .botao.parar{ background:#5a2020; }
   .saude{ font-size:12px; color:var(--dim); } .saude b{ color:var(--txt); font-variant-numeric:tabular-nums; }
   .side{ max-width:380px; color:var(--dim); } .side h2{ color:var(--accent); font-size:13px; margin:4px 0 6px; } .side ul{ margin:0; padding-left:18px; } .side li{ margin:4px 0; } .side b{ color:var(--txt); }
-  .previa{ width:300px; max-width:100%; background:#000; border:1px solid var(--line); position:relative; margin:4px 10px 8px 148px; }
-  .previa canvas{ display:block; width:100%; height:auto; } .previa span{ position:absolute; left:6px; top:4px; font-size:10px; color:var(--dim); }
+  .palco{ width:300px; max-width:calc(100% - 158px); height:200px; margin:4px 10px 8px 148px; background:#111214; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; }
+  .previa{ position:relative; background:#000; outline:1px solid #3a3b41; }
+  .previa canvas{ display:block; width:100%; height:100%; } .previa span{ position:absolute; left:5px; top:3px; font-size:10px; color:#fff; opacity:.75; text-shadow:0 0 3px #000; }
 </style>
 <header class="pad">
   <h1>Transmitir ao vivo (OUTPUT › Transmitir…)</h1>
@@ -50,8 +51,8 @@
       <div class="nota" id="servNota">Pegue a chave no YouTube Studio › Transmitir ao vivo. Ela fica guardada só neste PC.</div>
       <div class="sec">Imagem</div>
       <div class="row"><span>Formato</span><div class="seg" id="fmt"><button class="on">Deitado 16:9</button><button>Em pé 9:16</button></div></div>
-      <div class="row"><span>O que sai</span><select><option>A Composição inteira</option><option>Uma tela da Saída avançada</option><option>Só o meio (recorte em pé)</option></select></div>
-      <div class="previa"><canvas id="cv" width="300" height="169"></canvas><span id="prevTxt">1920×1080</span></div>
+      <div class="row"><span>O que sai</span><select id="oque"><option>A Composição inteira</option><option>Uma tela da Saída avançada</option><option>Só o meio (recorte)</option></select></div>
+      <div class="palco"><div class="previa" id="prev"><canvas id="cv"></canvas><span id="prevTxt">1920×1080</span></div></div>
       <div class="row"><span>Resolução</span><div class="seg" id="res"><button class="on">1080p</button><button>720p (PC fraco)</button></div></div>
       <div class="row"><span>Quadros/s</span><div class="seg"><button class="on">30</button><button>60</button></div></div>
       <div class="sec">Banda de saída</div>
@@ -100,15 +101,27 @@ function atualiza() {
   const pouco = b < (p720 ? lo * 0.6 : lo), demais = b > 14 * 0.75;
   $('bandaNota').textContent = demais ? 'Perto do limite da sua internet: a live pode travar. Baixe a banda.' : pouco ? 'Pouca banda para ' + (p720 ? '720p' : '1080p') + ': a imagem fica borrada nos movimentos.' : 'Boa para ' + (p720 ? '720p' : '1080p') + '. O serviço recomenda de ' + lo.toString().replace('.', ',') + ' a ' + hi + ' Mbps.';
   $('bandaNota').className = 'nota ' + (pouco || demais ? 'warn' : '');
-  const pe = sel('fmt') === 1, cv = $('cv'); cv.width = pe ? 169 : 300; cv.height = pe ? 300 : 169; cv.style.width = pe ? '169px' : '300px'; $('prevTxt').textContent = pe ? (p720 ? '720×1280' : '1080×1920') : (p720 ? '1280×720' : '1920×1080');
+  const pe = sel('fmt') === 1; $('prevTxt').textContent = pe ? (p720 ? '720×1280' : '1080×1920') : (p720 ? '1280×720' : '1920×1080');
+  if (pe !== emPe) { emPe = pe; const W = pe ? 112 : 298, H = pe ? 198 : 168, r = devicePixelRatio || 1, cv = $('cv');
+    $('prev').style.width = W + 'px'; $('prev').style.height = H + 'px'; cv.width = Math.round(W * r); cv.height = Math.round(H * r); }
+}
+let emPe = null;
+$('oque').onchange = atualiza;
+// a "composição" de mentira é deitada (16:9); em pé, "inteira" cabe com faixas pretas e "só o meio" recorta o centro
+function arte(g, x, y, w, h, t) {
+  const gr = g.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, '#1b0b3a'); gr.addColorStop(1, '#0a3a4a'); g.fillStyle = gr; g.fillRect(x, y, w, h);
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.strokeStyle = '#3fd0b6'; g.lineWidth = Math.max(1.5, h / 56);
+  for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(x + w / 2, y + h / 2, (i * h / 9 + t / 30 * h / 168) % (w / 1.5), 0, 7); g.stroke(); }
+  g.fillStyle = '#fff'; g.font = '700 ' + Math.round(h / 6) + 'px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('OPENLUZ', x + w / 2, y + h / 2); g.restore();
 }
 let t0 = 0, vivo = false;
 $('aovivo').onclick = () => { vivo = !vivo; t0 = performance.now(); $('tag').classList.toggle('on', vivo); $('aovivo').textContent = vivo ? '■ Parar a live' : '● Ao vivo'; $('aovivo').classList.toggle('parar', vivo); if (!vivo) $('saude').textContent = 'Live encerrada.'; };
 function quadro(t) {
-  const cv = $('cv'), g = cv.getContext('2d'), w = cv.width, h = cv.height, gr = g.createLinearGradient(0, 0, w, h);
-  gr.addColorStop(0, '#1b0b3a'); gr.addColorStop(1, '#0a3a4a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-  g.strokeStyle = '#3fd0b6'; g.lineWidth = 3; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(w / 2, h / 2, (i * 18 + t / 30) % (Math.max(w, h) / 1.5), 0, 7); g.stroke(); }
-  g.fillStyle = '#fff'; g.font = '700 ' + Math.round(Math.min(w, h) / 6) + 'px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('OPENLUZ', w / 2, h / 2);
+  const cv = $('cv'), g = cv.getContext('2d'), w = cv.width, h = cv.height, o = $('oque').selectedIndex;
+  g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+  if (!emPe || o === 1) arte(g, 0, 0, w, h, t);                 // deitado, ou tela da Saída avançada já montada no formato
+  else if (o === 0) { const ah = w * 9 / 16; arte(g, 0, (h - ah) / 2, w, ah, t); }   // inteira: faixas pretas em cima e embaixo
+  else { const aw = h * 16 / 9; arte(g, (w - aw) / 2, 0, aw, h, t); }               // só o meio: recorta os lados
   if (vivo) { const s = Math.floor((t - t0) / 1000), mm = String(Math.floor(s / 60)).padStart(2, '0'), ss = String(s % 60).padStart(2, '0'); $('tagT').textContent = mm + ':' + ss;
     $('saude').innerHTML = 'No ar há <b>' + mm + ':' + ss + '</b> · saindo <b>' + (+$('banda').value - 0.2 + Math.random() * 0.4).toFixed(1).replace('.', ',') + ' Mbps</b> · <b>0</b> quadros perdidos · motor <b>30 qps</b>'; }
   requestAnimationFrame(quadro);
