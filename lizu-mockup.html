@@ -1,83 +1,104 @@
 <title>OpenLuz Lízu</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
-  /* janela do programa à esquerda, explicação à direita; visual escuro do OpenLuz (de propósito, um tema só) */
-  :root{ --bg:#0d0d0f; --bg2:#1b1b1e; --bg3:#26272b; --line:#2c2d31; --line2:#3a3b41; --txt:#e6e6e6; --dim:#9a9ca2; --live:#3fd0b6; --accent:#e2b13c; --erro:#ff7a6b; color-scheme:dark; }
+  /* janela no estilo Windows 95 sobre a área de trabalho verde-azulada; explicação ao lado em janela de Bloco de Notas. Um tema só, de propósito */
+  :root{ --mesa:#008080; --cinza:#c0c0c0; --claro:#ffffff; --meio:#808080; --escuro:#000000; --sombra:#dfdfdf; --azul:#000080; --azul2:#1084d0; --txt:#000000; --branco:#ffffff; --amarelo:#ffffe1; color-scheme:light;
+    --fonte:"Microsoft Sans Serif", "MS Sans Serif", Tahoma, Geneva, sans-serif; }
   *{ box-sizing:border-box; }
-  body{ margin:0; background:var(--bg); color:var(--txt); font:13px/1.45 system-ui, "Segoe UI", sans-serif; }
-  .pad{ padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
-  header{ padding-block:16px 4px; } h1{ font-size:17px; margin:0 0 4px; } header p{ margin:0; color:var(--dim); max-width:920px; }
-  .wrap{ display:flex; gap:24px; flex-wrap:wrap; align-items:flex-start; padding-block:14px 30px; }
-  .jan{ width:720px; max-width:100%; background:var(--bg2); border:1px solid var(--line2); box-shadow:0 10px 40px rgba(0,0,0,.5); min-width:0; }
-  .tit{ display:flex; align-items:center; gap:8px; padding:7px 12px; background:#141518; border-bottom:1px solid var(--line); }
-  .tit .logo{ font-weight:800; letter-spacing:.04em; } .tit .logo b{ color:var(--live); } .tit .sp{ flex:1; } .tit .x{ color:var(--dim); }
-  .solta{ margin:10px; border:1.5px dashed var(--line2); border-radius:4px; padding:16px; text-align:center; color:var(--dim); cursor:pointer; }
-  .solta:hover, .solta.sobre{ border-color:var(--live); color:var(--txt); background:#1f2a28; }
-  .solta b{ color:var(--txt); } .solta button{ margin-left:6px; }
-  .sec{ padding:5px 10px; background:#202125; color:var(--dim); font-size:11px; letter-spacing:.06em; text-transform:uppercase; border-top:1px solid var(--line); display:flex; justify-content:space-between; gap:8px; }
-  .tabela{ overflow-x:auto; }
-  table{ width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; min-width:640px; }
-  th{ text-align:left; font-weight:500; color:var(--dim); font-size:11.5px; padding:5px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
-  td{ padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:middle; white-space:nowrap; }
-  td.nome{ max-width:200px; overflow:hidden; text-overflow:ellipsis; } td .sub{ display:block; color:var(--dim); font-size:11px; }
-  .barra{ width:120px; height:8px; background:var(--bg3); border-radius:4px; overflow:hidden; } .barra i{ display:block; height:100%; background:var(--live); width:0; }
-  .st{ font-size:12px; } .st.ok{ color:var(--live); } .st.fila{ color:var(--dim); } .st.jaesta{ color:var(--accent); }
-  .tira{ background:none; border:0; color:var(--dim); cursor:pointer; font-size:14px; } .tira:hover{ color:var(--erro); }
-  .row{ display:grid; grid-template-columns:130px minmax(0,1fr); gap:8px; align-items:center; padding:4px 10px; color:var(--dim); }
-  .seg{ display:flex; flex-wrap:wrap; } .seg button{ flex:1; height:26px; background:var(--bg3); color:var(--txt); border:1px solid var(--line2); cursor:pointer; white-space:nowrap; padding:0 8px; }
-  .seg button.on{ background:var(--live); color:#06251d; border-color:var(--live); font-weight:600; }
-  .row select{ height:24px; background:var(--bg3); color:var(--txt); border:1px solid var(--line2); padding:0 6px; width:100%; min-width:0; }
-  .nota{ color:var(--dim); font-size:11.5px; padding:0 10px 6px 148px; } .nota.warn{ color:var(--accent); }
-  label.chk{ display:flex; gap:8px; align-items:center; color:var(--txt); }
-  button{ font:inherit; } .bt{ height:24px; padding:0 10px; background:var(--bg3); color:var(--txt); border:1px solid var(--line2); border-radius:3px; cursor:pointer; }
-  .pe{ display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px; border-top:1px solid var(--line); flex-wrap:wrap; }
-  .resumo{ font-size:12px; color:var(--dim); font-variant-numeric:tabular-nums; } .resumo b{ color:var(--txt); }
-  .go{ height:34px; padding:0 18px; border:0; border-radius:4px; font-weight:700; font-size:14px; cursor:pointer; background:var(--live); color:#06251d; }
-  .go.pausa{ background:var(--bg3); color:var(--txt); border:1px solid var(--line2); }
-  button:focus-visible, select:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
-  .side{ max-width:380px; color:var(--dim); min-width:0; } .side h2{ color:var(--accent); font-size:13px; margin:4px 0 6px; } .side ul{ margin:0; padding-left:18px; } .side li{ margin:4px 0; } .side b{ color:var(--txt); }
-  @media (max-width:560px){ .row{ grid-template-columns:1fr; } .nota{ padding-left:10px; } }
+  body{ margin:0; background:var(--mesa); color:var(--txt); font:12px/1.35 var(--fonte); -webkit-font-smoothing:none; }
+  .pad{ padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); padding-block:18px 30px; }
+  .wrap{ display:flex; gap:22px; flex-wrap:wrap; align-items:flex-start; }
+  /* moldura em relevo do Windows 95 */
+  .w95{ background:var(--cinza); border:1px solid; border-color:var(--sombra) var(--escuro) var(--escuro) var(--sombra); box-shadow:inset 1px 1px 0 var(--claro), inset -1px -1px 0 var(--meio); padding:3px; }
+  .fundo{ border:1px solid; border-color:var(--meio) var(--claro) var(--claro) var(--meio); box-shadow:inset 1px 1px 0 var(--escuro), inset -1px -1px 0 var(--sombra); background:var(--branco); }
+  .jan{ width:720px; max-width:100%; min-width:0; }
+  .barra-tit{ display:flex; align-items:center; gap:4px; height:20px; padding:0 2px 0 4px; background:linear-gradient(90deg, var(--azul), var(--azul2)); color:var(--branco); font-weight:700; }
+  .barra-tit .sp{ flex:1; } .barra-tit .ic{ width:16px; height:16px; }
+  .bt-tit{ width:16px; height:14px; padding:0; font:700 10px/1 var(--fonte); display:grid; place-items:center; }
+  .menu{ display:flex; gap:2px; padding:2px 0; } .menu span{ padding:2px 6px; } .menu span:hover{ background:var(--azul); color:var(--branco); }
+  .menu u{ text-decoration:underline; }
+  button{ font:12px var(--fonte); color:var(--txt); background:var(--cinza); border:1px solid; border-color:var(--claro) var(--escuro) var(--escuro) var(--claro); box-shadow:inset -1px -1px 0 var(--meio), inset 1px 1px 0 var(--sombra); padding:3px 10px; min-height:23px; cursor:pointer; border-radius:0; }
+  button:active, button.on{ border-color:var(--escuro) var(--claro) var(--claro) var(--escuro); box-shadow:inset 1px 1px 0 var(--meio), inset -1px -1px 0 var(--sombra); padding:4px 9px 2px 11px; }
+  button.on{ background:repeating-conic-gradient(var(--cinza) 0 25%, var(--claro) 0 50%) 0 0 / 2px 2px; font-weight:700; }
+  button:focus-visible{ outline:1px dotted var(--escuro); outline-offset:-4px; }
+  .grupo{ border:1px solid var(--meio); box-shadow:1px 1px 0 var(--claro), inset 1px 1px 0 var(--claro); margin:12px 6px 6px; padding:12px 8px 8px; position:relative; }
+  .grupo > legend, .grupo > .leg{ position:absolute; top:-8px; left:8px; background:var(--cinza); padding:0 3px; }
+  .solta{ margin:6px; padding:14px; text-align:center; cursor:pointer; background:var(--branco); }
+  .solta.sobre{ background:var(--amarelo); } .solta img, .solta svg{ vertical-align:middle; }
+  .tabela{ overflow-x:auto; height:auto; }
+  table{ width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; min-width:620px; background:var(--branco); }
+  th{ text-align:left; font-weight:400; padding:2px 6px; background:var(--cinza); border:1px solid; border-color:var(--claro) var(--meio) var(--meio) var(--claro); white-space:nowrap; }
+  td{ padding:4px 6px; vertical-align:middle; white-space:nowrap; }
+  tr:nth-child(even) td{ background:#f4f4f4; }
+  td.nome{ max-width:210px; overflow:hidden; text-overflow:ellipsis; } td .sub{ display:block; color:#404040; font-size:11px; }
+  .alfa{ color:#800080; font-weight:700; }
+  /* barra de progresso de blocos azuis */
+  .prog{ width:130px; height:16px; padding:2px; } .prog i{ display:block; height:100%; background:repeating-linear-gradient(90deg, var(--azul) 0 8px, transparent 8px 10px); width:0; }
+  .st-ok{ color:#008000; font-weight:700; } .st-fila{ color:#404040; } .st-ja{ color:#808000; }
+  .tira{ min-height:18px; padding:0 5px; font-size:11px; }
+  .linha{ display:grid; grid-template-columns:110px minmax(0,1fr); gap:8px; align-items:center; margin:5px 0; }
+  .seg{ display:flex; flex-wrap:wrap; gap:0; } .seg button{ min-width:70px; }
+  select{ font:12px var(--fonte); height:21px; width:100%; min-width:0; border:1px solid; border-color:var(--meio) var(--claro) var(--claro) var(--meio); box-shadow:inset 1px 1px 0 var(--escuro); background:var(--branco); border-radius:0; }
+  .nota{ font-size:11px; color:#404040; margin:0 0 4px 118px; } .nota.aviso{ color:#800000; }
+  label.chk{ display:flex; gap:6px; align-items:center; } input[type=checkbox]{ accent-color:var(--azul); }
+  .pe{ display:flex; justify-content:space-between; align-items:center; gap:10px; padding:6px; flex-wrap:wrap; }
+  .go{ min-width:130px; font-weight:700; outline:1px solid var(--escuro); outline-offset:0; }
+  .status{ display:flex; gap:3px; } .status span{ flex:1; padding:2px 5px; border:1px solid; border-color:var(--meio) var(--claro) var(--claro) var(--meio); font-variant-numeric:tabular-nums; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .status span:first-child{ flex:2.4; }
+  .bloco{ width:380px; max-width:100%; min-width:0; }
+  .bloco .fundo{ padding:8px 10px; font:12px/1.5 "Lucida Console", "Courier New", monospace; } .bloco ul{ margin:0; padding-left:16px; } .bloco li{ margin:3px 0; } .bloco p{ margin:8px 0 0; }
+  @media (max-width:560px){ .linha{ grid-template-columns:1fr; } .nota{ margin-left:0; } }
 </style>
-<header class="pad">
-  <h1>OpenLuz Lízu</h1>
-  <p>Maquete do programa que prepara os vídeos para rodarem <b>lisos indo e voltando</b>, como o Alley do Resolume. Abre sozinho, pelo atalho <b>OpenLuz Lízu</b>, sem precisar do OpenLuz aberto. Os arquivos e números aqui são de exemplo; aperte <b>Preparar todos</b> para ver a fila andando.</p>
-</header>
 <div class="pad">
   <div class="wrap">
-    <div class="jan">
-      <div class="tit"><span class="logo">OPEN<b>LUZ</b> Lízu</span><span class="sp"></span><span class="x">— ☐ ✕</span></div>
-      <div class="solta" id="solta">Arraste vídeos ou uma <b>pasta</b> aqui <button class="bt" id="add">Escolher…</button></div>
-      <div class="sec"><span>Fila</span><span id="cont"></span></div>
-      <div class="tabela"><table>
-        <thead><tr><th>Vídeo</th><th>Original</th><th>Andamento</th><th>Preparado</th><th></th></tr></thead>
-        <tbody id="fila"></tbody>
-      </table></div>
-      <div class="sec"><span>Como preparar</span></div>
-      <div class="row"><span>Resolução</span><div class="seg" id="res"><button class="on">Manter</button><button>1080p</button><button>720p</button></div></div>
-      <div class="nota" id="resNota">Fica do tamanho original. Vídeo 4K pesa 4 vezes mais que 1080p para tocar.</div>
-      <div class="row"><span>Transparência</span><div class="seg" id="alfa"><button class="on">Manter</button><button>Tirar (fundo preto)</button></div></div>
-      <div class="nota" id="alfaNota"></div>
-      <div class="row"><span>Som</span><div class="seg" id="som"><button class="on">Manter</button><button>Tirar</button></div></div>
-      <div class="row"><span>Onde salvar</span><select id="onde"><option>Ao lado do original (nome.proj.mp4)</option><option>Numa pasta que eu escolher…</option></select></div>
-      <div class="row"><span></span><label class="chk"><input type="checkbox" id="troca" checked> Trocar os clipes no OpenLuz aberto pela versão preparada</label></div>
-      <div class="nota">O original nunca é apagado nem mudado.</div>
-      <div class="pe">
-        <div class="resumo" id="resumo"></div>
-        <button class="go" id="go">Preparar todos</button>
+    <div class="jan w95">
+      <div class="barra-tit">
+        <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="3" width="14" height="10" fill="#000"/><rect x="2" y="4" width="12" height="8" fill="#3fd0b6"/><rect x="0" y="3" width="1" height="10" fill="#fff"/><rect x="3" y="5" width="2" height="2" fill="#fff"/><rect x="7" y="5" width="2" height="2" fill="#fff"/><rect x="11" y="5" width="2" height="2" fill="#fff"/></svg>
+        <span>OpenLuz Lízu</span><span class="sp"></span>
+        <button class="bt-tit" aria-label="Minimizar">_</button><button class="bt-tit" aria-label="Maximizar">□</button><button class="bt-tit" aria-label="Fechar" style="margin-left:2px">×</button>
       </div>
+      <div class="menu"><span><u>A</u>rquivo</span><span><u>E</u>ditar</span><span><u>F</u>ila</span><span>Aj<u>u</u>da</span></div>
+      <div class="solta fundo" id="solta">
+        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 8h11l3 3h14v17H2z" fill="#ffff80" stroke="#000"/><path d="M2 13h28" stroke="#808000"/></svg>
+        &nbsp;Arraste vídeos ou uma <b>pasta</b> para cá &nbsp;<button id="add">Escolher...</button>
+      </div>
+      <div class="tabela fundo" style="margin:6px">
+        <table>
+          <thead><tr><th>Vídeo</th><th>Original</th><th>Andamento</th><th>Preparado</th><th></th></tr></thead>
+          <tbody id="fila"></tbody>
+        </table>
+      </div>
+      <div class="grupo"><span class="leg">Como preparar</span>
+        <div class="linha"><span>Resolução:</span><div class="seg" id="res"><button class="on">Manter</button><button>1080p</button><button>720p</button></div></div>
+        <div class="nota" id="resNota"></div>
+        <div class="linha"><span>Transparência:</span><div class="seg" id="alfa"><button class="on">Manter</button><button>Tirar (fundo preto)</button></div></div>
+        <div class="nota" id="alfaNota"></div>
+        <div class="linha"><span>Som:</span><div class="seg" id="som"><button class="on">Manter</button><button>Tirar</button></div></div>
+        <div class="linha"><span>Salvar em:</span><select id="onde"><option>Ao lado do original (nome.proj.mp4)</option><option>Numa pasta que eu escolher...</option></select></div>
+        <div class="linha"><span></span><label class="chk"><input type="checkbox" id="troca" checked> Trocar os clipes no OpenLuz aberto pela versão preparada</label></div>
+        <div class="nota">O original nunca é apagado nem mudado.</div>
+      </div>
+      <div class="pe">
+        <span></span>
+        <div style="display:flex;gap:6px"><button id="go" class="go">Preparar todos</button><button id="fecha">Fechar</button></div>
+      </div>
+      <div class="status"><span id="resumo"></span><span id="disco">412 GB livres em C:</span></div>
     </div>
-    <div class="side">
-      <h2>Como funciona</h2>
-      <ul>
-        <li>O MP4 comum guarda uma imagem inteira de vez em quando e, entre elas, só o que mudou. Para trás o programa precisa refazer vários quadros e <b>engasga</b>.</li>
-        <li>O Lízu regrava o vídeo com <b>cada quadro inteiro</b> (H.264 todo intra, a mesma ideia do DXV do Resolume). Aí ir, voltar e pular fica liso.</li>
-        <li>O arquivo preparado fica <b>de 3 a 6 vezes maior</b>; a coluna Preparado mostra o tamanho de cada um e embaixo aparece o total.</li>
-        <li>Vídeo que <b>já está preparado</b> é pulado.</li>
-        <li>Vídeo com <b>fundo transparente</b> (ProRes 4444, HAP Alpha, WebM, MOV PNG) continua transparente no OpenLuz: a imagem e a transparência vão juntas num quadro de altura dobrada e a placa de vídeo junta as duas. Pesa como 2 clipes e o arquivo fica uns 40 % maior.</li>
-        <li>Usa o conversor que já vem no OpenLuz: nada novo para instalar, nem no laptop.</li>
-        <li>Diminuir para 1080p ou 720p deixa mais leve quando o projetor não mostra mais que isso.</li>
-      </ul>
-      <p style="margin-top:12px">Responda <b>aprovado</b> ou diga o que muda.</p>
+    <div class="bloco w95">
+      <div class="barra-tit"><span>LEIAME.TXT - Bloco de Notas</span><span class="sp"></span><button class="bt-tit" aria-label="Fechar">×</button></div>
+      <div class="menu"><span><u>A</u>rquivo</span><span><u>E</u>ditar</span><span><u>P</u>esquisar</span><span>Aj<u>u</u>da</span></div>
+      <div class="fundo">
+        Maquete do OpenLuz Lízu: prepara os vídeos para rodarem LISOS indo e voltando, como o Alley do Resolume. Abre sozinho pelo atalho "OpenLuz Lízu". Arquivos e números são de exemplo; aperte Preparar todos para ver a fila andar.
+        <ul>
+          <li>MP4 comum guarda uma imagem inteira de vez em quando e, entre elas, só o que mudou. Para trás, engasga.</li>
+          <li>O Lízu regrava com CADA QUADRO INTEIRO (H.264 todo intra, a ideia do DXV). Ir, voltar e pular fica liso.</li>
+          <li>O preparado fica de 3 a 6 vezes maior. A coluna Preparado mostra cada um; a barra de baixo, o total.</li>
+          <li>Fundo transparente (ProRes 4444, HAP Alpha, WebM, MOV PNG) continua transparente no OpenLuz. Pesa como 2 clipes e o arquivo fica uns 40 % maior.</li>
+          <li>Vídeo já preparado é pulado.</li>
+          <li>Usa o conversor que já vem no OpenLuz. Nada novo para instalar.</li>
+        </ul>
+        <p>Responda APROVADO ou diga o que muda.</p>
+      </div>
     </div>
   </div>
 </div>
@@ -93,33 +114,31 @@ const EX = [
 ];
 let fila = EX.map(v => ({ ...v, p: v.ja ? 1 : 0 })), rodando = false;
 const sel = (id) => [...$(id).children].findIndex(b => b.classList.contains('on'));
-for (const s of document.querySelectorAll('.seg')) s.addEventListener('click', (e) => { if (e.target.tagName !== 'BUTTON' || rodando) return; s.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target)); desenha(); });
+for (const s of document.querySelectorAll('.seg')) s.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || rodando) return; s.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); desenha(); });
 const mb = (x) => x >= 1000 ? (x / 1000).toFixed(1).replace('.', ',') + ' GB' : Math.round(x) + ' MB';
 function saida(v) {   // tamanho e resolução do preparado, a partir de ~ 4,5× o original em 1080p
-  const r = sel('res'), lado = Math.min(v.w, v.h), alfa = v.alfa && sel('alfa') === 0; let alvo = r === 1 ? 1080 : r === 2 ? 720 : lado; if (alfa) alvo = Math.min(alvo, 1440);
-  const k = (alvo / lado) ** 2;
-  const w = Math.round(v.w * alvo / lado), h = Math.round(v.h * alvo / lado);
-  return { w, h, mb: (v.alfa ? 60 * v.s / 10 : v.mb) * 4.5 * Math.min(1, k) * (alfa ? 1.4 : 1) };
+  const r = sel('res'), lado = Math.min(v.w, v.h), alfa = v.alfa && sel('alfa') === 0;
+  let alvo = r === 1 ? Math.min(1080, lado) : r === 2 ? Math.min(720, lado) : lado; if (alfa) alvo = Math.min(alvo, 1440);
+  const k = (alvo / lado) ** 2, w = Math.round(v.w * alvo / lado), h = Math.round(v.h * alvo / lado);
+  return { w, h, mb: (v.alfa ? 6 * v.s : v.mb) * 4.5 * Math.min(1, k) * (alfa ? 1.4 : 1) };
 }
 function desenha() {
-  const r = sel('res'); $('resNota').textContent = ['Fica do tamanho original. Vídeo 4K pesa 4 vezes mais que 1080p para tocar.', 'Vídeos maiores que 1080p descem para 1080p; os menores ficam como estão.', 'Tudo desce para 720p: mais leve, bom para PC fraco ou projetor de 720p.'][r];
+  const r = sel('res'); $('resNota').textContent = ['Fica do tamanho original. 4K pesa 4 vezes mais que 1080p para tocar.', 'Maiores que 1080p descem para 1080p; os menores ficam como estão.', 'Tudo desce para 720p: mais leve, bom para PC fraco ou projetor de 720p.'][r];
   const nAlfa = fila.filter(v => v.alfa).length, ka = sel('alfa') === 0;
-  $('alfaNota').textContent = !nAlfa ? 'Nenhum vídeo da fila tem fundo transparente.' : ka ? nAlfa + ' vídeo da fila tem fundo transparente: ele continua transparente no OpenLuz e pesa para tocar como 2 clipes. Em 4K desce para 1440p.' : 'O fundo transparente vira preto: o clipe fica leve como os outros.';
-  $('alfaNota').className = 'nota' + (nAlfa && ka ? ' warn' : '');
+  $('alfaNota').textContent = !nAlfa ? 'Nenhum vídeo da fila tem fundo transparente.' : ka ? nAlfa + ' vídeo da fila tem fundo transparente: continua transparente no OpenLuz e pesa como 2 clipes. Em 4K desce para 1440p.' : 'O fundo transparente vira preto e o clipe fica leve como os outros.';
+  $('alfaNota').className = 'nota' + (nAlfa && ka ? ' aviso' : '');
   const tb = $('fila'); tb.textContent = '';
   for (const [i, v] of fila.entries()) {
-    const o = saida(v), tr = tb.insertRow();
-    tr.insertCell().outerHTML = '<td class="nome" title="' + v.n + '">' + v.n + '<span class="sub">' + v.s + ' s · ' + v.fps + ' qps' + (v.alfa ? ' · <b style="color:var(--accent)">transparente</b>' : '') + '</span></td>';
+    const o = saida(v), tr = tb.insertRow(), c0 = tr.insertCell();
+    c0.className = 'nome'; c0.title = v.n; c0.innerHTML = v.n + '<span class="sub">' + v.s + ' s · ' + v.fps + ' qps' + (v.alfa ? ' · <span class="alfa">transparente</span>' : '') + '</span>';
     tr.insertCell().innerHTML = v.w + '×' + v.h + '<span class="sub">' + mb(v.mb) + '</span>';
-    const st = v.ja ? '<span class="st jaesta">já está preparado</span>' : v.p >= 1 ? '<span class="st ok">✓ pronto</span>' : v.p > 0 ? '<div class="barra"><i style="width:' + Math.round(v.p * 100) + '%"></i></div><span class="sub">' + Math.round(v.p * 100) + ' % · faltam ' + Math.ceil(v.s * 0.4 * (1 - v.p)) + ' s</span>' : '<span class="st fila">na fila</span>';
-    tr.insertCell().innerHTML = st;
-    tr.insertCell().innerHTML = v.ja ? '<span class="sub">pulado</span>' : o.w + '×' + o.h + '<span class="sub">' + (v.p >= 1 ? '' : '~ ') + mb(o.mb) + '</span>';
-    const c = tr.insertCell(); if (!rodando && !(v.p > 0 && v.p < 1)) { const b = document.createElement('button'); b.className = 'tira'; b.textContent = '✕'; b.title = 'Tirar da fila'; b.setAttribute('aria-label', 'Tirar ' + v.n + ' da fila'); b.onclick = () => { fila.splice(i, 1); desenha(); }; c.appendChild(b); }
+    tr.insertCell().innerHTML = v.ja ? '<span class="st-ja">já está preparado</span>' : v.p >= 1 ? '<span class="st-ok">Pronto</span>' : v.p > 0 ? '<div class="prog fundo"><i style="width:' + Math.round(v.p * 100) + '%"></i></div><span class="sub">' + Math.round(v.p * 100) + ' % · faltam ' + Math.ceil(v.s * 0.4 * (1 - v.p)) + ' s</span>' : '<span class="st-fila">Na fila</span>';
+    tr.insertCell().innerHTML = v.ja ? '<span class="sub">pulado</span>' : o.w + '×' + o.h + (v.alfa && ka ? ' <span class="alfa">+alfa</span>' : '') + '<span class="sub">' + (v.p >= 1 ? '' : '~ ') + mb(o.mb) + '</span>';
+    const c = tr.insertCell(); if (!rodando && !(v.p > 0 && v.p < 1)) { const b = document.createElement('button'); b.className = 'tira'; b.textContent = 'Tirar'; b.setAttribute('aria-label', 'Tirar ' + v.n + ' da fila'); b.onclick = () => { fila.splice(i, 1); desenha(); }; c.appendChild(b); }
   }
   const vai = fila.filter(v => !v.ja), feitos = vai.filter(v => v.p >= 1).length, total = vai.reduce((a, v) => a + saida(v).mb, 0), orig = vai.reduce((a, v) => a + v.mb, 0);
-  $('cont').textContent = fila.length + ' vídeo' + (fila.length === 1 ? '' : 's');
-  $('resumo').innerHTML = vai.length ? (feitos === vai.length ? '<b>Tudo pronto.</b> ' : '<b>' + feitos + ' de ' + vai.length + '</b> prontos · ') + 'de <b>' + mb(orig) + '</b> para <b>~ ' + mb(total) + '</b> · cabe no disco (412 GB livres)' : 'Nada para preparar.';
-  $('go').textContent = rodando ? '❚❚ Pausar' : feitos === vai.length && vai.length ? 'Preparar de novo' : 'Preparar todos'; $('go').classList.toggle('pausa', rodando);
+  $('resumo').textContent = vai.length ? (feitos === vai.length ? 'Tudo pronto. ' : feitos + ' de ' + vai.length + ' prontos. ') + 'De ' + mb(orig) + ' para ~ ' + mb(total) + '.' : 'Nada para preparar.';
+  $('go').textContent = rodando ? 'Pausar' : feitos === vai.length && vai.length ? 'Preparar de novo' : 'Preparar todos';
 }
 let ult = 0;
 function passo(t) {
@@ -130,7 +149,7 @@ function passo(t) {
   desenha(); requestAnimationFrame(passo);
 }
 $('go').onclick = () => { const vai = fila.filter(v => !v.ja); if (!rodando && vai.length && vai.every(v => v.p >= 1)) vai.forEach(v => v.p = 0); rodando = !rodando; ult = 0; desenha(); if (rodando) requestAnimationFrame(passo); };
-const novo = () => { const k = fila.length; fila.push({ n: 'video_novo_' + k + '.mov', w: 1920, h: 1080, fps: 30, s: 15, mb: 60, p: 0 }); desenha(); };
+const novo = () => { fila.push({ n: 'video_novo_' + fila.length + '.mov', w: 1920, h: 1080, fps: 30, s: 15, mb: 60, p: 0 }); desenha(); };
 $('add').onclick = (e) => { e.stopPropagation(); novo(); }; $('solta').onclick = novo;
 $('solta').ondragover = (e) => { e.preventDefault(); $('solta').classList.add('sobre'); }; $('solta').ondragleave = () => $('solta').classList.remove('sobre');
 $('solta').ondrop = (e) => { e.preventDefault(); $('solta').classList.remove('sobre'); for (const f of e.dataTransfer.files) fila.push({ n: f.name, w: 1920, h: 1080, fps: 30, s: 20, mb: Math.max(1, f.size / 1e6), p: 0 }); desenha(); };
