@@ -134,7 +134,7 @@ function desenha() {
     tr.insertCell().innerHTML = v.w + '×' + v.h + '<span class="sub">' + mb(v.mb) + '</span>';
     tr.insertCell().innerHTML = v.ja ? '<span class="st-ja">já está preparado</span>' : v.p >= 1 ? '<span class="st-ok">Pronto</span>' : v.p > 0 ? '<div class="prog fundo"><i style="width:' + Math.round(v.p * 100) + '%"></i></div><span class="sub">' + Math.round(v.p * 100) + ' % · faltam ' + Math.ceil(v.s * 0.4 * (1 - v.p)) + ' s</span>' : '<span class="st-fila">Na fila</span>';
     tr.insertCell().innerHTML = v.ja ? '<span class="sub">pulado</span>' : o.w + '×' + o.h + (v.alfa && ka ? ' <span class="alfa">+alfa</span>' : '') + '<span class="sub">' + (v.p >= 1 ? '' : '~ ') + mb(o.mb) + '</span>';
-    const c = tr.insertCell(); if (!rodando && !(v.p > 0 && v.p < 1)) { const b = document.createElement('button'); b.className = 'tira'; b.textContent = 'Tirar'; b.setAttribute('aria-label', 'Tirar ' + v.n + ' da fila'); b.onclick = () => { fila.splice(i, 1); desenha(); }; c.appendChild(b); }
+    const c = tr.insertCell(); if (!rodando && !(v.p > 0 && v.p < 1)) { const b = document.createElement('button'); b.className = 'tira'; b.textContent = 'Remover da fila'; b.title = 'Tira este vídeo da lista. O arquivo não é apagado.'; b.setAttribute('aria-label', 'Remover ' + v.n + ' da fila'); b.onclick = () => { fila.splice(i, 1); desenha(); }; c.appendChild(b); }
   }
   const vai = fila.filter(v => !v.ja), feitos = vai.filter(v => v.p >= 1).length, total = vai.reduce((a, v) => a + saida(v).mb, 0), orig = vai.reduce((a, v) => a + v.mb, 0);
   $('resumo').textContent = vai.length ? (feitos === vai.length ? 'Tudo pronto. ' : feitos + ' de ' + vai.length + ' prontos. ') + 'De ' + mb(orig) + ' para ~ ' + mb(total) + '.' : 'Nada para preparar.';
