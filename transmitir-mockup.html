@@ -51,7 +51,8 @@
       <div class="nota" id="servNota">Pegue a chave no YouTube Studio › Transmitir ao vivo. Ela fica guardada só neste PC.</div>
       <div class="sec">Imagem</div>
       <div class="row"><span>Formato</span><div class="seg" id="fmt"><button class="on">Deitado 16:9</button><button>Em pé 9:16</button></div></div>
-      <div class="row"><span>O que sai</span><select id="oque"><option>A Composição inteira</option><option>Uma tela da Saída avançada</option><option>Só o meio (recorte)</option></select></div>
+      <div class="row"><span>Imagem da live</span><select id="oque"><option>Igual à Composição</option><option>Igual a um projetor (Projetor 1)</option><option>Recorte do meio da Composição</option></select></div>
+      <div class="nota" id="oqueNota"></div>
       <div class="palco"><div class="previa" id="prev"><canvas id="cv"></canvas><span id="prevTxt">1920×1080</span></div></div>
       <div class="row"><span>Resolução</span><div class="seg" id="res"><button class="on">1080p</button><button>720p (PC fraco)</button></div></div>
       <div class="row"><span>Quadros/s</span><div class="seg"><button class="on">30</button><button>60</button></div></div>
@@ -102,12 +103,16 @@ function atualiza() {
   const pouco = b < (p720 ? lo * 0.6 : lo), demais = b > 14 * 0.75;
   $('bandaNota').textContent = demais ? 'Perto do limite da sua internet: a live pode travar. Baixe a banda.' : pouco ? 'Pouca banda para ' + (p720 ? '720p' : '1080p') + ': a imagem fica borrada nos movimentos.' : 'Boa para ' + (p720 ? '720p' : '1080p') + '. O serviço recomenda de ' + lo.toString().replace('.', ',') + ' a ' + hi + ' Mbps.';
   $('bandaNota').className = 'nota ' + (pouco || demais ? 'warn' : '');
+  $('oqueNota').textContent = OQUE[$('oque').selectedIndex];
   const pe = sel('fmt') === 1; $('prevTxt').textContent = pe ? (p720 ? '720×1280' : '1080×1920') : (p720 ? '1280×720' : '1920×1080');
   if (pe !== emPe) { emPe = pe; const W = pe ? 112 : 298, H = pe ? 198 : 168, r = devicePixelRatio || 1, cv = $('cv');
     $('prev').style.width = W + 'px'; $('prev').style.height = H + 'px'; cv.width = Math.round(W * r); cv.height = Math.round(H * r); }
 }
 let emPe = null;
 $('oque').onchange = atualiza;
+const OQUE = ['A live mostra a Composição inteira, a mesma imagem do quadro Composição, sem o mapeamento dos projetores.',
+  'A live mostra exatamente o que sai num projetor, já com o mapeamento e os recortes da Saída avançada.',
+  'A live mostra só o centro da Composição, cortando os lados: serve para a live em pé encher a tela do celular.'];
 // a "composição" de mentira é deitada (16:9); em pé, "inteira" cabe com faixas pretas e "só o meio" recorta o centro
 function arte(g, x, y, w, h, t) {
   const gr = g.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, '#1b0b3a'); gr.addColorStop(1, '#0a3a4a'); g.fillStyle = gr; g.fillRect(x, y, w, h);
