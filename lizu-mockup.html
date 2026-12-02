@@ -1,0 +1,130 @@
+<title>OpenLuz Lizu</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  /* janela do programa à esquerda, explicação à direita; visual escuro do OpenLuz (de propósito, um tema só) */
+  :root{ --bg:#0d0d0f; --bg2:#1b1b1e; --bg3:#26272b; --line:#2c2d31; --line2:#3a3b41; --txt:#e6e6e6; --dim:#9a9ca2; --live:#3fd0b6; --accent:#e2b13c; --erro:#ff7a6b; color-scheme:dark; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--bg); color:var(--txt); font:13px/1.45 system-ui, "Segoe UI", sans-serif; }
+  .pad{ padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+  header{ padding-block:16px 4px; } h1{ font-size:17px; margin:0 0 4px; } header p{ margin:0; color:var(--dim); max-width:920px; }
+  .wrap{ display:flex; gap:24px; flex-wrap:wrap; align-items:flex-start; padding-block:14px 30px; }
+  .jan{ width:720px; max-width:100%; background:var(--bg2); border:1px solid var(--line2); box-shadow:0 10px 40px rgba(0,0,0,.5); min-width:0; }
+  .tit{ display:flex; align-items:center; gap:8px; padding:7px 12px; background:#141518; border-bottom:1px solid var(--line); }
+  .tit .logo{ font-weight:800; letter-spacing:.04em; } .tit .logo b{ color:var(--live); } .tit .sp{ flex:1; } .tit .x{ color:var(--dim); }
+  .solta{ margin:10px; border:1.5px dashed var(--line2); border-radius:4px; padding:16px; text-align:center; color:var(--dim); cursor:pointer; }
+  .solta:hover, .solta.sobre{ border-color:var(--live); color:var(--txt); background:#1f2a28; }
+  .solta b{ color:var(--txt); } .solta button{ margin-left:6px; }
+  .sec{ padding:5px 10px; background:#202125; color:var(--dim); font-size:11px; letter-spacing:.06em; text-transform:uppercase; border-top:1px solid var(--line); display:flex; justify-content:space-between; gap:8px; }
+  .tabela{ overflow-x:auto; }
+  table{ width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; min-width:640px; }
+  th{ text-align:left; font-weight:500; color:var(--dim); font-size:11.5px; padding:5px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  td{ padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:middle; white-space:nowrap; }
+  td.nome{ max-width:200px; overflow:hidden; text-overflow:ellipsis; } td .sub{ display:block; color:var(--dim); font-size:11px; }
+  .barra{ width:120px; height:8px; background:var(--bg3); border-radius:4px; overflow:hidden; } .barra i{ display:block; height:100%; background:var(--live); width:0; }
+  .st{ font-size:12px; } .st.ok{ color:var(--live); } .st.fila{ color:var(--dim); } .st.jaesta{ color:var(--accent); }
+  .tira{ background:none; border:0; color:var(--dim); cursor:pointer; font-size:14px; } .tira:hover{ color:var(--erro); }
+  .row{ display:grid; grid-template-columns:130px minmax(0,1fr); gap:8px; align-items:center; padding:4px 10px; color:var(--dim); }
+  .seg{ display:flex; flex-wrap:wrap; } .seg button{ flex:1; height:26px; background:var(--bg3); color:var(--txt); border:1px solid var(--line2); cursor:pointer; white-space:nowrap; padding:0 8px; }
+  .seg button.on{ background:var(--live); color:#06251d; border-color:var(--live); font-weight:600; }
+  .row select{ height:24px; background:var(--bg3); color:var(--txt); border:1px solid var(--line2); padding:0 6px; width:100%; min-width:0; }
+  .nota{ color:var(--dim); font-size:11.5px; padding:0 10px 6px 148px; } .nota.warn{ color:var(--accent); }
+  label.chk{ display:flex; gap:8px; align-items:center; color:var(--txt); }
+  button{ font:inherit; } .bt{ height:24px; padding:0 10px; background:var(--bg3); color:var(--txt); border:1px solid var(--line2); border-radius:3px; cursor:pointer; }
+  .pe{ display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px; border-top:1px solid var(--line); flex-wrap:wrap; }
+  .resumo{ font-size:12px; color:var(--dim); font-variant-numeric:tabular-nums; } .resumo b{ color:var(--txt); }
+  .go{ height:34px; padding:0 18px; border:0; border-radius:4px; font-weight:700; font-size:14px; cursor:pointer; background:var(--live); color:#06251d; }
+  .go.pausa{ background:var(--bg3); color:var(--txt); border:1px solid var(--line2); }
+  button:focus-visible, select:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
+  .side{ max-width:380px; color:var(--dim); min-width:0; } .side h2{ color:var(--accent); font-size:13px; margin:4px 0 6px; } .side ul{ margin:0; padding-left:18px; } .side li{ margin:4px 0; } .side b{ color:var(--txt); }
+  @media (max-width:560px){ .row{ grid-template-columns:1fr; } .nota{ padding-left:10px; } }
+</style>
+<header class="pad">
+  <h1>OpenLuz Lizu</h1>
+  <p>Maquete do programa que prepara os vídeos para rodarem <b>lisos indo e voltando</b>, como o Alley do Resolume. Abre sozinho, pelo atalho <b>OpenLuz Lizu</b>, sem precisar do OpenLuz aberto. Os arquivos e números aqui são de exemplo; aperte <b>Preparar todos</b> para ver a fila andando.</p>
+</header>
+<div class="pad">
+  <div class="wrap">
+    <div class="jan">
+      <div class="tit"><span class="logo">OPEN<b>LUZ</b> Lizu</span><span class="sp"></span><span class="x">— ☐ ✕</span></div>
+      <div class="solta" id="solta">Arraste vídeos ou uma <b>pasta</b> aqui <button class="bt" id="add">Escolher…</button></div>
+      <div class="sec"><span>Fila</span><span id="cont"></span></div>
+      <div class="tabela"><table>
+        <thead><tr><th>Vídeo</th><th>Original</th><th>Andamento</th><th>Preparado</th><th></th></tr></thead>
+        <tbody id="fila"></tbody>
+      </table></div>
+      <div class="sec"><span>Como preparar</span></div>
+      <div class="row"><span>Resolução</span><div class="seg" id="res"><button class="on">Manter</button><button>1080p</button><button>720p</button></div></div>
+      <div class="nota" id="resNota">Fica do tamanho original. Vídeo 4K pesa 4 vezes mais que 1080p para tocar.</div>
+      <div class="row"><span>Som</span><div class="seg" id="som"><button class="on">Manter</button><button>Tirar</button></div></div>
+      <div class="row"><span>Onde salvar</span><select id="onde"><option>Ao lado do original (nome.proj.mp4)</option><option>Numa pasta que eu escolher…</option></select></div>
+      <div class="row"><span></span><label class="chk"><input type="checkbox" id="troca" checked> Trocar os clipes no OpenLuz aberto pela versão preparada</label></div>
+      <div class="nota">O original nunca é apagado nem mudado.</div>
+      <div class="pe">
+        <div class="resumo" id="resumo"></div>
+        <button class="go" id="go">Preparar todos</button>
+      </div>
+    </div>
+    <div class="side">
+      <h2>Como funciona</h2>
+      <ul>
+        <li>O MP4 comum guarda uma imagem inteira de vez em quando e, entre elas, só o que mudou. Para trás o programa precisa refazer vários quadros e <b>engasga</b>.</li>
+        <li>O Lizu regrava o vídeo com <b>cada quadro inteiro</b> (H.264 todo intra, a mesma ideia do DXV do Resolume). Aí ir, voltar e pular fica liso.</li>
+        <li>O arquivo preparado fica <b>de 3 a 6 vezes maior</b>; a coluna Preparado mostra o tamanho de cada um e embaixo aparece o total.</li>
+        <li>Vídeo que <b>já está preparado</b> é pulado.</li>
+        <li>Usa o conversor que já vem no OpenLuz: nada novo para instalar, nem no laptop.</li>
+        <li>Diminuir para 1080p ou 720p deixa mais leve quando o projetor não mostra mais que isso.</li>
+      </ul>
+      <p style="margin-top:12px">Responda <b>aprovado</b> ou diga o que muda.</p>
+    </div>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+// exemplos: nomes parecidos com os clipes do laptop
+const EX = [
+  { n: 'lambe_tcu_fachada.mp4', w: 1920, h: 1080, fps: 30, s: 24, mb: 38 },
+  { n: 'pisca_prefeito_natal_luzinhas.mp4', w: 1080, h: 1920, fps: 30, s: 12, mb: 21 },
+  { n: 'riso_halftone_loop.mp4', w: 3840, h: 2160, fps: 30, s: 18, mb: 96 },
+  { n: 'abertura_empena.proj.mp4', w: 1920, h: 1080, fps: 30, s: 40, mb: 410, ja: true },
+];
+let fila = EX.map(v => ({ ...v, p: v.ja ? 1 : 0 })), rodando = false;
+const sel = (id) => [...$(id).children].findIndex(b => b.classList.contains('on'));
+for (const s of document.querySelectorAll('.seg')) s.addEventListener('click', (e) => { if (e.target.tagName !== 'BUTTON' || rodando) return; s.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target)); desenha(); });
+const mb = (x) => x >= 1000 ? (x / 1000).toFixed(1).replace('.', ',') + ' GB' : Math.round(x) + ' MB';
+function saida(v) {   // tamanho e resolução do preparado, a partir de ~ 4,5× o original em 1080p
+  const r = sel('res'), alvo = r === 1 ? 1080 : r === 2 ? 720 : Math.min(v.w, v.h), lado = Math.min(v.w, v.h), k = (alvo / lado) ** 2;
+  const w = Math.round(v.w * alvo / lado), h = Math.round(v.h * alvo / lado);
+  return { w, h, mb: v.mb * 4.5 * Math.min(1, k) };
+}
+function desenha() {
+  const r = sel('res'); $('resNota').textContent = ['Fica do tamanho original. Vídeo 4K pesa 4 vezes mais que 1080p para tocar.', 'Vídeos maiores que 1080p descem para 1080p; os menores ficam como estão.', 'Tudo desce para 720p: mais leve, bom para PC fraco ou projetor de 720p.'][r];
+  const tb = $('fila'); tb.textContent = '';
+  for (const [i, v] of fila.entries()) {
+    const o = saida(v), tr = tb.insertRow();
+    tr.insertCell().outerHTML = '<td class="nome" title="' + v.n + '">' + v.n + '<span class="sub">' + v.s + ' s · ' + v.fps + ' qps</span></td>';
+    tr.insertCell().innerHTML = v.w + '×' + v.h + '<span class="sub">' + mb(v.mb) + '</span>';
+    const st = v.ja ? '<span class="st jaesta">já está preparado</span>' : v.p >= 1 ? '<span class="st ok">✓ pronto</span>' : v.p > 0 ? '<div class="barra"><i style="width:' + Math.round(v.p * 100) + '%"></i></div><span class="sub">' + Math.round(v.p * 100) + ' % · faltam ' + Math.ceil(v.s * 0.4 * (1 - v.p)) + ' s</span>' : '<span class="st fila">na fila</span>';
+    tr.insertCell().innerHTML = st;
+    tr.insertCell().innerHTML = v.ja ? '<span class="sub">pulado</span>' : o.w + '×' + o.h + '<span class="sub">' + (v.p >= 1 ? '' : '~ ') + mb(o.mb) + '</span>';
+    const c = tr.insertCell(); if (!rodando && !(v.p > 0 && v.p < 1)) { const b = document.createElement('button'); b.className = 'tira'; b.textContent = '✕'; b.title = 'Tirar da fila'; b.setAttribute('aria-label', 'Tirar ' + v.n + ' da fila'); b.onclick = () => { fila.splice(i, 1); desenha(); }; c.appendChild(b); }
+  }
+  const vai = fila.filter(v => !v.ja), feitos = vai.filter(v => v.p >= 1).length, total = vai.reduce((a, v) => a + saida(v).mb, 0), orig = vai.reduce((a, v) => a + v.mb, 0);
+  $('cont').textContent = fila.length + ' vídeo' + (fila.length === 1 ? '' : 's');
+  $('resumo').innerHTML = vai.length ? (feitos === vai.length ? '<b>Tudo pronto.</b> ' : '<b>' + feitos + ' de ' + vai.length + '</b> prontos · ') + 'de <b>' + mb(orig) + '</b> para <b>~ ' + mb(total) + '</b> · cabe no disco (412 GB livres)' : 'Nada para preparar.';
+  $('go').textContent = rodando ? '❚❚ Pausar' : feitos === vai.length && vai.length ? 'Preparar de novo' : 'Preparar todos'; $('go').classList.toggle('pausa', rodando);
+}
+let ult = 0;
+function passo(t) {
+  if (!rodando) return; const dt = ult ? (t - ult) / 1000 : 0; ult = t;
+  const v = fila.find(x => !x.ja && x.p < 1);
+  if (!v) { rodando = false; desenha(); return; }
+  v.p = Math.min(1, v.p + dt / (v.s * 0.4 * (sel('res') === 2 ? 0.5 : 1)) * 4);   // na maquete anda 4× mais rápido
+  desenha(); requestAnimationFrame(passo);
+}
+$('go').onclick = () => { const vai = fila.filter(v => !v.ja); if (!rodando && vai.length && vai.every(v => v.p >= 1)) vai.forEach(v => v.p = 0); rodando = !rodando; ult = 0; desenha(); if (rodando) requestAnimationFrame(passo); };
+const novo = () => { const k = fila.length; fila.push({ n: 'video_novo_' + k + '.mov', w: 1920, h: 1080, fps: 30, s: 15, mb: 60, p: 0 }); desenha(); };
+$('add').onclick = (e) => { e.stopPropagation(); novo(); }; $('solta').onclick = novo;
+$('solta').ondragover = (e) => { e.preventDefault(); $('solta').classList.add('sobre'); }; $('solta').ondragleave = () => $('solta').classList.remove('sobre');
+$('solta').ondrop = (e) => { e.preventDefault(); $('solta').classList.remove('sobre'); for (const f of e.dataTransfer.files) fila.push({ n: f.name, w: 1920, h: 1080, fps: 30, s: 20, mb: Math.max(1, f.size / 1e6), p: 0 }); desenha(); };
+desenha();
+</script>
