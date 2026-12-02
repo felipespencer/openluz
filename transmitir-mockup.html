@@ -45,7 +45,7 @@
       <div class="row destino"><span>Destino</span><div class="seg" id="dest"><button>Só projetores</button><button>Só live</button><button class="on">Os dois</button></div></div>
       <div class="nota" id="destNota">Os projetores continuam como estão e a live sai junto.</div>
       <div class="sec">Serviço</div>
-      <div class="row"><span>Serviço</span><select id="serv"><option>YouTube</option><option>Instagram (Live Producer)</option><option>Twitch</option><option>Facebook</option><option>Outro (RTMP)</option></select></div>
+      <div class="row"><span>Serviço</span><select id="serv"><option>YouTube</option><option>Instagram (Live Producer)</option><option>Twitch</option><option>Facebook</option><option>Restream (várias redes de uma vez)</option><option>Outro (RTMP)</option></select></div>
       <div class="row"><span>Endereço</span><input type="text" id="url" value="rtmp://a.rtmp.youtube.com/live2"></div>
       <div class="row"><span>Chave da transmissão</span><div class="linha"><input type="password" value="xxxx-xxxx-xxxx-xxxx-xxxx"><button id="mostra">Mostrar</button></div></div>
       <div class="nota" id="servNota">Pegue a chave no YouTube Studio › Transmitir ao vivo. Ela fica guardada só neste PC.</div>
@@ -89,6 +89,7 @@ const SERV = { 'YouTube': ['rtmp://a.rtmp.youtube.com/live2', 'Pegue a chave no 
   'Instagram (Live Producer)': ['rtmps://edgetee-upload.instagram.com:443/rtmp/', 'No Instagram, Criar › Ao vivo › Live Producer mostra o endereço e a chave (mudam a cada live). Use Em pé 9:16.', [2.5, 4.5]],
   'Twitch': ['rtmp://live.twitch.tv/app', 'A chave fica no painel do criador da Twitch › Transmissão.', [3, 6]],
   'Facebook': ['rtmps://live-api-s.facebook.com:443/rtmp/', 'No Facebook, Vídeo ao vivo › Software de transmissão mostra a chave.', [3, 6]],
+  'Restream (várias redes de uma vez)': ['rtmp://live.restream.io/live', 'O Restream (pago) recebe uma live só e repassa para YouTube, Instagram, Twitch, Facebook e outras ao mesmo tempo: aqui sai uma banda só. As redes você liga no site do Restream; a chave fica em restream.io › Configurações de transmissão.', [4.5, 9]],
   'Outro (RTMP)': ['rtmp://', 'Cole o endereço RTMP ou RTMPS do serviço e a chave.', [2, 12]] };
 for (const s of document.querySelectorAll('.seg')) s.addEventListener('click', (e) => { if (e.target.tagName !== 'BUTTON') return; s.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target)); atualiza(); });
 $('serv').onchange = () => { const v = SERV[$('serv').value]; $('url').value = v[0]; $('servNota').textContent = v[1]; if ($('serv').value.startsWith('Instagram')) { [...$('fmt').children].forEach((b, i) => b.classList.toggle('on', i === 1)); } atualiza(); };
