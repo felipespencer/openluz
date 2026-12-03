@@ -99,10 +99,21 @@ async function withGif(clip) {
   clip.kind = 'video'; clip.player = pl; clip.w = pl.w; clip.h = pl.h; clip.dur = pl.duration; clip.tr.out = clip.dur; clip.thumb = pl.thumb(); clip.anim = true; clip.el = null;
   return clip;
 }
+function miniaturaAlfa(pl, size = 240) {
+  const f = pl.frame; if (!f) return '';
+  const h2 = Math.round(pl.h / 2), k = Math.min(size / pl.w, size / h2), w = Math.max(2, Math.round(pl.w * k)), h = Math.max(2, Math.round(h2 * k));
+  try {
+    const c = document.createElement('canvas'); c.width = w; c.height = h * 2; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(f, 0, 0, w, h * 2);
+    const cor = g.getImageData(0, 0, w, h), alfa = g.getImageData(0, h, w, h); for (let i = 0; i < cor.data.length; i += 4) cor.data[i + 3] = alfa.data[i];
+    const o = document.createElement('canvas'); o.width = w; o.height = h; o.getContext('2d').putImageData(cor, 0, 0); return o.toDataURL('image/png');
+  } catch { return ''; }
+}
 async function withPlayer(clip, desktop) {
   const pl = new FramePlayer(clip.path, desktop, clip.url);
   await pl.load();
   clip.player = pl; clip.w = pl.w; clip.h = pl.h; clip.dur = pl.duration; clip.tr.out = clip.dur; clip.thumb = pl.thumb(); clip.prepared = true;
+  // vídeo transparente do Lízu (17-03): o arquivo tem a altura dobrada (cor em cima, alfa embaixo); o clipe é a metade
+  if (/\.alfa\.proj\.mp4$/i.test(clip.path || clip.name)) { clip.alfaEmpilhado = true; clip.h = Math.round(pl.h / 2); clip.thumb = miniaturaAlfa(pl) || clip.thumb; }
   const a = document.createElement('video'); a.muted = true; a.playsInline = true; a.preload = 'auto'; a.src = clip.url; a.style.display = 'none'; pl.audio = a; clip.el = a;
   return clip;
 }

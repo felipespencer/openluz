@@ -24,6 +24,7 @@
       "ia-imagem-main.js",
       "mcp-main.js",
       "claude-chat-main.js",
+      "lizu-main.js",
       "app/**/*",
       "package.json",
       "!node_modules/onnxruntime-node/bin/napi-v6/{darwin,linux}/**",
@@ -71,7 +72,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "shortcutName": "OpenLuz",
-      "language": "1046"
+      "language": "1046",
+      "include": "build/installer.nsh"
     }
   },
   "devDependencies": {

@@ -100,6 +100,11 @@ void main(){
 const FS_COPY = `#version 300 es
 precision highp float; in vec2 v; out vec4 o; uniform sampler2D uTex; uniform int uOpaque;
 void main(){ vec4 c = texture(uTex, v); o = uOpaque != 0 ? vec4(c.rgb, 1.0) : c; }`;
+// vídeo transparente do Lízu (17-03): cor na metade de cima e alfa (cinza) na de baixo de um H.264; junta em RGBA de alfa reto.
+// A textura sobe com FLIP_Y (v = 1 é o alto da imagem); as amostras ficam meio pixel longe da emenda das metades.
+const FS_ALFA = `#version 300 es
+precision highp float; in vec2 v; out vec4 o; uniform sampler2D uTex; uniform float uH;
+void main(){ float m = 0.5 / uH; vec3 c = texture(uTex, vec2(v.x, clamp(0.5 + v.y * 0.5, 0.5 + m, 1.0 - m))).rgb; float a = texture(uTex, vec2(v.x, clamp(v.y * 0.5, m, 0.5 - m))).r; o = vec4(c, a); }`;
 const hashTxt = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const FX_HEAD = `#version 300 es
 precision highp float; in vec2 v; out vec4 o; uniform sampler2D uTex; uniform sampler2D uPrev; uniform vec2 uRes; uniform float uTime;
@@ -221,6 +226,7 @@ export class Engine {
     }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, e.t);
     const el = clip.el; if (!el && !clip.player) return e.t;
+    if (clip.alfaEmpilhado && clip.player) return this.texAlfa(clip, e);
     if (clip.player) {   // reprodutor próprio: tocando a 1x é o <video> escondido; parado, esfregando ou na ré é o quadro do WebCodecs
       const p = clip.player;
       if (p.live && p.audio && p.audio.readyState >= 2) { try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, p.audio); e.rev = -1; } catch { } }
@@ -235,9 +241,31 @@ export class Engine {
     }
     return e.t;
   }
+  // vídeo transparente do Lízu (17-03): o quadro inteiro (cor em cima, alfa embaixo) sobe para e.raw e um passe curto desenha a
+  // metade de cima com o alfa da de baixo em e.out; só refaz quando o quadro muda. O resto do caminho vê uma textura de alfa reto.
+  texAlfa(clip, e) {
+    const gl = this.gl, p = clip.player;
+    if (!e.raw) e.raw = this.newTex(); else { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, e.raw); }
+    const live = p.live && p.audio && p.audio.readyState >= 2, src = live ? p.audio : p.frame, chave = live ? 'a' + p.audio.currentTime : p.frameId;
+    if (src && chave !== e.chave) {
+      let ok = true; try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); } catch { ok = false; }
+      if (ok) {
+        const W = p.w, H = p.h, h2 = Math.max(1, Math.round(H / 2));
+        if (!e.out || e.out.w !== W || e.out.h !== h2) { if (e.out) { gl.deleteFramebuffer(e.out.fb); gl.deleteTexture(e.out.t); } e.out = this.fbo(W, h2); }
+        if (!this.alfaProg) this.alfaProg = this.program(VS_QUAD, FS_ALFA, ['uTex', 'uH']);
+        const P = this.alfaProg, fb0 = gl.getParameter(gl.FRAMEBUFFER_BINDING), vp = gl.getParameter(gl.VIEWPORT), bl = gl.isEnabled(gl.BLEND), pr0 = gl.getParameter(gl.CURRENT_PROGRAM), va0 = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, e.out.fb); gl.viewport(0, 0, W, h2); gl.disable(gl.BLEND); gl.useProgram(P.p); gl.bindVertexArray(this.quadVao);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, e.raw); gl.uniform1i(P.u.uTex, 0); gl.uniform1f(P.u.uH, H);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb0); gl.viewport(vp[0], vp[1], vp[2], vp[3]); if (bl) gl.enable(gl.BLEND); gl.useProgram(pr0); gl.bindVertexArray(va0);
+        e.chave = chave;
+      }
+    }
+    const t = e.out ? e.out.t : e.t; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); return t;
+  }
   drop(clipId) {
     const e = this.tex.get(clipId);
-    if (e) { this.gl.deleteTexture(e.t); this.tex.delete(clipId); }
+    if (e) { this.gl.deleteTexture(e.t); if (e.raw) this.gl.deleteTexture(e.raw); if (e.out) { this.gl.deleteFramebuffer(e.out.fb); this.gl.deleteTexture(e.out.t); } this.tex.delete(clipId); }
     const f = this.srcFbo.get(clipId);
     if (f) { this.gl.deleteFramebuffer(f.fb); this.gl.deleteTexture(f.t); this.srcFbo.delete(clipId); }
   }
@@ -901,7 +929,7 @@ void main(){ vec2 f = floor(gl_FragCoord.xy); float x = f.x * 4.0;
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, r.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, buf); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(r.pbo); r.pbo = null;
     return buf;
   }
-  beginReadClipFrame(c, w, h) { const e = this.tex.get(c.id); return this.beginReadTex(e ? e.t : this.texFor(c), w, h); }
+  beginReadClipFrame(c, w, h) { const e = this.tex.get(c.id); return this.beginReadTex(e ? (e.out ? e.out.t : e.t) : this.texFor(c), w, h); }
   cancelReadClipFrame(r) { const gl = this.gl; if (!r) return; if (r.sync) gl.deleteSync(r.sync); if (r.pbo) gl.deleteBuffer(r.pbo); r.sync = null; r.pbo = null; }
   copyInto(tex, w, h, opaque) {
     const gl = this.gl;

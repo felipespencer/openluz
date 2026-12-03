@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>OpenLuz Lízu</title>
+<link rel="stylesheet" href="lizu.css">
+</head>
+<body>
+<div class="jan w95" id="jan">
+  <div class="barra-tit" id="barra">
+    <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="3" width="14" height="10" fill="#000"/><rect x="2" y="4" width="12" height="8" fill="#3fd0b6"/><rect x="0" y="3" width="1" height="10" fill="#fff"/><rect x="3" y="5" width="2" height="2" fill="#fff"/><rect x="7" y="5" width="2" height="2" fill="#fff"/><rect x="11" y="5" width="2" height="2" fill="#fff"/></svg>
+    <span class="nome-prog">OpenLuz Lízu</span><span class="sp"></span>
+    <button class="bt-tit" id="btMin" aria-label="Minimizar" title="Minimizar"><svg viewBox="0 0 16 14"><path d="M4 9h6v2H4z"/></svg></button><button class="bt-tit" id="btMax" aria-label="Maximizar" title="Maximizar"><svg viewBox="0 0 16 14"><path d="M3 2h9v2H3zM3 4h1v7H3zM11 4h1v7h-1zM3 10h9v1H3z"/></svg></button><button class="bt-tit fechar" id="btFechar" aria-label="Fechar" title="Fechar"><svg viewBox="0 0 16 14"><path d="M4 3h2v1H4zM10 3h2v1h-2zM5 4h2v1H5zM9 4h2v1H9zM6 5h4v1H6zM7 6h2v1H7zM6 7h4v1H6zM5 8h2v1H5zM9 8h2v1H9zM4 9h2v1H4zM10 9h2v1h-2z"/></svg></button>
+  </div>
+  <div class="menu" id="menu">
+    <span data-m="arquivo"><u>A</u>rquivo</span><span data-m="editar"><u>E</u>ditar</span><span data-m="fila"><u>F</u>ila</span><span data-m="ajuda">Aj<u>u</u>da</span>
+  </div>
+  <div class="solta fundo" id="solta">
+    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 8h11l3 3h14v17H2z" fill="#ffff80" stroke="#000"/><path d="M2 13h28" stroke="#808000"/></svg>
+    &nbsp;Arraste vídeos ou uma <b>pasta</b> para cá &nbsp;<button id="add">Escolher vídeos...</button> <button id="addPasta">Abrir pasta...</button>
+  </div>
+  <div class="tabela fundo" id="tabela">
+    <table>
+      <thead><tr><th>Vídeo</th><th>Original</th><th>Andamento</th><th>Preparado</th><th></th></tr></thead>
+      <tbody id="fila"></tbody>
+    </table>
+    <div class="vazia" id="vazia">A fila está vazia.</div>
+  </div>
+  <div class="grupo"><span class="leg">Como preparar</span>
+    <div class="linha"><span>Resolução:</span><div class="seg" id="res"><button data-v="manter" class="on">Manter</button><button data-v="1080p">1080p</button><button data-v="720p">720p</button></div></div>
+    <div class="nota" id="resNota"></div>
+    <div class="linha"><span>Transparência:</span><div class="seg" id="alfa"><button data-v="manter" class="on">Manter</button><button data-v="tirar">Tirar (fundo preto)</button></div></div>
+    <div class="nota" id="alfaNota"></div>
+    <div class="linha"><span>Som:</span><div class="seg" id="som"><button data-v="manter" class="on">Manter</button><button data-v="tirar">Tirar</button></div></div>
+    <div class="linha"><span>Salvar em:</span><select id="onde"><option value="lado">Ao lado do original (nome.proj.mp4)</option><option value="pasta">Numa pasta que eu escolher...</option></select></div>
+    <div class="nota" id="pastaNota"></div>
+    <div class="linha"><span></span><label class="chk"><input type="checkbox" id="troca" checked> Trocar os clipes no OpenLuz aberto pela versão preparada</label></div>
+    <div class="nota">O original nunca é apagado nem mudado.</div>
+  </div>
+  <div class="pe">
+    <span></span>
+    <div style="display:flex;gap:6px"><button id="go" class="go">Preparar todos</button><button id="fecha">Fechar</button></div>
+  </div>
+  <div class="status"><span id="resumo"></span><span id="disco"></span></div>
+</div>
+<div id="menus"></div>
+<script src="lizu.js"></script>
+</body>
+</html>

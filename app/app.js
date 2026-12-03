@@ -216,19 +216,36 @@ async function prepareClip(li, col, fmt) {
   preparingNow.set(c.path, 0); panels.render();
   try {
     const r = await D.media.prepare(c.path, fmt);
-    const n = await C.clipFromPath(r.path, undefined, D);
-    n.fx = c.fx; n.transform = c.transform; n.ap = c.ap; n.audio = c.audio; n.blend = c.blend; n.opacity = c.opacity; n.trig = c.trig; n.ignoreColumn = c.ignoreColumn; n.fit = c.fit; n.speed = c.speed; n.tr = { ...c.tr, out: Math.min(c.tr.out || n.dur, n.dur) }; n.name = c.name.replace(/\.[^.]+$/, '') + (fmt === 'dxv' ? '.proj.mov' : '.proj.mp4');
-    // a conversão demora: nesse meio-tempo o clipe pode ter mudado de casa (ou saído da grade). O preparado entra onde o clipe ESTÁ agora,
-    // não onde estava quando o pedido saiu (antes ele gravava por cima do que estivesse na casa antiga e deixava o clipe movido sem imagem).
-    let Ld = null, linha = null, cd = -1;
-    for (const X of state.layers) { for (const row of rowsOf(X)) { const k = row.indexOf(c); if (k >= 0) { Ld = X; linha = row; cd = k; break; } } if (Ld) break; }
-    if (!Ld) { dropClip(n); toast('Preparado: ' + n.name + ' (o clipe saiu da grade enquanto preparava; o arquivo está na pasta do original)'); preparingNow.delete(c.path); render(); return; }
-    const noAr = linha === Ld.clips && Ld.on === cd; if (noAr) { C.stopClip(c); Ld.on = -1; }
-    dropClip(c); linha[cd] = n; if (noAr) { Ld.on = cd; C.startClip(n, state.speed); }
-    toast('Preparado: ' + n.name + ' (' + (r.size / 1e6).toFixed(0) + ' MB)');
+    const n = await trocarPorPreparado(c, r.path);
+    if (!n) toast('Preparado: ' + r.path.split(/[\\/]/).pop() + ' (o clipe saiu da grade enquanto preparava; o arquivo está na pasta do original)');
+    else toast('Preparado: ' + n.name + ' (' + (r.size / 1e6).toFixed(0) + ' MB)');
   } catch (e) { toast('Não consegui preparar: ' + e.message); }
   preparingNow.delete(c.path); render();
 }
+// troca o clipe c pelo arquivo preparado (o "Preparar" do clipe e o OpenLuz Lízu), sem perder efeitos, posição nem mapeamento;
+// o que estava no ar continua no ar. Devolve o clipe novo, ou null se c já não está na grade.
+async function trocarPorPreparado(c, novoPath) {
+  const n = await C.clipFromPath(novoPath, undefined, D);
+  n.fx = c.fx; n.transform = c.transform; n.ap = c.ap; n.audio = c.audio; n.blend = c.blend; n.opacity = c.opacity; n.trig = c.trig; n.ignoreColumn = c.ignoreColumn; n.fit = c.fit; n.speed = c.speed; n.tr = { ...c.tr, out: Math.min(c.tr.out || n.dur, n.dur) }; n.name = c.name.replace(/\.[^.]+$/, '') + (/\.mov$/i.test(novoPath) ? '.proj.mov' : /\.alfa\.proj\.mp4$/i.test(novoPath) ? '.alfa.proj.mp4' : '.proj.mp4');
+  // a conversão demora: nesse meio-tempo o clipe pode ter mudado de casa (ou saído da grade). O preparado entra onde o clipe ESTÁ agora,
+  // não onde estava quando o pedido saiu (antes ele gravava por cima do que estivesse na casa antiga e deixava o clipe movido sem imagem).
+  let Ld = null, linha = null, cd = -1;
+  for (const X of state.layers) { for (const row of rowsOf(X)) { const k = row.indexOf(c); if (k >= 0) { Ld = X; linha = row; cd = k; break; } } if (Ld) break; }
+  if (!Ld) { dropClip(n); return null; }
+  const noAr = linha === Ld.clips && Ld.on === cd; if (noAr) { C.stopClip(c); Ld.on = -1; }
+  dropClip(c); linha[cd] = n; if (noAr) { Ld.on = cd; C.startClip(n, state.speed); }
+  return n;
+}
+// OpenLuz Lízu terminou um arquivo: todo clipe da grade (de todos os decks) que aponta para o original passa para o preparado
+async function lizuConvertido(original, novo) {
+  const igual = (a, b) => String(a || '').replace(/\//g, '\\').toLowerCase() === String(b || '').replace(/\//g, '\\').toLowerCase();
+  const alvos = [];
+  for (const X of state.layers) for (const row of rowsOf(X)) for (const c of row) if (c && igual(c.path, original) && !alvos.includes(c)) alvos.push(c);
+  let n = 0; for (const c of alvos) { try { if (await trocarPorPreparado(c, novo)) n++; } catch (e) { logW('lizu', 'troca falhou: ' + e.message); } }
+  if (n) { toast('OpenLuz Lízu: ' + n + (n > 1 ? ' clipes trocados' : ' clipe trocado') + ' por ' + novo.split(/[\\/]/).pop()); render(); }
+  return n;
+}
+if (D && D.lizu) D.lizu.onConvertido(({ original, novo }) => { lizuConvertido(original, novo); });
 function putSource(li, col, id) { const c = C.sourceClip(id); if (c) putClip(li, col, c); return c; }
 // Texto Riso (09-06): um cartaz já no estilo da skill estilo-riso-halftone-brasil (Anton, azul e destaque vermelho com sombra verde)
 // com o efeito Riso Brasil no clipe (papel amarelo, retícula, chapas desencontradas). Dois cliques abrem o editor de texto.

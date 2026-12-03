@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const { LaserCube } = require('./lasercube.js');
 const { criaConector } = require('./mcp-main.js');
+const { INTRA_V, instalarLizu, abrirJanelaLizu, janelaLizu } = require('./lizu-main.js');   // os parâmetros do H.264 todo intra, os mesmos no "Preparar" do clipe e no Lízu
 
 // Baterias de teste: PROJ_USERDATA põe o programa noutra pasta de dados (chaves, composições e trava próprias).
 if (process.env.PROJ_USERDATA) app.setPath('userData', process.env.PROJ_USERDATA);
@@ -17,7 +18,12 @@ if (process.env.PROJ_USERDATA) app.setPath('userData', process.env.PROJ_USERDATA
 // (Felipe, 2026-11-09: "tá piscando o openluz todo errado"). Abrir de novo só traz a que já está aberta para a frente.
 let mainWin = null;
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
-app.on('second-instance', () => { if (mainWin && !mainWin.isDestroyed()) { if (mainWin.isMinimized()) mainWin.restore(); mainWin.show(); mainWin.focus(); } });
+// OpenLuz Lízu (17-02): o atalho "OpenLuz Lízu" abre o mesmo programa com --lizu. Sem o OpenLuz aberto, abre só a janela
+// do Lízu; com ele aberto, a segunda cópia sai e esta abre (ou traz para a frente) a janela do Lízu.
+const SO_LIZU = process.argv.includes('--lizu');
+const abrirLizu = () => abrirJanelaLizu({ preload: path.join(__dirname, 'app', 'lizu', 'preload.js'), url: 'app://projecionista/lizu/index.html', icon: path.join(__dirname, 'build', 'icon.ico') });
+const abrirOpenLuz = () => { if (mainWin && !mainWin.isDestroyed()) { if (mainWin.isMinimized()) mainWin.restore(); mainWin.show(); mainWin.focus(); } else if (app.isReady()) { fechando = false; createMain(); } };
+app.on('second-instance', (_e, argv) => { if (argv.includes('--lizu')) { if (app.isReady()) abrirLizu(); } else abrirOpenLuz(); });
 
 // Renomeado de OpenLume para OpenLuz (2026-11-09): a pasta de dados leva o nome do produto, então os dados da antiga (preferências,
 // chaves da IA, composições, presets, certificado do celular, armazenamento da página) são copiados uma vez para a nova, arquivo por
@@ -130,7 +136,7 @@ function prepareMedia(src, fmt, onProgress) {
     if (preparing.has(out)) return reject(new Error('já está sendo preparado'));
     const args = ['-y', '-hide_banner', '-nostats', '-progress', 'pipe:1', '-i', src];
     if (fmt === 'dxv') args.push('-c:v', 'dxv', '-an', out);
-    else args.push('-c:v', 'libx264', '-preset', 'fast', '-crf', '18', '-g', '1', '-keyint_min', '1', '-bf', '0', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '192k', out);
+    else args.push(...INTRA_V, '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '192k', out);
     let dur = 0, err = '';
     let p;
     try { p = spawn(findFfmpeg(), args, { windowsHide: true }); } catch (e) { return reject(e); }
@@ -232,6 +238,7 @@ function createMain() {
     taken.set(d.id, child); child.on('closed', () => { if (taken.get(d.id) === child) taken.delete(d.id); });
   });
   // "Mostrar saídas": traz as janelas de saída para a frente sem tirar o foco do controle (window.focus() da página não consegue)
+  ipcMain.removeHandler('outputs:show');   // createMain roda de novo quando o OpenLuz reabre com o Lízu aberto
   ipcMain.handle('outputs:show', () => {
     let n = 0;
     for (const w of outWins) { if (w.isDestroyed()) continue; if (w.isMinimized()) w.restore(); w.showInactive(); w.moveTop(); n++; }
@@ -261,11 +268,18 @@ function createMain() {
     closeTimer = setTimeout(semResposta, 2000);
     win.webContents.send('app:closeRequested');
   });
+  ipcMain.removeAllListeners('app:closeAck'); ipcMain.removeHandler('app:quit'); ipcMain.removeHandler('app:info');
   ipcMain.on('app:closeAck', () => { clearTimeout(closeTimer); closeTimer = null; });
   ipcMain.handle('app:quit', () => { fechando = true; win.close(); });
   ipcMain.handle('app:info', () => ({ version: app.getVersion(), packaged: app.isPackaged }));
   require('./ia-main.js').instalar();   // Texto com IA: pedidos e chaves no processo principal
-  win.on('closed', () => app.quit());      // fechar o controle fecha as saídas junto
+  // fechar o controle fecha as saídas junto; com o Lízu aberto (convertendo), só ele fica e o programa segue
+  win.on('closed', () => {
+    if (mainWin === win) mainWin = null;
+    const lz = janelaLizu();
+    if (!lz) return app.quit();
+    for (const w of BrowserWindow.getAllWindows()) if (w !== lz && !w.isDestroyed()) w.destroy();
+  });
   win.loadURL(ORIGIN + '/index.html');
   return win;
 }
@@ -544,7 +558,11 @@ app.whenReady().then(async () => {
   ipcMain.on('laser:frame', (_e, buf) => { laser.setFrame(new Uint16Array(buf.buffer, buf.byteOffset, buf.byteLength / 2)); });
   app.on('before-quit', () => { fechando = true; laser.disconnect(); });
 
-  const win = createMain();
+  instalarLizu({ ipcMain, aoConverter: (original, novo) => { if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('lizu:convertido', { original, novo }); }, log: (k, m) => logLine(k, m) });
+  ipcMain.handle('lizu:abrir', () => { abrirLizu(); });
+  ipcMain.handle('lizu:abrirOpenLuz', () => { abrirOpenLuz(); });
+  const win = SO_LIZU ? null : createMain();
+  if (SO_LIZU) abrirLizu();
   // Background Removal nativo: um utilityProcess roda os modelos no onnxruntime-node com DirectML (como o Resolume);
   // a janela pede a porta (seg:port) e fala direto com ele, sem passar pelo processo principal
   let segProc = null;
@@ -577,9 +595,9 @@ app.whenReady().then(async () => {
     } catch (err) { logLine('erro', 'webcam: ' + (err.message || err)); }
   });
   ipcMain.handle('webcam:obsSite', () => shell.openExternal('https://obsproject.com/download'));
-  laser.on('status', (s) => { if (!win.isDestroyed()) win.webContents.send('laser:status', s); });
-  laser.on('error', (m) => { if (!win.isDestroyed()) win.webContents.send('laser:error', m); });
-  if (process.env.PROJ_TEST) require('./tools/selftest-main.js')(win, app, laser);
+  laser.on('status', (s) => { if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('laser:status', s); });
+  laser.on('error', (m) => { if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('laser:error', m); });
+  if (process.env.PROJ_TEST && win) require('./tools/selftest-main.js')(win, app, laser);
 });
 
 app.on('window-all-closed', () => app.quit());

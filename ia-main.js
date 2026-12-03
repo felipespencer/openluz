@@ -168,7 +168,9 @@ function falso({ user, tipo }) {
   return { versoes: [v('Cartaz', 2, '#ffcc00ff', semAnim), v('Limpo', 1.4, '#ffffffff', semAnim), v('Batida', 1.8, '#ff3366ff', { ...semAnim, ligado: true, pedacos: 'words', valor: 'aScale', forma: '4floor', batidas: 1, de: 1, ate: 1.3 })] };
 }
 
+let instalado = false;   // createMain roda de novo quando o OpenLuz reabre com o Lízu aberto: os pedidos se registram uma vez só
 function instalar() {
+  if (instalado) return; instalado = true;
   ipcMain.handle('ia:config', () => publica(ler()));
   // { servico?, modelo?, chave? } — chave '' apaga; a chave nunca volta para a página
   ipcMain.handle('ia:salvar', (_e, o) => {

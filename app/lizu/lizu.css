@@ -1,0 +1,67 @@
+/* OpenLuz Lízu: janela no estilo Windows 95 (maquete aprovada em 2026-12-02, lizu-mockup.html versão 8). Um tema só, de propósito. */
+:root{ --cinza:#c0c0c0; --claro:#ffffff; --meio:#808080; --escuro:#000000; --sombra:#dfdfdf; --azul:#000080; --azul2:#1084d0; --txt:#000000; --branco:#ffffff; --amarelo:#ffffe1; color-scheme:light;
+  --fonte:"Microsoft Sans Serif", "MS Sans Serif", Tahoma, Geneva, sans-serif; }
+*{ box-sizing:border-box; }
+html, body{ height:100%; }
+body{ margin:0; background:var(--cinza); color:var(--txt); font:12px/1.35 var(--fonte); -webkit-font-smoothing:none; overflow:hidden; user-select:none; }
+/* moldura em relevo do Windows 95 */
+.w95{ background:var(--cinza); border:1px solid; border-color:var(--sombra) var(--escuro) var(--escuro) var(--sombra); box-shadow:inset 1px 1px 0 var(--claro), inset -1px -1px 0 var(--meio); padding:3px; }
+.fundo{ border:1px solid; border-color:var(--meio) var(--claro) var(--claro) var(--meio); box-shadow:inset 1px 1px 0 var(--escuro), inset -1px -1px 0 var(--sombra); background:var(--branco); }
+.jan{ height:100vh; display:flex; flex-direction:column; min-width:0; }
+.barra-tit{ display:flex; align-items:center; gap:4px; height:26px; flex:none; padding:0 2px 0 4px; background:linear-gradient(90deg, var(--azul), var(--azul2)); color:var(--branco); font-weight:700; -webkit-app-region:drag; }
+body.fora .barra-tit{ background:linear-gradient(90deg, var(--meio), #b5b5b5); color:var(--cinza); }
+.barra-tit .sp{ flex:1; } .barra-tit .nome-prog{ font-size:15px; letter-spacing:.02em; }
+.barra-tit .ic{ width:20px; height:20px; }
+/* botões da barra de título do Windows 95: relevo de 2 px, desenho em pixels; o Fechar fica 2 px afastado */
+.barra-tit .bt-tit{ width:20px; height:18px; min-height:0; padding:0; flex:none; display:block; background:var(--cinza); -webkit-app-region:no-drag;
+  border:0; box-shadow:inset -1px -1px 0 var(--escuro), inset 1px 1px 0 var(--claro), inset -2px -2px 0 var(--meio), inset 2px 2px 0 var(--sombra); }
+.barra-tit .bt-tit svg{ display:block; width:20px; height:18px; fill:var(--escuro); shape-rendering:crispEdges; }
+.barra-tit .bt-tit:active{ padding:0; box-shadow:inset 1px 1px 0 var(--escuro), inset -1px -1px 0 var(--claro), inset 2px 2px 0 var(--meio), inset -2px -2px 0 var(--sombra); }
+.barra-tit .bt-tit:active svg{ transform:translate(1px,1px); }
+.barra-tit .bt-tit.fechar{ margin-left:2px; }
+.menu{ display:flex; gap:2px; padding:2px 0; flex:none; } .menu span{ padding:2px 6px; cursor:default; } .menu span:hover, .menu span.aberto{ background:var(--azul); color:var(--branco); }
+.menu u{ text-decoration:underline; }
+/* menus que descem */
+.cai{ position:fixed; z-index:20; min-width:190px; padding:2px; }
+.cai div{ display:flex; justify-content:space-between; gap:18px; padding:3px 18px 3px 20px; white-space:nowrap; cursor:default; }
+.cai div:hover:not(.dis){ background:var(--azul); color:var(--branco); }
+.cai div.dis{ color:var(--meio); text-shadow:1px 1px 0 var(--claro); }
+.cai hr{ border:0; border-top:1px solid var(--meio); border-bottom:1px solid var(--claro); margin:3px 1px; }
+button{ font:12px var(--fonte); color:var(--txt); background:var(--cinza); border:1px solid; border-color:var(--claro) var(--escuro) var(--escuro) var(--claro); box-shadow:inset -1px -1px 0 var(--meio), inset 1px 1px 0 var(--sombra); padding:3px 10px; min-height:23px; cursor:pointer; border-radius:0; }
+button:active:not(:disabled), button.on{ border-color:var(--escuro) var(--claro) var(--claro) var(--escuro); box-shadow:inset 1px 1px 0 var(--meio), inset -1px -1px 0 var(--sombra); padding:4px 9px 2px 11px; }
+button.on{ background:repeating-conic-gradient(var(--cinza) 0 25%, var(--claro) 0 50%) 0 0 / 2px 2px; font-weight:700; }
+button:disabled{ color:var(--meio); text-shadow:1px 1px 0 var(--claro); cursor:default; }
+button:focus-visible{ outline:1px dotted var(--escuro); outline-offset:-4px; }
+.grupo{ border:1px solid var(--meio); box-shadow:1px 1px 0 var(--claro), inset 1px 1px 0 var(--claro); margin:12px 6px 6px; padding:12px 8px 8px; position:relative; flex:none; }
+.grupo > .leg{ position:absolute; top:-8px; left:8px; background:var(--cinza); padding:0 3px; }
+.solta{ margin:6px; padding:14px; text-align:center; cursor:pointer; background:var(--branco); flex:none; }
+.solta.sobre{ background:var(--amarelo); } .solta svg{ vertical-align:middle; }
+.tabela{ overflow:auto; flex:1; min-height:90px; margin:0 6px; }
+.vazia{ padding:14px; text-align:center; color:var(--meio); }
+table{ width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; min-width:620px; background:var(--branco); }
+th{ text-align:left; font-weight:400; padding:2px 6px; background:var(--cinza); border:1px solid; border-color:var(--claro) var(--meio) var(--meio) var(--claro); white-space:nowrap; position:sticky; top:0; }
+td{ padding:4px 6px; vertical-align:middle; white-space:nowrap; }
+tr:nth-child(even) td{ background:#f4f4f4; }
+tr.sel td{ background:var(--azul); color:var(--branco); } tr.sel td .sub{ color:#c0c0ff; }
+td.nome{ max-width:230px; overflow:hidden; text-overflow:ellipsis; } td .sub{ display:block; color:#404040; font-size:11px; }
+.alfa{ color:#800080; font-weight:700; }
+/* barra de progresso de blocos azuis */
+.prog{ width:130px; height:16px; padding:2px; } .prog i{ display:block; height:100%; background:repeating-linear-gradient(90deg, var(--azul) 0 8px, transparent 8px 10px); width:0; }
+.st-ok{ color:#008000; font-weight:700; } .st-fila{ color:#404040; } .st-ja{ color:#808000; } .st-erro{ color:#800000; font-weight:700; }
+td .erro{ display:block; color:#800000; font-size:11px; white-space:normal; max-width:260px; }
+tr.sel td .erro{ color:#ffc0c0; }
+.tira{ min-height:18px; padding:0 5px; font-size:11px; }
+.linha{ display:grid; grid-template-columns:110px minmax(0,1fr); gap:8px; align-items:center; margin:5px 0; }
+.seg{ display:flex; flex-wrap:wrap; gap:0; } .seg button{ min-width:70px; }
+select{ font:12px var(--fonte); height:21px; width:100%; min-width:0; border:1px solid; border-color:var(--meio) var(--claro) var(--claro) var(--meio); box-shadow:inset 1px 1px 0 var(--escuro); background:var(--branco); border-radius:0; }
+.nota{ font-size:11px; color:#404040; margin:0 0 4px 118px; } .nota:empty{ display:none; } .nota.aviso{ color:#800000; }
+label.chk{ display:flex; gap:6px; align-items:center; } input[type=checkbox]{ accent-color:var(--azul); }
+.pe{ display:flex; justify-content:space-between; align-items:center; gap:10px; padding:6px; flex-wrap:wrap; flex:none; }
+.go{ min-width:130px; font-weight:700; outline:1px solid var(--escuro); outline-offset:0; }
+.status{ display:flex; gap:3px; flex:none; } .status span{ flex:1; padding:2px 5px; border:1px solid; border-color:var(--meio) var(--claro) var(--claro) var(--meio); font-variant-numeric:tabular-nums; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-height:19px; }
+.status span:first-child{ flex:2.4; }
+/* caixa de diálogo do Windows 95 (Sobre, confirmações) */
+.cobre{ position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; }
+.dlg{ width:360px; max-width:92vw; } .dlg .barra-tit{ height:20px; font-size:12px; -webkit-app-region:no-drag; } .dlg .barra-tit .bt-tit{ width:16px; height:14px; } .dlg .barra-tit .bt-tit svg{ width:16px; height:14px; }
+.dlg .corpo{ display:flex; gap:12px; padding:14px 12px 8px; align-items:flex-start; } .dlg .corpo p{ margin:0 0 6px; }
+.dlg .botoes{ display:flex; justify-content:center; gap:6px; padding:6px 0 10px; } .dlg .botoes button{ min-width:75px; }

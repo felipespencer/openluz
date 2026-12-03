@@ -31,6 +31,8 @@ contextBridge.exposeInMainWorld('projDesktop', {
   onNativoSaiu: (fn) => ipcRenderer.on('nativo:saiu', (_e, qual) => fn(qual)),
   // caminho no disco de um arquivo solto na janela (para salvar a composição por caminho)
   pathOf: (file) => { try { return webUtils.getPathForFile(file) || ''; } catch { return ''; } },
+  // OpenLuz Lízu (17-02): avisa quando um original virou .proj.mp4, para a grade trocar os clipes; abrir a janela dele
+  lizu: { onConvertido: (fn) => ipcRenderer.on('lizu:convertido', (_e, d) => fn(d)), abrir: () => ipcRenderer.invoke('lizu:abrir') },
   fs: { roots: () => ipcRenderer.invoke('fs:roots'), list: (dir) => ipcRenderer.invoke('fs:list', dir) },
   prefs: { get: () => ipcRenderer.invoke('prefs:get'), set: (p) => ipcRenderer.invoke('prefs:set', p) },
   // Claude dentro do OpenLuz (16-04)
