@@ -77,11 +77,11 @@ Marco v0.3 (fases carregadas do v0.2; 7, 8 e 11 fechadas no v0.2):
 | 6 | Versão Android | 0 | Not started | - |
 | 9 | Editor de texto | 2/3 | 09-03 no checkpoint (chave do Higgsfield) | - |
 | 10 | Modelos 3D | 0/1 | 10-01 no checkpoint | - |
-| 12 | Revisão geral | 14 fechados | In progress (12-03 a 12-07 sem o aprovado; 12-12 teste do cabo) | - |
+| 12 | Revisão geral | 16 fechados | In progress (12-03 a 12-07 sem o aprovado; 12-12 teste do cabo) | - |
 | 13 | Porta de entrada | 4/5 | 13-01 no checkpoint (publicar a página) | - |
 | 14 | Saída 3D | 0/1 | 14-01 no checkpoint (maquete e cinco perguntas) | - |
 | 17 | OpenLuz Lízu | 3/3 | Complete | 2026-12-03 |
-| 18 | Algodão-doce (modo super leve, 2 projetores) | 0/1 | Planning (18-01) | - |
+| 18 | Algodão-doce (modo super leve, 2 projetores) | 0/1 | 18-01 no checkpoint (maquete) | - |
 
 ## Phase Details
 
@@ -304,6 +304,8 @@ modelo novo Fable 5.2). Primeiro só leitura; conserto depois, com as baterias r
 - [x] 12-29: segundos e loops por clipe no Autopilot, painel e botão direito — fechado em 2026-12-03 ("aprovado os três")
 - [x] 12-30: qps medido ao vivo e slider dos quadros/s na barra da Composição — fechado em 2026-12-03 ("slider funcionando")
 - [x] 12-31: Autopilot com Casa específica e "Começar do" na camada/composição; vários clipes selecionados mudando juntos — fechado em 2026-12-03 ("aprovado os três")
+- [x] 12-32: Destino do Autopilot do clipe igual no botão direito e no painel ("Seguir a camada", Casa específica no menu) — fechado em 2026-12-03 ("continua")
+- [x] 12-33: Composição retinha (como na parede); deformação dos projetores só na Prévia, vazia mostrando o ar — fechado em 2026-12-03 ("continua")
 - [x] 12-17: Composição nova abre Projetores e Nova composição — fechado em 2026-11-16, só local
 - [x] 12-18: testes com os monitores ligados — fechado em 2026-11-17, só teste: as três baterias que oscilavam passam firmes (era o ambiente, 60 qps contra 30), regressão aprovada, 0.3.0-beta.3 instalada projeta nos dois projetores
 - [x] 12-19: teste de carga com vídeos de verdade e efeitos, duas saídas ao mesmo tempo — fechado em 2026-11-17, só teste: três camadas (1080p, 4K h264, 4K HEVC) com seis efeitos seguram 27,6–30 qps no motor e 59–60 nas saídas, dez minutos sem inchar, dev e beta.3 instalada
@@ -385,7 +387,7 @@ melhor"). Absorve a ideia "OpenLuz Leve" (mínimo 4 GB de RAM). Medir antes, maq
 **Depends on:** nada
 
 **Plans:**
-- [ ] 18-01: medir cada parte com os 2 projetores, proposta Fica/Sai/Mais leve e maquete `algodao-doce-mockup.html` — plano criado em 2026-12-03, esperando aprovação
+- [ ] 18-01: medir cada parte com os 2 projetores, proposta Fica/Sai/Mais leve e maquete `algodao-doce-mockup.html` — aplicado em 2026-12-03 até o checkpoint (808 MB contra 1.348; o recorte ligado na abertura custa ≈550 MB); esperando o aprovado
 - [ ] 18-02 em diante: carregamento sob demanda, atalho --algodao, limites — só depois do aprovado
 
 ## Ideias para um marco futuro

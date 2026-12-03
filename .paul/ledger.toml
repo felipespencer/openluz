@@ -1227,3 +1227,36 @@ action = "plan"
 phase = 18
 plan = "18-01"
 at = "2026-12-03T12:00:00-03:00"
+
+[[entry]]
+action = "apply"
+phase = 18
+plan = "18-01"
+at = "2026-12-03T09:00:00-03:00"
+note = "até o checkpoint human-verify"
+
+[[entry]]
+action = "plan"
+phase = 12
+plan = "12-32"
+at = "2026-12-03T10:30:00-03:00"
+
+[[entry]]
+action = "plan"
+phase = 12
+plan = "12-33"
+at = "2026-12-03T12:00:00-03:00"
+
+[[entry]]
+action = "unify"
+phase = 12
+plan = "12-32"
+at = "2026-12-03T13:00:00-03:00"
+note = "aprovado (\"continua\")"
+
+[[entry]]
+action = "unify"
+phase = 12
+plan = "12-33"
+at = "2026-12-03T13:00:00-03:00"
+note = "aprovado (\"continua\")"
