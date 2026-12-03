@@ -882,6 +882,7 @@ export class Panels {
         for (const [key, nome] of [['l', 'Cortar esquerda'], ['r', 'Cortar direita'], ['t', 'Cortar em cima'], ['b', 'Cortar embaixo']])
           P.appendChild(this.pnum(nome, H(nome + ': quanto sai dessa beirada, em %. Duplo clique volta a 0.' + (clip.face && clip.face.on ? ' Com o Seguir rosto ligado, o recorte é o dele.' : '')), k[key] || 0, { min: 0, max: 50, step: 1, unit: ' %', bar: true, reset: 0 }, v => { k[key] = v; }));
       }
+      if (!(window.projDesktop && window.projDesktop.algodao)) {   // Algodão-doce (18-04): sem o Seguir rosto
       // Seguir rosto (11-01): acha o rosto no próprio PC e recorta a imagem em volta dele, acompanhando a pessoa
       const f = clip.face || (clip.face = faceDefaults()), H = (t) => 'Seguir rosto · ' + t;
       P.appendChild(this.phead('Seguir rosto', H('Acha o rosto na imagem da câmera, aqui no PC e sem internet, e recorta em volta dele como um cinegrafista. Não sabe de quem é o rosto e não guarda nada.')));
@@ -890,6 +891,7 @@ export class Panels {
         for (const p of PARAMS_FACE) this.paramRows(P, f, p, H(p.label + '|' + p.help));
         const st = faceStats, n = (clip._faces || []).length;
         P.appendChild(this.prow('Rostos', H('Quantos rostos o detector está vendo agora e quanto ele leva.'), el('span', 'pinfo', st.err ? st.err : n + (n === 1 ? ' rosto' : ' rostos') + (st.ms ? ' · ' + st.ms.toFixed(1) + ' ms' + (st.ep ? ' (' + (st.ep === 'dml' ? 'placa' : 'processador') + ')' : '') : ''))));
+      }
       }
     }
     else if (clip.kind === 'capture') {

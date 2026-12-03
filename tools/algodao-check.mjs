@@ -69,14 +69,18 @@ try {
   await abre(['--algodao', '--use-fake-device-for-media-stream']);   // câmera falsa do Chromium: a do PC pode estar ocupada ou desligada
   confere('Algodão-doce: selo na barra e "Reabrir no modo normal" no menu OpenLuz', await ev(`return !!document.querySelector('.algoSelo') && D.algodao === true;`) === true && (await itensDoMenu('OpenLuz')).includes('Reabrir no modo normal'));
   confere('Algodão-doce: app:info diz algodao', (await ev(`return await D.info();`) || {}).algodao === true);
-  const avisos = [['Ver', 'Laser', 'Laser'], ['OUTPUT', 'Automape…', 'Automape'], ['OUTPUT', 'Mostrar malha do Automape', 'Automape'], ['OpenLuz', 'Conectar IA…', 'Conectar IA'], ['OpenLuz', 'IA (Texto com IA)…', '✦ IA'], ['OUTPUT', 'Webcam virtual', 'Webcam virtual'], ['Atalhos', 'MIDI: APC40', 'APC40']];
-  for (const [topo, item, nome] of avisos) {
-    await limpaToast(); await menu(topo, item); const t = await toastTxt();
-    confere(`aviso: ${topo} › ${item}`, t.includes('“' + nome + '” está desligado no Algodão-doce') && t.includes('OpenLuz › Reabrir no modo normal') && !(await ev(`return !!document.querySelector('.dlgOver');`)), t);
+  // 18-04: o que não funciona no modo leve some (menus abertos com clique de verdade)
+  const somem = { OpenLuz: ['Conectar IA', 'IA (Texto com IA)'], OUTPUT: ['Automape', 'Mostrar malha do Automape', 'Webcam virtual'], Atalhos: ['MIDI: APC40', 'Usar a APC40'], Ver: ['Laser'] };
+  for (const [topo, nomes] of Object.entries(somem)) {
+    const l = await itensDoMenu(topo), sobra = l.filter(t => nomes.some(n => t.startsWith(n)));
+    confere(`menu ${topo}: sem ${nomes.join(', ')}`, l.length > 0 && !sobra.length, sobra.join(', ') || l.length + ' itens');
   }
-  await limpaToast(); await clicaEm(`document.getElementById('btnLaser')`);
-  confere('aviso: botão Laser da barra', (await toastTxt()).includes('“Laser” está desligado'), await toastTxt());
-
+  confere('menus sem separador sobrando (dois seguidos, no começo ou no fim)', await ev(`let ruim = 0; for (const m of P.menubar.defs()) { const it = m.items(); if (it[0] === '-' || it[it.length - 1] === '-' || it.some((x, i) => x === '-' && it[i + 1] === '-')) ruim++; } return ruim;`) === 0);
+  confere('barra: sem o botão Laser e sem o estado da APC40; Saída avançada sem Automape; sem a aba ✦ Claude', await ev(`const vis = (e) => !!e && e.offsetParent !== null && !e.hidden; return !vis(document.getElementById('btnLaser')) && !vis(document.getElementById('midiState')) && !(document.getElementById('aoAutomape') && getComputedStyle(document.getElementById('aoAutomape')).display !== 'none') && document.querySelector('#browserTabs [data-tab="claude"]').hidden;`) === true);
+  await menu('Ver', 'Fontes'); await wait(1200);
+  const fontes = await ev(`return [...document.querySelectorAll('.flist .item.src span')].map(s => s.textContent);`);
+  confere('Fontes: sem ✦ Visual com IA, ✦ IA generativa, Texto com IA e Laser (espelho); com Texto e as fontes leves', fontes.length > 10 && !fontes.some(n => /✦|Texto com IA|Laser/.test(n)) && fontes.includes('Texto') && fontes.includes('Solid Color'), fontes.length + ' fontes');
+  await limpaToast();
   await menu('Ver', 'Efeitos'); await wait(400);
   const fx = await ev(`return [...document.querySelectorAll('.flist .item.fx span')].map(s => s.textContent);`);
   confere('efeitos: só os leves na lista (sem Trails, Background Removal, Bloom, Delay RGB)', fx.length > 50 && !fx.some(n => /^(Trails|Background Removal|Bloom|Delay RGB)$/.test(n)) && fx.includes('Blur'), fx.length + ' efeitos');
@@ -116,6 +120,7 @@ try {
   const temCam = await espera(() => ev(`const c = S.layers[0].clips[1]; return !!(c && c.kind === 'camera' && S.layers[0].on === 1);`), 15000);
   const camObs = await ev(`return S.layers[0].clips.map(c => c ? c.kind : '-').join(',') + ' on=' + S.layers[0].on + ' tab=' + P.panels.tab + ' toast=' + document.getElementById('toast').textContent;`);
   confere('◉ Câmera: a câmera entra na casa vazia seguinte, no ar, com o painel do clipe aberto', temCam && await ev(`return P.panels.tab === 'clip' && [...document.querySelectorAll('.prow .pl')].some(x => x.textContent.includes('Espelhar')) && [...document.querySelectorAll('.prow .pl')].some(x => x.textContent.includes('Cortar esquerda'));`) === true, camObs);
+  confere('painel da câmera sem o Seguir rosto', await ev(`return ![...document.querySelectorAll('.phead, .prow .pl')].some(x => x.textContent.includes('Seguir rosto'));`) === true);
   await clicaEm(`[...document.querySelectorAll('.prow')].find(r => r.querySelector('.pl') && r.querySelector('.pl').textContent.trim() === 'Espelhar').querySelector('.ck')`);
   const k1 = await ev(`const c = S.layers[0].clips[1]; c.corte.l = 10; c.corte.b = 20; return { esp: !!c.espelho, k: P.engine.cropOf(c) };`);
   confere('Espelhar (clique) e Cortar: o motor desenha o pedaço cortado e virado', k1.esp && k1.k && k1.k.m === true && Math.abs(k1.k.x - 0.1) < 1e-6 && Math.abs(k1.k.w - 0.9) < 1e-6 && Math.abs(k1.k.h - 0.8) < 1e-6, JSON.stringify(k1));

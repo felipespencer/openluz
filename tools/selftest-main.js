@@ -566,7 +566,7 @@ module.exports = (win, app, laser) => {
       // Automape: menu, assistente em 7 passos, malha na saída, sala de exemplo com contornos, criação na tela 1
       const r5 = await win.webContents.executeJavaScript(`(async()=>{
         const P=window.projecionista, S=(ms)=>new Promise(r=>setTimeout(r,ms)), A=P.automape, R={}, q=(sel)=>document.querySelector('.dlg.automape '+sel);
-        P.menubar.show(7); await S(50); R.menu=[...document.querySelectorAll('.menu .mi .lb')].map(e=>e.textContent).includes('Automape…'); P.menubar.close();
+        P.menubar.show(7); await S(50); R.menu=[...document.querySelectorAll('.menu .mi .lb')].map(e=>e.textContent).some(t=>t.startsWith('Automape…')); P.menubar.close();
         A.open(); await S(120); R.aberto=!!q('#wStep') && q('#wStep').textContent==='Passo 1 de 7' && q('#wDots').children.length===7;
         A.go(1); await S(60); q('#wGridBtn').click(); await S(250);
         const hm=window.__projHelpers[P.screens()[0].id]; R.malha=[P.automapeGridOn(), !P.state.layers.some(L=>L.automapeGrid), q('#wGridBtn').classList.contains('on'), !!(hm&&hm.mesh&&hm.mesh.cells===32), P.state.mesh===true];

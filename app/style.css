@@ -713,3 +713,5 @@ input[type=range].sa{ height:14px; } input[type=range].sa::-webkit-slider-runnab
 .camEscolha{ display:flex; flex-direction:column; gap:6px; margin-top:8px; } .camEscolha button{ text-align:left; padding:6px 10px; }
 body.algodao #btnLaser{ opacity:.35; text-decoration:line-through; }
 .devTag{ margin-left:6px; padding:0 5px; border-radius:7px; background:#5a4a1c; color:#f3d27a; font-size:9px; font-weight:600; letter-spacing:.02em; vertical-align:middle; }
+/* Algodão-doce (18-04): o que não funciona no modo leve some */
+body.algodao #btnLaser, body.algodao #midiState, body.algodao #aoAutomape{ display:none !important; }

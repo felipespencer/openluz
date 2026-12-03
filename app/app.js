@@ -1995,11 +1995,14 @@ const clipMenuItems = () => { const s = selectedCell(), k = s ? s.clip : null, i
 function selectLayer(li) { state.selLayer = li; state.selGroup = state.layers[li].group; panels.tab = 'layer'; render(); }
 const keymap = new KeyMap({ state, trigger, eject, triggerColumn, selectedClip, selectLayer, C, render, toast, browser, textBox: (t, l, v) => askText(t, l, v), editorOpen: () => ao.open || laser.open || textEditor.open });
 addEventListener('blur', () => keymap.releaseAll());   // tecla de clipe piano presa quando a janela perde o foco
-const menuDefs = () => [
+// Algodão-doce (18-04): o que não funciona no modo leve some dos menus (itens foraAlgo), sem separador sobrando
+const semForaAlgo = (items) => { const v = items.filter(it => !(it && it.foraAlgo)), o = []; for (const it of v) { if (it === '-' && (!o.length || o[o.length - 1] === '-')) continue; o.push(it); } while (o[o.length - 1] === '-') o.pop(); return o; };
+const menuDefs = () => ALGODAO ? menuDefsTodos().map(m => ({ ...m, items: () => semForaAlgo(m.items()) })) : menuDefsTodos();
+const menuDefsTodos = () => [
   { label: 'OpenLuz', items: () => [
     { label: 'Preferências…', key: 'Ctrl+,', fn: preferencesDialog },
-    { label: 'Conectar IA…', disabled: !ALGODAO && !(D && D.mcp), fn: () => conectorDialog() },
-    { label: 'IA (Texto com IA)…', fn: () => iaDialog() }, '-',
+    { label: 'Conectar IA…', foraAlgo: true, disabled: !(D && D.mcp), fn: () => conectorDialog() },
+    { label: 'IA (Texto com IA)…', foraAlgo: true, fn: () => iaDialog() }, '-',
     { label: 'Abrir o registro de travamentos', disabled: !D, fn: () => D.log.show() }, '-',
     { label: 'Procurar atualização…', disabled: !(D && D.update), fn: atualizacaoDialog },
     { label: 'Atualizar sozinho', check: updSozinho, disabled: !(D && D.update), fn: trocaAtualizarSozinho }, '-',
@@ -2084,15 +2087,15 @@ const menuDefs = () => [
     { label: 'Projetores…', fn: () => projectorWizard(false) },
     { label: 'Formato das saídas…', fn: () => saidasDialog() },
     { label: 'Avançada…', fn: () => ao.show() },
-    { label: 'Automape… · em desenvolvimento', fn: () => automape.open() }, '-',
+    { label: 'Automape… · em desenvolvimento', foraAlgo: true, fn: () => automape.open() }, '-',
     { label: 'Identificar telas', fn: () => { ao.identify(); if (!open) toast('Abra a saída para ver o nome em cada tela'); } },
     { label: 'Mostrar Test Card', check: !!state.testCard, fn: toggleTestCard },
-    { label: 'Mostrar malha do Automape (área total de projeção)', check: !!state.mesh, fn: () => ALGODAO ? fora('Automape') : setAutomapeGrid(!state.mesh) },
-    { label: 'Webcam virtual (aparece como câmera no Meet e afins)', check: !!(webcam && webcam.on), disabled: !ALGODAO && !(webcam && webcam.disponivel), fn: () => alternarWebcam() },
+    { label: 'Mostrar malha do Automape (área total de projeção)', foraAlgo: true, check: !!state.mesh, fn: () => ALGODAO ? fora('Automape') : setAutomapeGrid(!state.mesh) },
+    { label: 'Webcam virtual (aparece como câmera no Meet e afins)', foraAlgo: true, check: !!(webcam && webcam.on), disabled: !(webcam && webcam.disponivel), fn: () => alternarWebcam() },
     { label: 'Instantâneo da composição (PNG)', fn: () => snapshot('comp') }]; } },
-  { label: 'Atalhos', items: () => [{ label: 'Editar teclado', key: 'Ctrl+Shift+K', check: keymap.on, fn: () => keymap.toggle() }, { label: 'Atalhos fixos…', fn: () => shortcutsDialog(SHORTCUTS) }, { label: 'MIDI: APC40 mkII…', fn: midiDialog }, { label: 'Usar a APC40', check: apc.enabled, fn: () => apc.setEnabled(!apc.enabled) }] },
+  { label: 'Atalhos', items: () => [{ label: 'Editar teclado', key: 'Ctrl+Shift+K', check: keymap.on, fn: () => keymap.toggle() }, { label: 'Atalhos fixos…', fn: () => shortcutsDialog(SHORTCUTS) }, { label: 'MIDI: APC40 mkII…', foraAlgo: true, fn: midiDialog }, { label: 'Usar a APC40', foraAlgo: true, check: apc.enabled, fn: () => apc.setEnabled(!apc.enabled) }] },
   { label: 'Ver', items: () => [
-    { label: 'Laser · em desenvolvimento', fn: () => laser.show() },
+    { label: 'Laser · em desenvolvimento', foraAlgo: true, fn: () => laser.show() },
     { label: 'Saída avançada', fn: () => ao.show() }, '-',
     { label: 'FPS e estatísticas', check: !$('fpsBox').hidden, fn: () => { $('fpsBox').hidden = !$('fpsBox').hidden; } }, '-',
     { label: 'BPM', check: !$('bpmBar').hidden, fn: () => { $('bpmBar').hidden = !$('bpmBar').hidden; } },
@@ -2104,7 +2107,7 @@ const menuDefs = () => [
     ...[['files', 'Arquivos'], ['comps', 'Composições'], ['fx', 'Efeitos'], ['src', 'Fontes'], ['rec', 'Gravar']].map(([t, n]) => ({ label: n, check: browser.tab === t, fn: () => browser.setTab(t) }))] },
 ];
 const menubar = new Menubar($('menubar'), menuDefs);
-if (ALGODAO) { document.body.classList.add('algodao'); const selo = el('span', 'algoSelo', 'Algodão-doce'); selo.dataset.help = 'Algodão-doce|O OpenLuz leve, para PC fraco com os 2 projetores: até 4 camadas, só efeitos leves, sem Prévia, sem IA, laser, Automape, conector, webcam virtual e APC40. Para voltar: OpenLuz › Reabrir no modo normal.'; $('menubar').after(selo); }
+if (ALGODAO) { document.body.classList.add('algodao'); const abaClaude = document.querySelector('#browserTabs [data-tab="claude"]'); if (abaClaude) abaClaude.hidden = true; const selo = el('span', 'algoSelo', 'Algodão-doce'); selo.dataset.help = 'Algodão-doce|O OpenLuz leve, para PC fraco com os 2 projetores: até 4 camadas, só efeitos leves, sem Prévia, sem IA, laser, Automape, conector, webcam virtual e APC40. Para voltar: OpenLuz › Reabrir no modo normal.'; $('menubar').after(selo); }
 // ✎ Editar texto (plano 09-01): Aplicar troca o texto do clipe de uma vez (um Ctrl+Z volta tudo)
 const textEditor = new EditorTexto({ clock: () => state.bpm, aplicar: (c, t) => { markUndo(); c.text = t; C.renderText(c); render(); } });
 // T Texto e ◉ Câmera na barra (18-03, maquete do 18-01): clique põe na 1ª casa vazia da camada selecionada, já no ar;

@@ -152,14 +152,16 @@ export class Browser {
       r.ondblclick = () => this.c.putInSelection(d);
       list.appendChild(r);
     };
-    for (const s of [...SOURCES].sort((a, b) => a.name.localeCompare(b.name))) if (this.match(s.name)) mk(s.name, s.desc, { source: s.id });
+    // Algodão-doce (18-04): sem as fontes de IA e do laser, que ficam desligadas no modo leve
+    const algo = !!(window.projDesktop && window.projDesktop.algodao), foraAlgo = (n) => algo && /^(✦ Visual com IA|IA generativa|Texto com IA|Laser)$/.test(n);
+    for (const s of [...SOURCES].sort((a, b) => a.name.localeCompare(b.name))) if (this.match(s.name) && !(algo && s.id === 'visualia')) mk(s.name, s.desc, { source: s.id });
     if (this.match('Text Animator')) mk('Text Animator', 'Texto em que cada letra, palavra ou linha recebe os valores animados com um atraso: mude um valor animado (ou ligue um LFO nele) e os pedaços seguem um depois do outro.', { text: 'animator' });
     if (this.match('Text Block')) mk('Text Block', 'Texto escrito com as fontes do Windows: tamanho, largura da linha, espaçamento, contorno e brilho como no Resolume.', { text: 'block' });
     if (this.match('Texto')) mk('Texto', 'Cartaz no jeito do Canva: várias caixas de texto, cor e fonte por pedaço, efeitos (sombra, neon, vazado, contorno, fundo, eco, glitch, degradê, curva) e animação na batida. Dois cliques no clipe abrem o editor.', { text: 'cartaz' });
-    if (this.match('IA generativa')) mk('✦ IA generativa', 'Escreva o que quer ver e a IA faz a imagem aqui dentro (Gemini, Pollinations sem chave, ComfyUI no próprio PC, OpenAI ou Higgsfield): 1, 2 ou 4 versões, um clique escolhe, dá para variar e fazer maior. A imagem fica salva em arquivo.', { iagen: true });
+    if (!foraAlgo('IA generativa') && this.match('IA generativa')) mk('✦ IA generativa', 'Escreva o que quer ver e a IA faz a imagem aqui dentro (Gemini, Pollinations sem chave, ComfyUI no próprio PC, OpenAI ou Higgsfield): 1, 2 ou 4 versões, um clique escolhe, dá para variar e fazer maior. A imagem fica salva em arquivo.', { iagen: true });
     if (this.match('Texto Riso')) mk('Texto Riso', 'Cartaz no estilo riso do Felipe: Anton, papel amarelo, tintas vivas, retícula e chapas desencontradas. Dois cliques abrem o editor; o efeito Riso Brasil fica no clipe.', { text: 'riso' });
-    if (this.match('Texto com IA')) mk('Texto com IA', 'Escreva do jeito que sair e a IA (Gemini, Groq, Ollama ou Claude) monta o cartaz em três versões; anima na batida, escreve a partir de um pedido e separa texto longo em clipes.', { text: 'ia' });
-    if (this.match('Laser')) mk('Laser (espelho)', 'O que o LaserCube está desenhando aparece na projeção, no mesmo lugar.', { lasermirror: true });
+    if (!foraAlgo('Texto com IA') && this.match('Texto com IA')) mk('Texto com IA', 'Escreva do jeito que sair e a IA (Gemini, Groq, Ollama ou Claude) monta o cartaz em três versões; anima na batida, escreve a partir de um pedido e separa texto longo em clipes.', { text: 'ia' });
+    if (!foraAlgo('Laser') && this.match('Laser')) mk('Laser (espelho)', 'O que o LaserCube está desenhando aparece na projeção, no mesmo lugar.', { lasermirror: true });
     list.appendChild(el('div', 'grp', 'DISPOSITIVOS DE CAPTURA'));
     try { if (!this.cameras.length) this.cameras = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch { }
     if (!this.cameras.length) list.appendChild(el('div', 'vazio', 'Nenhuma câmera encontrada.'));
