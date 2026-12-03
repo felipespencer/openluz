@@ -21,6 +21,8 @@ if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 // OpenLuz Lízu (17-02): o atalho "OpenLuz Lízu" abre o mesmo programa com --lizu. Sem o OpenLuz aberto, abre só a janela
 // do Lízu; com ele aberto, a segunda cópia sai e esta abre (ou traz para a frente) a janela do Lízu.
 const SO_LIZU = process.argv.includes('--lizu');
+// OpenLuz Algodão-doce (18-02): o atalho abre o mesmo programa com --algodao, o modo leve para PC fraco com 2 projetores
+const ALGODAO = process.argv.includes('--algodao');
 const abrirLizu = () => abrirJanelaLizu({ preload: path.join(__dirname, 'app', 'lizu', 'preload.js'), url: 'app://projecionista/lizu/index.html', icon: path.join(__dirname, 'build', 'icon.ico') });
 const abrirOpenLuz = () => { if (mainWin && !mainWin.isDestroyed()) { if (mainWin.isMinimized()) mainWin.restore(); mainWin.show(); mainWin.focus(); } else if (app.isReady()) { fechando = false; createMain(); } };
 app.on('second-instance', (_e, argv) => { if (argv.includes('--lizu')) { if (app.isReady()) abrirLizu(); } else abrirOpenLuz(); });
@@ -199,7 +201,7 @@ function createMain() {
   const win = new BrowserWindow({
     width: 1600, height: 900, minWidth: 1100, minHeight: 680,
     backgroundColor: '#1b1c1f', title: 'OpenLuz', autoHideMenuBar: true,
-    webPreferences: { ...PREFS, preload: path.join(APP_DIR, 'preload.js') },
+    webPreferences: { ...PREFS, preload: path.join(APP_DIR, 'preload.js'), additionalArguments: ALGODAO ? ['--algodao'] : [] },
   });
   mainWin = win;
   win.webContents.on('render-process-gone', (_e, d) => {
@@ -268,10 +270,12 @@ function createMain() {
     closeTimer = setTimeout(semResposta, 2000);
     win.webContents.send('app:closeRequested');
   });
-  ipcMain.removeAllListeners('app:closeAck'); ipcMain.removeHandler('app:quit'); ipcMain.removeHandler('app:info');
+  ipcMain.removeAllListeners('app:closeAck'); ipcMain.removeHandler('app:quit'); ipcMain.removeHandler('app:info'); ipcMain.removeHandler('app:reabrir');
   ipcMain.on('app:closeAck', () => { clearTimeout(closeTimer); closeTimer = null; });
   ipcMain.handle('app:quit', () => { fechando = true; win.close(); });
-  ipcMain.handle('app:info', () => ({ version: app.getVersion(), packaged: app.isPackaged }));
+  ipcMain.handle('app:info', () => ({ version: app.getVersion(), packaged: app.isPackaged, algodao: ALGODAO }));
+  // Reabrir no modo normal / no Algodão-doce: a página já salvou; o programa fecha e abre de novo com ou sem --algodao
+  ipcMain.handle('app:reabrir', (_e, algodao) => { const args = process.argv.slice(1).filter(a => a !== '--algodao'); if (algodao) args.push('--algodao'); logLine('modo', algodao ? 'reabrindo no Algodão-doce' : 'reabrindo no modo normal'); app.relaunch({ args }); fechando = true; win.close(); });
   require('./ia-main.js').instalar();   // Texto com IA: pedidos e chaves no processo principal
   // fechar o controle fecha as saídas junto; com o Lízu aberto (convertendo), só ele fica e o programa segue
   win.on('closed', () => {

@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld('projDesktop', {
   onCloseRequested: (fn) => ipcRenderer.on('app:closeRequested', () => { ipcRenderer.send('app:closeAck'); fn(); }),
   quit: () => ipcRenderer.invoke('app:quit'),
   info: () => ipcRenderer.invoke('app:info'),
+  algodao: process.argv.includes('--algodao'),   // modo leve (18-02), sabido já na abertura
+  reabrir: (algodao) => ipcRenderer.invoke('app:reabrir', !!algodao),
   // Texto com IA (ia-main.js): a chave fica no processo principal; a página só pede e recebe o JSON
   ia: { config: () => ipcRenderer.invoke('ia:config'), salvar: (o) => ipcRenderer.invoke('ia:salvar', o), testar: (s) => ipcRenderer.invoke('ia:testar', s), pedir: (r) => ipcRenderer.invoke('ia:pedir', r), site: (s) => ipcRenderer.invoke('ia:site', s) },
   iaImg: { espera: () => ipcRenderer.invoke('iaimg:espera'), config: () => ipcRenderer.invoke('iaimg:config'), servico: (s) => ipcRenderer.invoke('iaimg:servico', s), site: (s) => ipcRenderer.invoke('iaimg:site', s), gerar: (r) => ipcRenderer.invoke('iaimg:gerar', r) },

@@ -33,13 +33,19 @@ import { BPM, SNAPS, advance, tap, resync, setBpm, click, effBpm, applyAnims } f
 import { APC40 } from './apc40.js';
 import { AudioEngine, mkAudioFx } from './audio.js';
 import { Segmenter } from './segment.js';
-import { effectById, EFFECTS } from './effects.js';
+import { effectById, EFFECTS, PESADOS } from './effects.js';
 import { sourceById } from './sources.js';
 
 let COLS = 8; const COMP_W = 1920, COMP_H = 1080;
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const D = window.projDesktop || null;
+// OpenLuz Algodão-doce (18-02): o mesmo programa, leve, para PC fraco com 2 projetores. Aberto pelo atalho (--algodao).
+// Não sobe o recorte de fundo nem o Seguir rosto; laser, Automape, IA, conector, webcam virtual e APC40 avisam que estão
+// desligados; até 4 camadas, só efeitos leves, Prévia desligada, Ctrl+Z de 3 passos. Nada é apagado da composição.
+const ALGODAO = !!(D && D.algodao), ALGO_CAMADAS = 4;
+const fora = (nome) => toast('“' + nome + '” está desligado no Algodão-doce. Para usar: OpenLuz › Reabrir no modo normal.', 4500);
+const pesado = (id) => ALGODAO && PESADOS.has(id);
 // vídeos preparados decodificam por software, salvo preferência: na placa, abrir as saídas derrubava o processo de GPU
 window.__projSoftDecode = true;
 if (D) D.prefs.get().then(p => { window.__projSoftDecode = !p.hwDecode; }).catch(() => { });
@@ -54,7 +60,9 @@ const mkLayer = (n) => ({ id: seq++, name: typeof n === 'string' ? n : 'Camada '
 let dseq = 1, gseq = 1;
 const mkDeck = (name) => ({ id: dseq++, name: name || 'Deck ' + dseq, color: '', closed: false, cells: {}, sel: null, selLayer: null });
 const mkGroup = (name) => Object.assign(GROUP(name || 'Grupo ' + gseq), { id: gseq++ });
-const state = { name: '', layers: [mkLayer(5), mkLayer(4), mkLayer(3), mkLayer(2), mkLayer(1)], selLayer: 0, sel: null, master: 1, opacity: 1, speed: 1, compAutopilot: AUTOPILOT(), settings: SETTINGS(), colNames: {}, groups: [], decks: [mkDeck('Deck 1')], deck: 0, xfade: XFADE(), selGroup: null, bpm: BPM(), colSnap: {} };   // layers[0] = a de cima
+// composição nova: 5 camadas (4 no Algodão-doce)
+const camadasIniciais = () => (ALGODAO ? [4, 3, 2, 1] : [5, 4, 3, 2, 1]).map(n => mkLayer(n));
+const state = { name: '', layers: camadasIniciais(), selLayer: 0, sel: null, master: 1, opacity: 1, speed: 1, compAutopilot: AUTOPILOT(), settings: SETTINGS(), colNames: {}, groups: [], decks: [mkDeck('Deck 1')], deck: 0, xfade: XFADE(), selGroup: null, bpm: BPM(), colSnap: {} };   // layers[0] = a de cima
 let drag = null;
 // o clipe no ar da camada: o da casa ligada ou, depois de trocar de deck, o que continua tocando (ghost)
 const liveClip = (L) => L.on >= 0 ? L.clips[L.on] : (L.ghost || null);
@@ -115,7 +123,11 @@ engine.groups = state.groups; engine.xfade = state.xfade; engine.beat = state.bp
 const seg = new Segmenter(engine); let segErrShown = '';
 // o worker e o processo nativo do recorte sobem logo depois do programa abrir (e aquecem os modelos no DirectML), para o
 // Background Removal recortar desde o primeiro quadro em vez de ficar ~5 s sem máscara (Felipe, 2026-10-30)
-setTimeout(() => { try { seg.start(); } catch (e) { console.warn('recorte: não subiu na abertura', e); } }, 2000);
+// 18-02: não sobe mais sozinho na abertura (custava ≈550 MB a quem não usa): sobe quando algum clipe, camada, grupo ou a
+// composição ganha o Background Removal (o laço confere a cada segundo), ainda antes de ir para o ar. No Algodão-doce, nunca.
+const temRecorte = () => { const tem = (fx) => (fx || []).some(f => f.id === 'backgroundremoval'); return tem(engine.compFx) || state.groups.some(g => tem(g.fx)) || state.layers.some(L => tem(L.fx) || L.clips.some(c => c && tem(c.fx))); };
+let segOlhado = 0;
+const segSobDemanda = (now) => { if (ALGODAO || seg.worker || now - segOlhado < 1) return; segOlhado = now; try { if (temRecorte()) seg.start(); } catch (e) { console.warn('recorte: não subiu', e); } };
 const audio = new AudioEngine(); C.setAudioEngine(audio); state.audioSettings = audio.settings; state.bpm.audio = audio.levels; state.bpm.audioBy = { comp: audio.compLevels, mic: audio.micLevels }; state.bpm.audioBand = (src, f0, f1) => audio.bandLevel(src, f0, f1);   // a FFT entra nas animações pelo relógio
 const monCanvas = document.createElement('canvas'); monCanvas.width = COMP_W; monCanvas.height = COMP_H;
 $('outScr').appendChild(monCanvas);
@@ -166,7 +178,7 @@ for (const id of ['outScr', 'prevScr']) $(id).addEventListener('pointerdown', (e
   let q = 0; const espera = () => { if (++q < 6) requestAnimationFrame(espera); else le(); }; requestAnimationFrame(espera);   // a chave sai do ar por alguns quadros
 }, true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && gota) { e.preventDefault(); e.stopPropagation(); fimGota(); toast('Conta-gotas cancelado'); } }, true);
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2200); }
+function toast(msg, ms = 2200) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), ms); }
 
 // ---------- clipes na grade ----------
 function putClip(li, col, clip) {
@@ -368,7 +380,7 @@ function dropInto(li, col, d, files, ctrl) {
   if (d.capture) return putCapture(li, col, d.capture);
   if (d.phone) return putPhone(li, col);
   if (d.laser) return putLaserClip(li, col, d.laser);
-  if (d.effect) { const c = state.layers[li].clips[col]; if (c) { c.fx.push(mkFx(d.effect)); render(); } return; }
+  if (d.effect) { if (pesado(d.effect)) { fora(effectById(d.effect).name); return; } const c = state.layers[li].clips[col]; if (c) { c.fx.push(mkFx(d.effect)); render(); } return; }
   if (d.afx) { const c = state.layers[li].clips[col]; if (c && c.kind === 'video') { c.afx.push(mkAudioFx(d.afx)); C.rebuildAudioFx(c); render(); } else toast('Efeito de áudio só entra em clipe de vídeo'); return; }
   if (d.l != null) return moveClip(d.l, d.c, li, col, ctrl);
 }
@@ -472,12 +484,14 @@ function moveClip(fl, fc, tl, tc, copy) {
 }
 // ---------- menus: camadas, colunas, área de transferência ----------
 function insertLayer(at, name) {
+  if (!podeCamada()) return null;
   const n = mkLayer(name || state.layers.length + 1);
   // inserida entre duas camadas do mesmo grupo, a nova entra no grupo
   const below = state.layers[at], above = state.layers[at - 1];
   if (below && above && below.group != null && below.group === above.group) n.group = below.group;
   state.layers.splice(at, 0, n); if (state.sel && state.sel.l >= at) state.sel.l++; state.selLayer = at; render(); return n;
 }
+function podeCamada() { if (!ALGODAO || state.layers.length < ALGO_CAMADAS) return true; toast('O Algodão-doce vai até ' + ALGO_CAMADAS + ' camadas. Para mais: OpenLuz › Reabrir no modo normal.', 4500); return false; }
 function cloneLayer(L, name) {
   const n = mkLayer(name || L.name + ' cópia');
   n.opacity = L.opacity; n.blend = L.blend; n.autopilot = { ...L.autopilot }; n.fx = L.fx.map(f => cloneFx(f)); n.transform = { ...L.transform }; n.transition = L.transition; n.transMode = L.transMode; n.transOpt = { ...(L.transOpt || MIXER_OPT()) }; n.blendOpt = { ...(L.blendOpt || MIXER_OPT()) }; n.ignoreColumn = L.ignoreColumn; n.group = L.group; n.bus = L.bus;
@@ -485,6 +499,7 @@ function cloneLayer(L, name) {
   return n;
 }
 function duplicateLayer(li) {
+  if (!podeCamada()) return;
   const n = cloneLayer(state.layers[li]);
   state.layers.splice(li, 0, n); if (state.sel && state.sel.l >= li) state.sel.l++; state.selLayer = li; render();
 }
@@ -651,13 +666,14 @@ function setLayerGroup(li, gid) {
   state.layers.splice(li, 1); const top = state.layers.findIndex(x => x.group === gid); state.layers.splice(top < 0 ? li : top, 0, L); L.group = gid;
   state.selLayer = state.layers.indexOf(L); if (sel) state.sel.l = state.layers.indexOf(sel); pruneGroups(); render();
 }
-function addLayerToGroup(g) { const top = Math.max(0, state.layers.findIndex(x => x.group === g.id)); const L = mkLayer(state.layers.length + 1); L.group = g.id; state.layers.splice(top, 0, L); if (state.sel && state.sel.l >= top) state.sel.l++; state.selLayer = top; render(); }
+function addLayerToGroup(g) { if (!podeCamada()) return; const top = Math.max(0, state.layers.findIndex(x => x.group === g.id)); const L = mkLayer(state.layers.length + 1); L.group = g.id; state.layers.splice(top, 0, L); if (state.sel && state.sel.l >= top) state.sel.l++; state.selLayer = top; render(); }
 function removeGroup(g, withLayers) {
   if (withLayers) for (const i of groupLayers(g).reverse()) if (state.layers.length > 1) removeLayer(i);
   for (const L of state.layers) if (L.group === g.id) L.group = null;
   pruneGroups(); render();
 }
 function duplicateGroup(g) {
+  if (ALGODAO && state.layers.length + groupLayers(g).length > ALGO_CAMADAS) { toast('O Algodão-doce vai até ' + ALGO_CAMADAS + ' camadas. Para mais: OpenLuz › Reabrir no modo normal.', 4500); return; }
   const idx = groupLayers(g); if (!idx.length) return;
   const n = mkGroup(g.name + ' cópia'); Object.assign(n, { color: g.color, opacity: g.opacity, blend: g.blend, blendOpt: { ...g.blendOpt }, fx: fxCopy(g.fx), transform: { ...g.transform }, ignoreColumn: g.ignoreColumn, firstCol: g.firstCol, lock: g.lock, speed: g.speed, bus: g.bus });
   state.groups.push(n);
@@ -925,7 +941,8 @@ function render() {
     const nm = el('div', 'nm'); nm.append(el('b', 'num', String(num)), document.createTextNode(L.name)); nm.title = 'Camada ' + num + (L.name !== 'Camada ' + num ? ': ' + L.name : '') + ': clique para selecionar';
     // A e B do crossfader: clicar no lado em que a camada já está tira ela do crossfader (o mesmo do menu da camada)
     const bus = (k) => btn('bus' + (L.bus === k ? ' act' : ''), k, k === 'A' ? 'Lado A do crossfader' : 'Lado B do crossfader', () => { L.bus = L.bus === k ? null : k; render(); });
-    lh.append(bx, bo, bs, faders, tt, ta, pv, nx, bl, nm, bus('A'), bus('B'));   // número da camada antes do nome: 1 é a de baixo (layers[0] é a de cima)
+    lh.append(bx, bo, bs, faders, tt, ta, pv, nx, bl, nm, bus('A'), bus('B'));
+    if (L._algoFora) { lh.classList.add('algoFora'); nm.title = 'Não aparece no Algodão-doce (limite de ' + ALGO_CAMADAS + ' camadas). Volta no modo normal: OpenLuz › Reabrir no modo normal.'; }   // número da camada antes do nome: 1 é a de baixo (layers[0] é a de cima)
     lh.onclick = () => { state.selLayer = li; state.selGroup = L.group; panels.tab = 'layer'; render(); };
     g.appendChild(lh);
     for (let c = 0; c < COLS; c++) {
@@ -1015,16 +1032,17 @@ function render() {
 
 // ---------- prévia ----------
 // o clipe selecionado como ele sai: renderizado pelo motor a cada quadro, com efeitos e tudo
-let prevKey = '';
+let prevKey = ALGODAO ? null : '';   // Algodão-doce: null força a frase da Prévia desligada já na abertura
 const prevCanvas = document.createElement('canvas'); prevCanvas.width = COMP_W; prevCanvas.height = COMP_H;
 const prevCtx = prevCanvas.getContext('2d');
 function renderPreview() {
-  const pvc = previewCell(), clip = pvc ? pvc.clip : null, key = clip ? 'c' + clip.id : previewPath ? 'p' + previewPath : '';
+  const pvc = previewCell(), clip = pvc ? pvc.clip : null, key = ALGODAO ? 'algo' : clip ? 'c' + clip.id : previewPath ? 'p' + previewPath : '';
   if (key !== prevKey) {
     prevKey = key;
     const p = $('prevScr'); p.textContent = '';
     const src = previewPath ? C.mediaUrl(previewPath) : '';
-    if (clip && clip.kind === 'laser') { const im = el('img'); im.draggable = false; im.src = clip.thumb; p.appendChild(im); }
+    if (ALGODAO) p.appendChild(el('div', 'vazio algoPrevia', 'Prévia desligada no Algodão-doce: é um desenho a menos por quadro. Clicar no nome do clipe mostra só o nome e a duração.'));
+    else if (clip && clip.kind === 'laser') { const im = el('img'); im.draggable = false; im.src = clip.thumb; p.appendChild(im); }
     else if (clip) p.appendChild(prevCanvas);
     else if (src && C.is3dName(previewName)) p.appendChild(el('div', 'vazio', '◆ modelo 3D: arraste para uma casa para ver'));
     else if (src && C.isVideoName(previewName)) { const v = el('video'); v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.src = src; p.appendChild(v); }
@@ -1360,7 +1378,7 @@ const previaMontavel = (pc) => !previewPath && !(pc && (pc.clip.kind === 'laser'
 function renderProjView() {
   if (!projPronto) return;
   // 12-33: a Composição fica reta (a imagem como fica na parede); a montagem deformada dos projetores fica só na Prévia
-  montQuadro('outScr', false); const vazia = !previewCell() && !previewPath; montQuadro('prevScr', vazia || previaMontavel(previewCell()), vazia);
+  montQuadro('outScr', false); const vazia = !previewCell() && !previewPath; if (!ALGODAO) montQuadro('prevScr', vazia || previaMontavel(previewCell()), vazia);
   projAviso();
 }
 function projAviso() {
@@ -1386,6 +1404,7 @@ const ao = new AdvancedOutput({
 });
 $('btnAO').onclick = () => ao.show();
 const automape = new Automape({ get compW() { return state.settings.w; }, get compH() { return state.settings.h; }, toast, setGrid: setAutomapeGrid, gridOn: automapeGridOn, create: automapeCreate, desktop: D });
+if (ALGODAO) { automape.open = () => fora('Automape'); automape.setGrid = () => fora('Automape'); }
 ao.c.automape = () => automape.open();
 
 const laser = new LaserModule({
@@ -1394,6 +1413,9 @@ const laser = new LaserModule({
   dragStart: (f) => { drag = { laser: f }; }, dragEnd: () => { drag = null; },
 });
 if (window.projLaser) window.projLaser.onError((m) => toast('Laser: ' + m));
+if (ALGODAO) laser.show = () => fora('Laser');
+// Laser e Automape ainda em desenvolvimento (Felipe, 2026-12-03): selo no botão e no menu para quem usa saber que podem falhar
+for (const b of [$('btnLaser'), $('aoAutomape')]) if (b) { b.appendChild(el('span', 'devTag', 'em desenvolvimento')); b.title = (b.title ? b.title + ' ' : '') + '(Em desenvolvimento: pode falhar.)'; }
 $('btnLaser').onclick = () => laser.show();
 
 // ---------- composições ----------
@@ -1411,7 +1433,7 @@ const comps = {
   async open(name, perguntar) {
     if (!D) return;
     if (perguntar && sujo() && !(await confirmBox('Abrir composição', 'A composição atual tem mudanças que não foram salvas. Abrir "' + name + '" mesmo assim?'))) return;
-    try { await loadComposition(await D.comps.load(name), name); zeraHist(); marcaLimpo(); toast('Composição "' + name + '" aberta'); } catch (e) { toast('Não consegui abrir: ' + e.message); }
+    try { await loadComposition(await D.comps.load(name), name); zeraHist(); marcaLimpo(); toast('Composição "' + name + '" aberta'); algodaoConfere(); } catch (e) { toast('Não consegui abrir: ' + e.message); }
     browser.render();
   },
   async newComp(perguntar) {
@@ -1422,6 +1444,38 @@ const comps = {
     if (perguntar) { const comp = () => settingsDialog(true); if (displays.length > 1) projectorWizard(false, comp); else comp(); }
   },
 };
+// Algodão-doce (18-02): ao abrir uma composição, marca as camadas além das 4 (as de cima não aparecem) e lista o que fica
+// desligado. Nada sai do arquivo: as marcas são só da sessão (_algoFora) e o motor pula essas camadas e os efeitos pesados.
+function algodaoConfere() {
+  if (!ALGODAO) return;
+  const n = state.layers.length, itens = [];
+  state.layers.forEach((L, i) => { L._algoFora = i < n - ALGO_CAMADAS; });
+  const ocultas = state.layers.filter(L => L._algoFora).map(L => '“' + L.name + '”');
+  if (ocultas.length) itens.push((ocultas.length > 1 ? 'Camadas ' : 'Camada ') + ocultas.join(', ') + ': não aparece' + (ocultas.length > 1 ? 'm' : '') + ' (limite de ' + ALGO_CAMADAS + ' camadas)');
+  const fx = new Map(), olha = (lista, onde) => { for (const f of lista || []) if (PESADOS.has(f.id)) { const nm = (effectById(f.id) || {}).name || f.id; fx.set(nm, [...(fx.get(nm) || []), onde]); } };
+  olha(engine.compFx, 'na composição'); for (const g of state.groups) olha(g.fx, 'no grupo “' + g.name + '”');
+  let rosto = 0, laserC = 0;
+  for (const L of state.layers) { olha(L.fx, 'na camada “' + L.name + '”'); for (const c of L.clips) if (c) { olha(c.fx, 'no clipe “' + c.name + '”'); if (c.kind === 'camera' && c.face && c.face.on) rosto++; if (c.kind === 'laser' || c.lasermirror) laserC++; } }
+  for (const [nm, onde] of fx) itens.push(nm + ' ' + onde.slice(0, 2).join(', ') + (onde.length > 2 ? ' e mais ' + (onde.length - 2) : '') + ': desligado');
+  if (rosto) itens.push('Seguir rosto ' + (rosto > 1 ? 'em ' + rosto + ' câmeras' : 'na câmera') + ': desligado (a câmera aparece inteira)');
+  if (laserC) itens.push('Laser: desligado');
+  render();
+  if (!itens.length) return;
+  openDialog({ title: 'Algodão-doce', width: 500, cls: 'algoDlg',
+    build: (body) => { body.appendChild(el('p', 'dtext', 'Esta composição usa coisas que o Algodão-doce não carrega. Elas ficam guardadas e voltam quando você reabrir no modo normal. Enquanto isso:')); const ul = el('ul', 'algoLista'); for (const t of itens) ul.appendChild(el('li', '', t)); body.appendChild(ul); },
+    buttons: [{ label: 'Reabrir no modo normal', fn: () => { reabrirModo(false); } }, { label: 'Abrir assim', primary: true }] });
+}
+// Reabrir no outro modo (menu OpenLuz): salva (pergunta se mudou), fecha e abre de novo com a mesma composição
+function reabrirModo(algo) {
+  if (!D || !D.reabrir) return;
+  const para = algo ? 'no Algodão-doce' : 'no modo normal';
+  const vai = () => { try { if (state.name) localStorage.setItem('projReabrir', state.name); else localStorage.removeItem('projReabrir'); } catch { } D.reabrir(algo); };
+  if (!sujo()) { vai(); return; }
+  openDialog({ title: 'Reabrir ' + para, width: 460,
+    build: (body) => body.appendChild(el('p', 'dtext', (state.name ? 'Salvar as mudanças na composição "' + state.name + '"' : 'A composição ainda não tem nome. Salvar') + ' antes de reabrir ' + para + '?')),
+    buttons: [{ label: 'Cancelar' }, { label: 'Reabrir sem salvar', fn: vai },
+      { label: 'Salvar e reabrir', primary: true, fn: () => { (async () => { let n = state.name; if (!n) { n = await askText('Salvar composição', 'Nome', ''); if (!n) return; } if (await comps.save(n)) vai(); })(); } }] });
+}
 // O desfazer não atravessa a troca de composição: senão o Ctrl+Z trazia a composição anterior com o nome da nova, e salvar gravava uma por cima da outra.
 function zeraHist() { try { hist.undo.length = 0; hist.redo.length = 0; } catch { } try { laser.hist.length = 0; laser.redoHist.length = 0; if (laser.open) laser.refresh(); } catch { } }
 // "sujo": a composição mudou desde o último salvar, abrir ou nova
@@ -1449,7 +1503,7 @@ function resetComposition() {
   dropAll();
   state.groups.length = 0; state.decks = [mkDeck('Deck 1')]; state.deck = 0; state.xfade = XFADE(); engine.xfade = state.xfade; state.selGroup = null; if (panels.tab === 'group') panels.tab = 'comp';
   Object.assign(state.bpm, BPM(), { taps: [], audio: audio.levels }); state.colSnap = {}; pending.length = 0; syncBpm(); Object.assign(audio.settings, { source: 'comp', gain: 1, fallback: 4 });
-  state.layers = [mkLayer(5), mkLayer(4), mkLayer(3), mkLayer(2), mkLayer(1)]; state.name = ''; state.sel = null; state.selLayer = 0; state.master = state.opacity = state.speed = 1; engine.master = 1; state.compBypass = engine.compBypass = false;
+  state.layers = camadasIniciais(); state.name = ''; state.sel = null; state.selLayer = 0; state.master = state.opacity = state.speed = 1; engine.master = 1; state.compBypass = engine.compBypass = false;
   engine.compFx = []; engine.compTransform = IDENT_TR(); state.compAutopilot = AUTOPILOT(); state.colNames = {}; state.keymap = null; keymap.refresh(); setCols(8); applySettings(SETTINGS()); render(); renderScreens();
 }
 // slice com Fonte = camada guarda a posição da camada (sourceLayer): aqui vira o id que a camada tem nesta abertura
@@ -1477,7 +1531,7 @@ async function loadComposition(json, name, opts = {}) {
 // No começo de cada gesto (clique, tecla, soltar arquivo) tira um retrato da composição e guarda, se mudou desde o último.
 // Desfazer volta ao retrato anterior reaproveitando os clipes abertos (os arquivos não reabrem) e sem mexer no que está
 // no ar: qual casa toca em cada camada não entra no retrato. Saída avançada, Laser e Automape têm o desfazer deles enquanto abertos.
-const hist = { undo: [], redo: [], busy: false, max: 40 };
+const hist = { undo: [], redo: [], busy: false, max: ALGODAO ? 4 : 40 };   // Algodão-doce: 3 passos (o Ctrl+Z guarda antes o retrato de agora, que ocupa uma vaga)
 state.compTransformRef = () => engine.compTransform;   // para o salvar devolver a base do Transform animado da composição
 const snapComp = () => serializeComposition(state, laser, COLS).replace(/"on":-?\d+/g, '"on":-1').replace(/"active":-?\d+/g, '"active":-1');
 const undoBlocked = () => hist.busy || ao.open || laser.open || !!document.querySelector('.dlgOver');
@@ -1624,6 +1678,7 @@ function saidasDialog() {
 }
 // ---------- Conectar IA (Fase 16, 16-01): liga o servidor MCP para o Claude e outras IAs, no PC e pela internet ----------
 function conectorDialog() {
+  if (ALGODAO) return fora('Conectar IA');
   if (!D || !D.mcp) return;
   let est = null, aberto = true;
   // copia pelo Windows (D.mcp.copiar); o clipboard do navegador falhava sem avisar
@@ -1695,6 +1750,7 @@ const IA_SERVICOS = [
   ['claude', 'Claude (Anthropic)', 'pago', 'A melhor diagramação. Chave paga da API em console.anthropic.com.'],
 ];
 async function iaDialog(depois) {
+  if (ALGODAO) return fora('✦ IA');
   if (!D || !D.ia) { toast('A IA só funciona no programa instalado no Windows'); return; }
   let cfg = await D.ia.config(); const st = { servico: cfg.servico || 'gemini', chave: '', msg: '', modelos: null };
   openDialog({
@@ -1821,7 +1877,7 @@ $('btnRec').onclick = () => { if (recorder.state === 'idle') recorder.start(); e
 const browser = new Browser({ iaDialog: (depois) => iaDialog(depois),
   desktop: D, toast, setDrag: (d) => { drag = d; }, preview: previewFile, recorder, comps, prepareFile, preparingFile: (p) => preparingNow.has(p) ? preparingNow.get(p) : null,
   putInSelection: (d) => { const s = state.sel || { l: state.selLayer, c: 0 }; const col = state.sel ? s.c : state.layers[s.l].clips.findIndex(c => !c); dropInto(s.l, col < 0 ? 0 : col, d, null, false); },
-  addEffectToSelection: (id) => { const c = selectedClip(); if (!c) { toast('Selecione um clipe primeiro'); return; } c.fx.push(mkFx(id)); render(); },
+  addEffectToSelection: (id) => { if (pesado(id)) { fora(effectById(id).name); return; } const c = selectedClip(); if (!c) { toast('Selecione um clipe primeiro'); return; } c.fx.push(mkFx(id)); render(); },
   addAudioFxToSelection: (id) => { const c = selectedClip(); if (!c || c.kind !== 'video') { toast('Selecione um clipe de vídeo primeiro'); return; } c.afx.push(mkAudioFx(id)); C.rebuildAudioFx(c); render(); },
 });
 
@@ -1846,8 +1902,9 @@ const apc = new APC40({
   waiting: (li, col) => pending.some(q => q.col === col && (q.li === li || q.li == null)),
   onStatus: (name) => { $('midiState').textContent = name ? 'APC40 ligada' : ''; $('midiState').classList.toggle('on', !!name); toast(name ? 'APC40 mkII ligada: ' + name : 'APC40 mkII desligada'); },
 });
-apc.init();
+if (!ALGODAO) apc.init();
 function midiDialog() {
+  if (ALGODAO) return fora('APC40');
   openDialog({
     title: 'MIDI: Akai APC40 mkII', width: 560,
     build: (body, K) => {
@@ -1941,11 +1998,12 @@ addEventListener('blur', () => keymap.releaseAll());   // tecla de clipe piano p
 const menuDefs = () => [
   { label: 'OpenLuz', items: () => [
     { label: 'Preferências…', key: 'Ctrl+,', fn: preferencesDialog },
-    { label: 'Conectar IA…', disabled: !(D && D.mcp), fn: () => conectorDialog() },
+    { label: 'Conectar IA…', disabled: !ALGODAO && !(D && D.mcp), fn: () => conectorDialog() },
     { label: 'IA (Texto com IA)…', fn: () => iaDialog() }, '-',
     { label: 'Abrir o registro de travamentos', disabled: !D, fn: () => D.log.show() }, '-',
     { label: 'Procurar atualização…', disabled: !(D && D.update), fn: atualizacaoDialog },
     { label: 'Atualizar sozinho', check: updSozinho, disabled: !(D && D.update), fn: trocaAtualizarSozinho }, '-',
+    { label: ALGODAO ? 'Reabrir no modo normal' : 'Reabrir no Algodão-doce (leve)', disabled: !(D && D.reabrir), fn: () => reabrirModo(!ALGODAO) },
     { label: 'Sobre', fn: aboutDialog }, '-',
     { label: 'Sair', key: 'Ctrl+Q', fn: () => window.close() }] },
   { label: 'Composição', items: () => [
@@ -2026,15 +2084,15 @@ const menuDefs = () => [
     { label: 'Projetores…', fn: () => projectorWizard(false) },
     { label: 'Formato das saídas…', fn: () => saidasDialog() },
     { label: 'Avançada…', fn: () => ao.show() },
-    { label: 'Automape…', fn: () => automape.open() }, '-',
+    { label: 'Automape… · em desenvolvimento', fn: () => automape.open() }, '-',
     { label: 'Identificar telas', fn: () => { ao.identify(); if (!open) toast('Abra a saída para ver o nome em cada tela'); } },
     { label: 'Mostrar Test Card', check: !!state.testCard, fn: toggleTestCard },
-    { label: 'Mostrar malha do Automape (área total de projeção)', check: !!state.mesh, fn: () => setAutomapeGrid(!state.mesh) },
-    { label: 'Webcam virtual (aparece como câmera no Meet e afins)', check: !!(webcam && webcam.on), disabled: !(webcam && webcam.disponivel), fn: () => alternarWebcam() },
+    { label: 'Mostrar malha do Automape (área total de projeção)', check: !!state.mesh, fn: () => ALGODAO ? fora('Automape') : setAutomapeGrid(!state.mesh) },
+    { label: 'Webcam virtual (aparece como câmera no Meet e afins)', check: !!(webcam && webcam.on), disabled: !ALGODAO && !(webcam && webcam.disponivel), fn: () => alternarWebcam() },
     { label: 'Instantâneo da composição (PNG)', fn: () => snapshot('comp') }]; } },
   { label: 'Atalhos', items: () => [{ label: 'Editar teclado', key: 'Ctrl+Shift+K', check: keymap.on, fn: () => keymap.toggle() }, { label: 'Atalhos fixos…', fn: () => shortcutsDialog(SHORTCUTS) }, { label: 'MIDI: APC40 mkII…', fn: midiDialog }, { label: 'Usar a APC40', check: apc.enabled, fn: () => apc.setEnabled(!apc.enabled) }] },
   { label: 'Ver', items: () => [
-    { label: 'Laser', fn: () => laser.show() },
+    { label: 'Laser · em desenvolvimento', fn: () => laser.show() },
     { label: 'Saída avançada', fn: () => ao.show() }, '-',
     { label: 'FPS e estatísticas', check: !$('fpsBox').hidden, fn: () => { $('fpsBox').hidden = !$('fpsBox').hidden; } }, '-',
     { label: 'BPM', check: !$('bpmBar').hidden, fn: () => { $('bpmBar').hidden = !$('bpmBar').hidden; } },
@@ -2046,8 +2104,44 @@ const menuDefs = () => [
     ...[['files', 'Arquivos'], ['comps', 'Composições'], ['fx', 'Efeitos'], ['src', 'Fontes'], ['rec', 'Gravar']].map(([t, n]) => ({ label: n, check: browser.tab === t, fn: () => browser.setTab(t) }))] },
 ];
 const menubar = new Menubar($('menubar'), menuDefs);
+if (ALGODAO) { document.body.classList.add('algodao'); const selo = el('span', 'algoSelo', 'Algodão-doce'); selo.dataset.help = 'Algodão-doce|O OpenLuz leve, para PC fraco com os 2 projetores: até 4 camadas, só efeitos leves, sem Prévia, sem IA, laser, Automape, conector, webcam virtual e APC40. Para voltar: OpenLuz › Reabrir no modo normal.'; $('menubar').after(selo); }
 // ✎ Editar texto (plano 09-01): Aplicar troca o texto do clipe de uma vez (um Ctrl+Z volta tudo)
 const textEditor = new EditorTexto({ clock: () => state.bpm, aplicar: (c, t) => { markUndo(); c.text = t; C.renderText(c); render(); } });
+// T Texto e ◉ Câmera na barra (18-03, maquete do 18-01): clique põe na 1ª casa vazia da camada selecionada, já no ar;
+// arrastar o botão até uma casa põe nela. O Texto abre o ✎ Editar texto; a Câmera pergunta qual (câmeras do PC e o celular).
+function casaVazia(li) { const L = state.layers[li]; if (!L || L._algoFora) return -1; for (let c = 0; c < COLS; c++) if (!L.clips[c]) return c; return -1; }
+async function botaoTexto(li, col) {
+  markUndo(); const c = putText(li, col, null, 'cartaz'); trigger(li, col); render();
+  try { await textEditor.abrir(c); } catch (e) { toast('Editor de texto: ' + e.message); }
+}
+async function botaoCamera(li, col) {
+  let cams = []; try { cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch { }
+  const poe = async (cam) => { try { markUndo(); if (cam) await putCamera(li, col, cam); else await putPhone(li, col); if (state.layers[li].clips[col]) { trigger(li, col); state.sel = { l: li, c: col }; panels.tab = 'clip'; render(); } } catch (e) { toast('Câmera: ' + (e.message || e)); } };
+  let dlg = null; const fechar = () => dlg && dlg.close();
+  dlg = openDialog({ title: '◉ Câmera', width: 420, cls: 'camDlg',
+    build: (body) => { body.appendChild(el('p', 'dtext', 'Qual câmera vai para a ' + state.layers[li].name + ', casa ' + (col + 1) + '?'));
+      const lista = el('div', 'camEscolha');
+      cams.forEach((d, i) => { const b = el('button', '', d.label || ('Câmera ' + (i + 1))); b.type = 'button'; b.onclick = () => { fechar(); poe({ id: d.deviceId, label: d.label || ('Câmera ' + (i + 1)) }); }; lista.appendChild(b); });
+      if (D && D.phone) { const b = el('button', '', 'Celular (câmera)…'); b.type = 'button'; b.onclick = () => { fechar(); poe(null); }; lista.appendChild(b); }
+      if (!lista.children.length) lista.appendChild(el('p', 'dtext', 'Nenhuma câmera encontrada.'));
+      body.appendChild(lista); },
+    buttons: [{ label: 'Cancelar' }] });
+}
+function botaoQuePoe(bt, rotulo, poe, nome) {
+  let arr = null; const fant = el('div', 'poeFantasma', rotulo); fant.hidden = true; document.body.appendChild(fant);
+  const alvo = (e) => { const a = document.elementFromPoint(e.clientX, e.clientY); return a && a.closest ? a.closest('#grid .cell') : null; };
+  const limpa = () => { for (const x of document.querySelectorAll('#grid .cell.poeAlvo')) x.classList.remove('poeAlvo'); };
+  bt.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; arr = { x: e.clientX, y: e.clientY, mexeu: false }; bt.setPointerCapture(e.pointerId); });
+  bt.addEventListener('pointermove', (e) => { if (!arr) return; if (!arr.mexeu && Math.hypot(e.clientX - arr.x, e.clientY - arr.y) > 5) arr.mexeu = true;
+    if (arr.mexeu) { fant.hidden = false; fant.style.left = e.clientX + 10 + 'px'; fant.style.top = e.clientY + 10 + 'px'; limpa(); const a = alvo(e); if (a) a.classList.add('poeAlvo'); } });
+  const fim = (e, vale) => { if (!arr) return; const m = arr.mexeu; arr = null; fant.hidden = true; limpa(); if (!vale) return;
+    if (m) { const a = alvo(e); if (!a) return; const li = +a.dataset.layer, col = +a.dataset.col; if (state.layers[li] && state.layers[li]._algoFora) { toast('Esta camada não aparece no Algodão-doce (limite de ' + ALGO_CAMADAS + ' camadas).', 4000); return; } poe(li, col); return; }
+    const li = Math.max(0, Math.min(state.selLayer || 0, state.layers.length - 1)), col = casaVazia(li);
+    if (col < 0) { toast('A ' + state.layers[li].name + ' não tem casa vazia: arraste ' + nome + ' para cima de uma casa, ou escolha outra camada clicando no nome dela.', 4500); return; }
+    poe(li, col); };
+  bt.addEventListener('pointerup', (e) => fim(e, true)); bt.addEventListener('pointercancel', (e) => fim(e, false));
+}
+botaoQuePoe($('btnTexto'), 'T texto', botaoTexto, 'o Texto'); botaoQuePoe($('btnCam'), '◉ câmera', botaoCamera, 'a Câmera');
 const SHORTCUTS = [
   { combo: 'Ctrl+Z', keys: 'Ctrl+Z', what: 'Desfazer (a composição toda; Saída avançada, Laser e Automape desfazem o deles)', when: () => !ao.open && !laser.open, fn: undoComp },
   { combo: 'Ctrl+Y', keys: 'Ctrl+Y', what: 'Refazer', when: () => !ao.open && !laser.open, fn: redoComp },
@@ -2096,7 +2190,7 @@ function frame() {
   const now = performance.now() / 1000, dt = Math.min(0.1, now - (loop.last || now)); loop.last = now;
   advance(state.bpm, dt); tickBeat(); audio.tick(dt);
   if (state.bpm.micWanted && !audio.micAnalyser && !audio.micAsked) { audio.micAsked = true; audio.enableMic().then(ok => { if (!ok) toast(audio.err || 'Sem microfone'); }); }   // uma animação ouve o microfone (External FFT): liga uma vez
-  seg.tick(state.layers, liveClip, now); if (seg.err && seg.err !== segErrShown) { segErrShown = seg.err; toast(seg.err); }
+  segSobDemanda(now); if (!ALGODAO) seg.tick(state.layers, liveClip, now); if (seg.err && seg.err !== segErrShown) { segErrShown = seg.err; toast(seg.err); }
   if (now - (loop.apcAt || 0) > 0.2) { loop.apcAt = now; apc.refresh(); }
   for (const L of state.layers) if (L.prev && now - L.prev.t0 >= L.prev.dur) { if (L.clips[L.on] !== L.prev.clip) C.stopClip(L.prev.clip); L.prev = null; }
   // engrenagem do parâmetro: opacidade, velocidade, volume e Transform animados (camadas, clipes no ar e o clipe selecionado)
@@ -2122,7 +2216,7 @@ function frame() {
   if (now - (loop.fpsAt || 0) >= 1) { if (!$('fpsBox').hidden) $('fpsBox').textContent = loop.frames + ' fps · ' + state.layers.filter(L => L.on >= 0).length + ' no ar · ' + COLS + ' colunas'; loop.qps = loop.frames; loop.frames = 0; loop.fpsAt = now; qpsMedido(); }
   { const s = previewCell(), tn = now; for (const L of state.layers) C.tickText(liveClip(L), tn); if (s && s.clip) C.tickText(s.clip, tn); }
   { const s = previewCell(); for (const L of state.layers) C.tick3d(liveClip(L), now); if (s && s.clip) C.tick3d(s.clip, now); }
-  { const s = previewCell(), vis = new Set(state.layers.map(L => liveClip(L)).filter(Boolean)); if (s && s.clip) vis.add(s.clip); for (const c of vis) tickFace(c, now, engine, state.bpm, engine.W / engine.H); }   // Seguir rosto: pede quadros ao detector e anda o recorte   // modelo 3D: a cena anda e é desenhada uma vez por quadro   // Text Animator: valores animados chegando a cada pedaço com atraso
+  if (!ALGODAO) { const s = previewCell(), vis = new Set(state.layers.map(L => liveClip(L)).filter(Boolean)); if (s && s.clip) vis.add(s.clip); for (const c of vis) tickFace(c, now, engine, state.bpm, engine.W / engine.H); }   // Seguir rosto: pede quadros ao detector e anda o recorte   // modelo 3D: a cena anda e é desenhada uma vez por quadro   // Text Animator: valores animados chegando a cada pedaço com atraso
   // espelho do laser: o desenho do LaserCube vai para a projeção
   { const s = previewCell(); for (const L of state.layers) { const c = liveClip(L); for (const m of [c, s && s.clip]) if (m && m.kind === 'lasermirror' && m.paintedAt !== now) { m.paintedAt = now; paintScan(m.el.getContext('2d'), 1080, 1080, laser.scanNow(now), false); m.rev++; } } }
   engine.selLayerId = (state.layers[state.selLayer] || {}).id ?? null; engine.selGroupId = state.selGroup ?? null;   // fontes de slice "Camada selecionada" e "Grupo selecionado"
@@ -2152,7 +2246,7 @@ function frame() {
   try { ao.frame(); } catch (e) { loopErro(e, 'Saída avançada'); }
   // montagem dos projetores (12-25), só na Prévia desde o 12-33 (a Composição fica reta): o clipe da Prévia pelos slices, ou, com ela vazia, o que está no ar
   const pvVazia = !pc && !previewPath;
-  if (pvVazia ? (!nOut || loop.frames % 3 === 0) : pvQuadro) try { const m = montQuadro('prevScr', pvVazia || previaMontavel(pc), pvVazia); if (m) pvVazia ? montNoAr(m) : montPrevia(m, !!pc); } catch (e) { loopErro(e, 'Prévia nos projetores'); }
+  if (!ALGODAO && (pvVazia ? (!nOut || loop.frames % 3 === 0) : pvQuadro)) try { const m = montQuadro('prevScr', pvVazia || previaMontavel(pc), pvVazia); if (m) pvVazia ? montNoAr(m) : montPrevia(m, !!pc); } catch (e) { loopErro(e, 'Prévia nos projetores'); }
   // as montagens desenham telas na placa: no fim do quadro o motor volta a mostrar a composição
   if (montSujou) { montSujou = false; engine.copyTo(engine.comp.t, engine.W, engine.H); }
   tickAutopilot(now);
@@ -2173,6 +2267,7 @@ render();
 
 // Webcam virtual pela câmera do OBS: liga e desliga pelo menu OUTPUT; o que impede de ligar vira um aviso, sem mexer no resto do programa
 async function alternarWebcam() {
+  if (ALGODAO) return fora('Webcam virtual');
   if (webcam.on) { await webcam.desligar(); toast('Webcam virtual desligada'); return; }
   const r = await webcam.ligar();
   if (r.ok) { toast('Webcam virtual ligada: escolha "OBS Virtual Camera" no programa de vídeo'); return; }
@@ -2193,4 +2288,7 @@ window.projecionista = { renderProjView, putCamera, putTextoRiso, putTextoEstilo
   askClose, clipMenuItems,
   screens: () => state.screens, setScreens, openOutputs, displays: () => displays, setDisplaysTeste: (d) => { displays = d; renderProjView(); }, /* 12-22: a bateria monta arranjos de monitores */ outWins: () => state.screens.map(sc => sc.win).filter(w => w && !w.closed) };
 projPronto = true; renderProjView();
-ligaConector(window.projecionista, D);   // conector para IAs (Fase 16): as ferramentas ficam prontas; o servidor só liga se a pessoa ligar   // vista Projetores: agora ao, recorder e o laço já existem
+if (!ALGODAO) ligaConector(window.projecionista, D);   // conector para IAs (Fase 16): as ferramentas ficam prontas; o servidor só liga se a pessoa ligar   // vista Projetores: agora ao, recorder e o laço já existem
+// depois de "Reabrir no modo …": abre a composição que estava aberta
+{ let n = null; try { n = localStorage.getItem('projReabrir'); localStorage.removeItem('projReabrir'); } catch { } if (n && D) setTimeout(() => comps.open(n, false), 600); }
+if (ALGODAO) engine.foraFx = PESADOS;

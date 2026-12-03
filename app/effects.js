@@ -109,6 +109,9 @@ export const EFFECTS = [...[...BASE, ...MORE].filter(e => !NOVOS.has(e.id)), ...
 export const EFFECT_HELPERS = HELPERS;
 export const effectById = (id) => EFFECTS.find(e => e.id === id);
 // uma instância de efeito numa cadeia (clipe, camada ou composição)
+// Algodão-doce (18-02): efeitos que guardam quadros na placa (fila, rastro, quadro anterior) ou sobem um modelo de IA.
+// No modo leve não aparecem na lista, não entram por arrasto e, se a composição os tiver, o motor os pula.
+export const PESADOS = new Set(['backgroundremoval', 'bloom', 'delayrgb', 'trails', 'freeze', 'stopmotion', 'strokes', 'acuarela', 'gridcloner', 'warpspeed']);
 export function mkFx(id) { const d = effectById(id); if (!d) return null; const params = {}; for (const p of d.params) params[p.key] = p.def; return { id: d.id, params, bypass: false, anim: {}, ...(d.v ? { v: d.v } : {}) }; }
 // cópia independente de uma instância de efeito (parâmetros e animações na batida)
 export const cloneFx = (f) => { const d = effectById(f.id);

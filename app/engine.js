@@ -566,7 +566,7 @@ void main(){
   // aplica uma cadeia de efeitos a uma textura w×h; devolve a textura resultante (ou a própria).
   // key: identidade do clipe de onde vem a textura (a fila do Delay RGB recomeça quando o clipe troca)
   applyChain(tex, w, h, chain, key) {
-    const gl = this.gl, live = (chain || []).filter(f => !f.bypass && effectById(f.id));
+    const gl = this.gl, live = (chain || []).filter(f => !f.bypass && effectById(f.id) && !(this.foraFx && this.foraFx.has(f.id)));   // foraFx: Algodão-doce
     if (!live.length) return tex;
     gl.disable(gl.BLEND); gl.bindVertexArray(this.quadVao);
     let src = tex, i = 0;
@@ -641,7 +641,17 @@ void main(){
 
   // ---------- camadas ----------
   // recorte do Seguir rosto: só quando o clipe é desenhado (a Prévia com marcação pede a imagem inteira: noCropId)
-  cropOf(clip) { return clip && clip._crop && clip.id !== this.noCropId ? clip._crop : null; }
+  // 18-03: Cortar (c.corte, % de cada lado) e Espelhar (c.espelho) da câmera; o Seguir rosto, ligado, manda no recorte.
+  // Espelhado volta com m: o uSrc anda de trás para a frente no x.
+  cropOf(clip) {
+    if (!clip) return null;
+    const f = clip._crop && clip.id !== this.noCropId ? clip._crop : null, k = clip.corte, m = !!clip.espelho;
+    const corta = k && (k.l || k.r || k.t || k.b);
+    if (!f && !corta && !m) return null;
+    let r = f || { x: 0, y: 0, w: 1, h: 1 };
+    if (!f && corta) { const x = (k.l || 0) / 100, y = (k.t || 0) / 100; r = { x, y, w: Math.max(0.02, 1 - x - (k.r || 0) / 100), h: Math.max(0.02, 1 - y - (k.b || 0) / 100) }; }
+    return m ? { ...r, m: true } : r;
+  }
   fitScale(clip, W, H) {
     const k = this.cropOf(clip), ar = k ? (clip.w * k.w) / (clip.h * k.h) : clip.w / clip.h, car = W / H;
     let sx = 1, sy = 1;
@@ -661,7 +671,7 @@ void main(){
     gl.uniform1f(P.u.uOp, opacity);
     gl.uniform1f(P.u.uPre, clip && clip.kind !== 'source' ? 0 : 1);   // só a textura de um elemento (vídeo, imagem, texto) ainda tem alfa reto
     const k = this.cropOf(clip);   // a textura sobe virada (UNPACK_FLIP_Y): o y do uv cresce para cima
-    if (k) gl.uniform4f(P.u.uSrc, k.x, 1 - k.y - k.h, k.w, k.h); else gl.uniform4f(P.u.uSrc, 0, 0, 1, 1);
+    if (k) gl.uniform4f(P.u.uSrc, k.m ? k.x + k.w : k.x, 1 - k.y - k.h, k.m ? -k.w : k.w, k.h); else gl.uniform4f(P.u.uSrc, 0, 0, 1, 1);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
@@ -721,6 +731,7 @@ void main(){
     const gl = this.gl;
     // _rawOp e _rawBy: passes de fonte de slice que ignoram a opacidade ou o bypass/solo da camada (Input Opacity e Input Bypass/Solo desligados)
     const op = (this._rawOp ? 1 : (L.master ?? 1) * L.opacity) * this.busFactor(L.bus);   // M (master) × V (opacidade) da camada, como no Resolume
+    if (L._algoFora) return;   // Algodão-doce: camada além das 4
     if (!this._rawBy && (L.bypass || (this.soloL && !L.solo))) return;
     if (op <= 0) return;
     const clip = L.on >= 0 ? L.clips[L.on] : (L.ghost || null);   // ghost: o clipe de outro deck que continua no ar

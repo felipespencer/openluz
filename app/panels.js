@@ -5,7 +5,7 @@ import { FITS } from './engine.js';
 import { CAM_IMG, camCaps, camAgora, camResolucoes, camQps, camFormato, camAjusta, camZera, camTroca, camLista, camAtualizaLista, camLe } from './camera.js';
 import { VIS_ID, VIS_ESTILOS, visPedido, visValida } from './visual-ia.js';
 import { MIXER_OPTS, MIXER_OPT, mixerById, mixerColor, mixerSmooth, mixerExpo } from './mixers.js';
-import { EFFECTS, effectById, mkFx } from './effects.js';
+import { EFFECTS, effectById, mkFx, PESADOS } from './effects.js';
 import { sourceById } from './sources.js';
 import { mediaUrl, PARAMS_3D, info3d } from './clips.js';
 import { PLAY_MODES, AWAY_MODES, BEATLOOPS, autoBeats, setBeatLoop, captureNavigate, renderText, textClip, playClip, pauseClip, seekClip, setRate, applyAudio, mediaOf, rebuildAudioFx, updateAudioFx } from './clips.js';
@@ -255,7 +255,7 @@ export class Panels {
     const dz = el('div', 'dropzone', list.length ? 'Solte outro efeito aqui' : 'Solte um efeito aqui'); dz.dataset.help = 'Soltar efeito|Arraste do painel Efeitos.';
     dz.ondragover = (e) => { const d = this.ctx.drag(); if (d && d.effect) { e.preventDefault(); dz.classList.add('over'); } };
     dz.ondragleave = () => dz.classList.remove('over');
-    dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove('over'); const d = this.ctx.drag(); if (d && d.effect) { const f = mkFx(d.effect); if (f) { list.push(f); this.render(); } } };
+    dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove('over'); const d = this.ctx.drag(); if (d && d.effect) { if (window.projDesktop && window.projDesktop.algodao && PESADOS.has(d.effect)) { this.ctx.toast && this.ctx.toast('Este efeito está desligado no Algodão-doce. Para usar: OpenLuz › Reabrir no modo normal.'); return; } const f = mkFx(d.effect); if (f) { list.push(f); this.render(); } } };
     P.appendChild(dz);
   }
 
@@ -875,10 +875,17 @@ export class Panels {
     } else if (clip.kind === 'camera') {
       if (clip.phone) P.appendChild(this.prow('Câmera', '', el('span', 'pinfo', clip.name + ' · ' + clip.w + ' × ' + clip.h)));
       else this.cameraRows(P, clip);
+      // Espelhar e Cortar (18-03, nos dois modos): o motor desenha só o pedaço que fica, virado se pedir. Seguir rosto ligado manda no recorte.
+      { const H = (t) => 'Câmera · ' + t, k = clip.corte || (clip.corte = { l: 0, r: 0, t: 0, b: 0 }), mk = () => { if (this.ctx.markUndo) this.ctx.markUndo(); };
+        P.appendChild(this.phead('Espelhar e cortar', H('Vira a imagem como num espelho e corta as beiradas da câmera. A imagem que fica ocupa o lugar inteiro.')));
+        P.appendChild(this.pcheck('Espelhar', H('Vira a imagem da esquerda para a direita, como num espelho.'), !!clip.espelho, v => { mk(); clip.espelho = v; this.render(); }, clip.espelho ? 'espelhado' : 'desligado'));
+        for (const [key, nome] of [['l', 'Cortar esquerda'], ['r', 'Cortar direita'], ['t', 'Cortar em cima'], ['b', 'Cortar embaixo']])
+          P.appendChild(this.pnum(nome, H(nome + ': quanto sai dessa beirada, em %. Duplo clique volta a 0.' + (clip.face && clip.face.on ? ' Com o Seguir rosto ligado, o recorte é o dele.' : '')), k[key] || 0, { min: 0, max: 50, step: 1, unit: ' %', bar: true, reset: 0 }, v => { k[key] = v; }));
+      }
       // Seguir rosto (11-01): acha o rosto no próprio PC e recorta a imagem em volta dele, acompanhando a pessoa
       const f = clip.face || (clip.face = faceDefaults()), H = (t) => 'Seguir rosto · ' + t;
       P.appendChild(this.phead('Seguir rosto', H('Acha o rosto na imagem da câmera, aqui no PC e sem internet, e recorta em volta dele como um cinegrafista. Não sabe de quem é o rosto e não guarda nada.')));
-      P.appendChild(this.pcheck('Seguir rosto', H('Liga o recorte que acompanha o rosto. Desligado, a câmera fica inteira, como sempre.'), !!f.on, v => { f.on = v; this.render(); }, f.on ? 'ligado' : 'desligado'));
+      P.appendChild(this.pcheck('Seguir rosto', H('Liga o recorte que acompanha o rosto. Desligado, a câmera fica inteira, como sempre.'), !!f.on, v => { if (window.projDesktop && window.projDesktop.algodao) { if (this.ctx.toast) this.ctx.toast('“Seguir rosto” está desligado no Algodão-doce. Para usar: OpenLuz › Reabrir no modo normal.'); this.render(); return; } f.on = v; this.render(); }, window.projDesktop && window.projDesktop.algodao ? 'desligado no Algodão-doce' : f.on ? 'ligado' : 'desligado'));
       if (f.on) {
         for (const p of PARAMS_FACE) this.paramRows(P, f, p, H(p.label + '|' + p.help));
         const st = faceStats, n = (clip._faces || []).length;

@@ -702,3 +702,14 @@ input[type=range].sa{ height:14px; } input[type=range].sa::-webkit-slider-runnab
 /* aviso da atualização (13-06): num canto, sem cobrir a grade nem a saída */
 #updAviso{ position:fixed; right:12px; bottom:12px; z-index:50; display:flex; gap:8px; align-items:center; padding:8px 10px; background:#0b0b0d; border:1px solid var(--accent, #4fd1c5); border-radius:6px; font-size:12px; box-shadow:0 2px 10px #0008; }
 #updAviso button.x{ background:none; border:0; color:var(--dim, #999); font-size:16px; cursor:pointer; padding:0 2px; }
+/* Algodão-doce (18-02): selo na barra, camadas além das 4 apagadas, Prévia desligada, lista do que fica de fora */
+.algoSelo{ align-self:center; margin:0 8px; padding:1px 8px; border-radius:9px; background:linear-gradient(90deg,#f4a6c8,#b8e0f6); color:#2a1030; font-weight:600; font-size:11px; white-space:nowrap; }
+.algoFora{ opacity:.35; } .algoFora .nm::after{ content:' · fora no Algodão-doce'; color:#f4a6c8; font-size:10px; }
+#prevScr .algoPrevia{ padding:12px; line-height:1.4; text-align:center; }
+.algoLista{ margin:6px 0 4px 18px; padding:0; color:#c8c8cc; } .algoLista li{ margin:3px 0; }
+/* T Texto e ◉ Câmera (18-03): botões que põem clipe por clique ou arrasto */
+#top button.poe{ border-color:#f4a6c8; } .poeFantasma{ position:fixed; z-index:60; pointer-events:none; padding:2px 8px; border-radius:3px; background:#2b2230; border:1px solid #f4a6c8; color:#eee; font-size:11px; }
+#grid .cell.poeAlvo{ outline:2px solid #f4a6c8; outline-offset:-2px; }
+.camEscolha{ display:flex; flex-direction:column; gap:6px; margin-top:8px; } .camEscolha button{ text-align:left; padding:6px 10px; }
+body.algodao #btnLaser{ opacity:.35; text-decoration:line-through; }
+.devTag{ margin-left:6px; padding:0 5px; border-radius:7px; background:#5a4a1c; color:#f3d27a; font-size:9px; font-weight:600; letter-spacing:.02em; vertical-align:middle; }

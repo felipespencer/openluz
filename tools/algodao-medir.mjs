@@ -30,6 +30,10 @@ const semTexto = PARTES.algodao.mods.filter(m => m !== 'text-editor.js');
 PARTES['algodao-texto'] = { mods: semTexto, semOrt: true };
 PARTES['algodao-cam'] = { mods: semTexto, semOrt: true, cam: true };
 PARTES['algodao-cam-rosto'] = { mods: semTexto.filter(m => m !== 'face.js'), semOrt: true, cam: true, rosto: true };
+// 18-02: o programa de verdade, sem trocar módulo nenhum: normal (o recorte não sobe mais na abertura) e o modo --algodao
+PARTES['real-normal'] = { mods: [] };
+PARTES['real-algodao'] = { mods: [], args: ['--algodao'] };
+PARTES['real-algodao-cam'] = { mods: [], args: ['--algodao'], cam: true };
 const ORDEM = ['vazio', 'normal', ...Object.keys(PARTES)];
 const SIT = (process.env.SIT || ORDEM.join(',')).split(',');
 
@@ -55,6 +59,8 @@ const VAZIO_SRC = (e) => `// módulo trocado por vazio (medição do Algodão-do
 function prepara(sit) {
   // volta a cópia ao original e troca só as partes desta situação
   for (const f of fs.readdirSync(path.join(PROJ, 'app'))) if (f.endsWith('.js')) fs.copyFileSync(path.join(PROJ, 'app', f), path.join(COPIA, 'app', f));
+  for (const f of fs.readdirSync(PROJ)) if (/\.js$/.test(f)) fs.copyFileSync(path.join(PROJ, f), path.join(COPIA, f));   // main.js e os da raiz também (18-02)
+  fs.copyFileSync(path.join(PROJ, 'app/style.css'), path.join(COPIA, 'app/style.css'));
   fs.copyFileSync(path.join(PROJ, 'app/index.html'), path.join(COPIA, 'app/index.html'));
   const p = PARTES[sit]; if (!p) return;
   for (const m of p.mods) fs.writeFileSync(path.join(COPIA, 'app', m), VAZIO_SRC(nomesExportados(fs.readFileSync(path.join(PROJ, 'app', m), 'utf8'))));
@@ -87,7 +93,7 @@ async function roda(sit) {
   const dir = sit === 'vazio' ? VAZIO : COPIA; if (sit !== 'vazio') prepara(sit);
   fs.rmSync(UD, { recursive: true, force: true }); fs.mkdirSync(UD, { recursive: true }); fs.writeFileSync(path.join(UD, '.migrado-de-openlume'), '');
   const t0 = Date.now();
-  const app = spawn(EXE, [dir, `--remote-debugging-port=${PORT}`], { cwd: dir, env: { ...process.env, PROJ_USERDATA: UD }, stdio: 'ignore' });
+  const app = spawn(EXE, [dir, `--remote-debugging-port=${PORT}`, ...((PARTES[sit] || {}).args || [])], { cwd: dir, env: { ...process.env, PROJ_USERDATA: UD }, stdio: 'ignore' });
   const mata = () => { try { execFileSync('taskkill', ['/PID', String(app.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { } };
   try {
     let pg; for (let i = 0; i < 120 && !pg; i++) { await wait(250); try { pg = (await paginas()).find(p => p.title === 'OpenLuz'); } catch { } }

@@ -2,7 +2,7 @@
 // Fontes · Gravar, com a caixa de ajuda embaixo.
 import { el, ICON } from './panel.js';
 import { confirmBox } from './menus.js';
-import { EFFECTS } from './effects.js';
+import { EFFECTS, PESADOS } from './effects.js';
 import { AUDIO_FX } from './audio.js';
 import { SOURCES } from './sources.js';
 import { isVideoName, isImageName, is3dName, mediaUrl } from './clips.js';
@@ -115,7 +115,8 @@ export class Browser {
     this.searchBox(P, 'Buscar|Filtra os efeitos pelo nome.');
     const list = el('div', 'flist'); P.appendChild(list);
     list.appendChild(el('div', 'grp', 'EFEITOS DE VÍDEO'));
-    const items = [...EFFECTS].sort((a, b) => (this.favFx.includes(b.id) - this.favFx.includes(a.id)) || a.name.localeCompare(b.name));
+    const algodao = !!(window.projDesktop && window.projDesktop.algodao);
+    const items = [...EFFECTS].filter(e => !(algodao && PESADOS.has(e.id))).sort((a, b) => (this.favFx.includes(b.id) - this.favFx.includes(a.id)) || a.name.localeCompare(b.name));
     for (const e of items) {
       if (!this.match(e.name)) continue;
       const r = el('div', 'item fx'); r.draggable = true; r.dataset.help = e.name + '|' + e.desc + ' Arraste para um clipe, camada ou composição; duplo clique põe no clipe selecionado.';
@@ -126,6 +127,7 @@ export class Browser {
       r.ondblclick = () => this.c.addEffectToSelection(e.id);
       list.appendChild(r);
     }
+    if (algodao) list.appendChild(el('div', 'vazio', 'No Algodão-doce ficam só os efeitos leves. Os que guardam quadros (Trails, Delay RGB, Bloom, Background Removal e outros) voltam no modo normal.'));
     list.appendChild(el('div', 'grp', 'EFEITOS DE ÁUDIO'));
     for (const e of AUDIO_FX) {
       if (!this.match(e.name)) continue;

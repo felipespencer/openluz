@@ -509,5 +509,108 @@
   "no_ar": "0,0,0 telas proj,proj",
   "excecoes": [],
   "em": "2026-12-03T13:29:19.049Z"
+ },
+ "real-normal": {
+  "sit": "real-normal",
+  "abrir_ms": 3409,
+  "ocioso": {
+   "mb": 665,
+   "n": 7
+  },
+  "saidas": 2,
+  "motor_qps": 30,
+  "controle": {
+   "qps": 60,
+   "pior": 17
+  },
+  "saidas_qps": [
+   {
+    "qps": 60,
+    "pior": 17
+   },
+   {
+    "qps": 60,
+    "pior": 17
+   }
+  ],
+  "cpu_pct_1nucleo": 61.7,
+  "privada_mb": 764,
+  "trabalho": {
+   "mb": 799,
+   "n": 7
+  },
+  "heap_js_mb": 8,
+  "no_ar": "0,0,-1 telas proj,proj",
+  "excecoes": [],
+  "em": "2026-12-03T17:17:31.782Z"
+ },
+ "real-algodao": {
+  "sit": "real-algodao",
+  "abrir_ms": 3512,
+  "ocioso": {
+   "mb": 659,
+   "n": 7
+  },
+  "saidas": 2,
+  "motor_qps": 30,
+  "controle": {
+   "qps": 60,
+   "pior": 17
+  },
+  "saidas_qps": [
+   {
+    "qps": 60,
+    "pior": 17
+   },
+   {
+    "qps": 60,
+    "pior": 17
+   }
+  ],
+  "cpu_pct_1nucleo": 61.9,
+  "privada_mb": 761,
+  "trabalho": {
+   "mb": 766,
+   "n": 7
+  },
+  "heap_js_mb": 8,
+  "no_ar": "0,0,-1 telas proj,proj",
+  "excecoes": [],
+  "em": "2026-12-03T17:18:24.632Z"
+ },
+ "real-algodao-cam": {
+  "sit": "real-algodao-cam",
+  "abrir_ms": 3642,
+  "ocioso": {
+   "mb": 659,
+   "n": 7
+  },
+  "camera": "camera S21 Ultra de Felipe (Câmera Virtual do Windows) (stream ok)",
+  "saidas": 2,
+  "motor_qps": 30,
+  "controle": {
+   "qps": 60,
+   "pior": 17
+  },
+  "saidas_qps": [
+   {
+    "qps": 60,
+    "pior": 17
+   },
+   {
+    "qps": 60,
+    "pior": 17
+   }
+  ],
+  "cpu_pct_1nucleo": 43.8,
+  "privada_mb": 723,
+  "trabalho": {
+   "mb": 753,
+   "n": 7
+  },
+  "heap_js_mb": 8,
+  "no_ar": "0,0,0 telas proj,proj",
+  "excecoes": [],
+  "em": "2026-12-03T17:19:19.459Z"
  }
 }

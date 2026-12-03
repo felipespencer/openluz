@@ -302,7 +302,7 @@ export function cloneClip(c) {
   if (c.kind === 'camera' || c.kind === 'capture') { const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = c.stream; v.play().catch(() => { }); n.el = v; if (c.cap) { n.cap = { ...c.cap }; if (c.cap.key) webUse.set(c.cap.key, (webUse.get(c.cap.key) || 0) + 1); } }
   if (c.kind === 'lasermirror') { n.el = document.createElement('canvas'); n.el.width = n.el.height = 1080; }
   if (c.kind === 'model3d') { n.params = { ...c.params }; n.m3 = null; n.el = document.createElement('canvas'); n.el.width = M3.W; n.el.height = M3.H; M3.carregar(c.path).then(l => M3.montar(n, l)).catch(() => { }); }   // cada casa tem a sua cena
-  if (c.kind === 'camera') { n.deviceId = c.deviceId; n.camLabel = c.camLabel; n.cam = c.cam ? JSON.parse(JSON.stringify(c.cam)) : null; n.camDef = c.camDef; if (n.el) n.el.addEventListener('resize', () => camLe(n)); n.face = c.face ? faceSerial(c.face) : faceDefaults(); n._crop = n._cropPx = n._fx = n._faces = n._seguido = n._faceRd = null; n._faceBusy = false; }   // a cópia segue o rosto sozinha
+  if (c.kind === 'camera') { n.deviceId = c.deviceId; n.camLabel = c.camLabel; n.cam = c.cam ? JSON.parse(JSON.stringify(c.cam)) : null; n.camDef = c.camDef; if (n.el) n.el.addEventListener('resize', () => camLe(n)); n.espelho = !!c.espelho; n.corte = c.corte ? { ...c.corte } : null; n.face = c.face ? faceSerial(c.face) : faceDefaults(); n._crop = n._cropPx = n._fx = n._faces = n._seguido = n._faceRd = null; n._faceBusy = false; }   // a cópia segue o rosto sozinha
   n.ap = { ...c.ap }; n.panim = JSON.parse(JSON.stringify(c.panim || {})); n.afx = (c.afx || []).map(f => ({ ...f, params: { ...f.params } })); n.srcNode = n.gainNode = n.panNode = null; n.afxNodes = [];
   return n;
 }
@@ -389,7 +389,7 @@ export function serializeClip(c) {
   if (c.kind === 'text') o.text = c.text;
   if (c.kind === 'model3d') { o.path = c.path; o.params = c.params; }
   if (c.iagen) o.iagen = { ...c.iagen, gerando: false, erro: '' };   // ✦ IA generativa: o pedido e as versões vão junto
-  if (c.kind === 'camera') { o.deviceId = c.deviceId; o.face = faceSerial(c.face); if (c.cam && !c.phone) o.cam = JSON.parse(JSON.stringify(c.cam)); }
+  if (c.kind === 'camera') { o.deviceId = c.deviceId; o.face = faceSerial(c.face); if (c.espelho) o.espelho = true; if (c.corte && (c.corte.l || c.corte.r || c.corte.t || c.corte.b)) o.corte = { ...c.corte }; if (c.cam && !c.phone) o.cam = JSON.parse(JSON.stringify(c.cam)); }
   if (c.kind === 'capture') o.cap = { srcName: c.cap.srcName, url: c.cap.url, w: c.cap.w, h: c.cap.h, youtube: c.cap.youtube || undefined };
   if (c.kind === 'laser') o.laserId = c.laserId;
   return o;
@@ -403,7 +403,7 @@ export async function deserializeClip(o, ctx) {
     else if (o.kind === 'source') c = sourceClip(o.source);
     else if (o.kind === 'model3d') { if (!o.path) return null; c = await model3dClip(o.path, o.name); }
     else if (o.kind === 'text') c = textClip(null, ehCartaz(o.text) ? 'cartaz' : !!(o.text && o.text.animator), o.text || {});
-    else if (o.kind === 'camera') { c = await cameraClip(o.deviceId, o.name, o.cam); if (c && o.face) c.face = { ...faceDefaults(), ...faceSerial(o.face), params: { ...faceDefaults().params, ...(o.face.params || {}) } }; }
+    else if (o.kind === 'camera') { c = await cameraClip(o.deviceId, o.name, o.cam); if (c) { c.espelho = !!o.espelho; c.corte = o.corte ? { ...o.corte } : null; } if (c && o.face) c.face = { ...faceDefaults(), ...faceSerial(o.face), params: { ...faceDefaults().params, ...(o.face.params || {}) } }; }
     else if (o.kind === 'capture') {
       let url = o.cap && o.cap.url, yt = o.cap && o.cap.youtube;
       if (yt) { const D = window.projDesktop; const port = D && D.localPort ? await D.localPort() : 0; url = 'http://127.0.0.1:' + port + '/yt.html?v=' + yt; }   // a porta do servidor local muda a cada abertura
@@ -419,6 +419,7 @@ export async function deserializeClip(o, ctx) {
 export function applyClipProps(c, o) {
   if (o.kind === 'source' && c.params) { if (o.vis && c.source === VIS_ID) c.vis = { ...VIS_INICIAL(), ...JSON.parse(JSON.stringify(o.vis)), status: '', erro: '' }; Object.assign(c.params, o.params || {}); }
   if (o.kind === 'model3d' && c.params) Object.assign(c.params, o.params || {});
+  if (o.kind === 'camera' && c.kind === 'camera') { c.espelho = !!o.espelho; c.corte = o.corte ? { ...o.corte } : null; }   // Ctrl+Z do Espelhar/Cortar
   if (o.kind === 'camera' && c.kind === 'camera' && o.face) { const d = faceDefaults(); c.face = { on: !!o.face.on, params: { ...d.params, ...(o.face.params || {}) }, panim: JSON.parse(JSON.stringify(o.face.panim || {})) }; }   // Ctrl+Z do Seguir rosto
   if (o.kind === 'text' && c.text) { c.text = ehCartaz(o.text) ? JSON.parse(JSON.stringify(o.text)) : migrateText({ ...(o.text || {}) }); c.animHist = null; renderText(c); }
   c.name = o.name || c.name; c.fit = o.fit || c.fit; c.speed = o.speed || 1; c.panim = JSON.parse(JSON.stringify(o.panim || {})); c.afx = (o.afx || []).map(f => ({ ...f, params: { ...f.params } })); c.fx = (o.fx || []).map(f => cloneFx(f)); c.transform = Object.assign(IDENT_TR(), o.transform || {}); c.ap = Object.assign({ mode: 'layer', l: 0, c: 0, dur: 'clip', secs: 5 }, o.ap || {});
