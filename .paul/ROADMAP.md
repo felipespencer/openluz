@@ -82,6 +82,7 @@ Marco v0.3 (fases carregadas do v0.2; 7, 8 e 11 fechadas no v0.2):
 | 14 | Saída 3D | 0/1 | 14-01 no checkpoint (maquete e cinco perguntas) | - |
 | 17 | OpenLuz Lízu | 3/3 | Complete | 2026-12-03 |
 | 18 | Algodão-doce (modo super leve, 2 projetores) | 4/4 | 18-01 a 18-04 fechados em 2026-12-03 | - |
+| 19 | Democracia (banco de imagens que todos recebem) | 1/2 | 19-01 maquete aprovada em 2026-12-03; 19-02 construir | - |
 
 ## Phase Details
 
