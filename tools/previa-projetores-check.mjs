@@ -1,4 +1,4 @@
-// Composição e Prévia com os projetores montados (plano 12-25), com cliques de verdade (CDP Input).
+// Composição reta e Prévia com os projetores montados (planos 12-25 e 12-33), com cliques de verdade (CDP Input).
 // Programa recém-aberto: node tools/compare/abre-dev.mjs 9333.   Uso: node tools/previa-projetores-check.mjs [foto.png]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,17 +31,16 @@ try {
     a.w = b.w = 1920; a.h = b.h = 640; a.items[0] = M.mkSlice('s', { x: 0, y: 0, w: 1920, h: 640 }, { x: 0, y: 0, w: 1920, h: 640 }); b.items[0] = M.mkSlice('s', { x: 0, y: 440, w: 1920, h: 640 }, { x: 0, y: 0, w: 1920, h: 640 });
     P.setScreens([a, b]); P.trigger(li, 1); P.render(); await W(1200); return li;`);
   const q = await ev(`return { velho: !!document.querySelector('#projView'), comp: document.querySelector('#outScr').getBoundingClientRect().y, prev: document.querySelector('#prevScr').getBoundingClientRect().y,
-    div: !!document.querySelector('#splitPrev'), nomes: [...document.querySelectorAll('.mtela button')].map(b => b.textContent), lista: !!document.querySelector('#scrList select.dev') };`);
+    div: !!document.querySelector('#splitPrev'), nomes: [...document.querySelectorAll('.mtela button')].map(b => b.textContent), lista: !!document.querySelector('#scrList select.dev'), compMont: document.querySelector('#outScr').classList.contains('montado') };`);
   confere('o quadro Projetores não existe mais', !q.velho);
   confere('Composição em cima, Prévia embaixo, com a divisória e a lista de telas', q.comp < q.prev && q.div && q.lista);
-  confere('os dois quadros mostram as duas telas montadas', q.nomes.length === 4 && q.nomes.filter(n => /prévia/.test(n)).length === 2, q.nomes.join(', '));
-  const pos = await ev(`return [...document.querySelectorAll('#outScr .mtela')].map(e => [e.style.left, e.style.top, e.style.width, e.style.height].map(v => Math.round(parseFloat(v))).join(' '));`);
+  confere('só a Prévia mostra as telas montadas; vazia, mostra o que está no ar', q.nomes.length === 2 && q.nomes.every(n => /no ar|fechada/.test(n)) && !q.compMont, q.nomes.join(', '));
+  const pos = await ev(`return [...document.querySelectorAll('#prevScr .mtela')].map(e => [e.style.left, e.style.top, e.style.width, e.style.height].map(v => Math.round(parseFloat(v))).join(' '));`);
   confere('uma tela em cima da outra, com a sobreposição', pos[0] === '0 0 100 59' && pos[1] === '0 41 100 59', pos.join(' | '));
-  // fora da sobreposição, a montagem é a mesma imagem da composição (as telas pegam 1:1)
-  const comp = await ev(`${PIX} const m = document.querySelector('#outScr > canvas'); const d = []; for (const fy of [0.15, 0.3, 0.7, 0.85]) for (const fx of [0.1, 0.35, 0.6, 0.9]) d.push(dif(pix(mont('outScr'), fx, fy), pix(m, fx, fy))); return d.reduce((a, b) => a + b) / d.length;`);
-  confere('a Composição montada é a imagem que sai nas telas', comp <= 4, 'diferença média ' + comp.toFixed(2));
-  const antes = await ev(`${PIX} return [pix(S.screens[0].cv || mont('outScr'), 0.3, 0.3), pix(mont('prevScr'), 0.3, 0.3)];`);
-  confere('sem clipe escolhido a Prévia fica preta', antes[1].every(v => v < 6), antes[1].join(','));
+  // fora da sobreposição, a Prévia vazia (o ar montado) é a mesma imagem da Composição reta (as telas pegam 1:1)
+  const comp = await ev(`${PIX} const m = document.querySelector('#outScr > canvas'); const d = []; for (const fy of [0.15, 0.3, 0.7, 0.85]) for (const fx of [0.1, 0.35, 0.6, 0.9]) d.push(dif(pix(mont('prevScr'), fx, fy), pix(m, fx, fy))); return { d: d.reduce((a, b) => a + b) / d.length, vis: getComputedStyle(m).visibility };`);
+  confere('Composição reta à vista e a Prévia vazia mostra o ar montado nas telas', comp.vis === 'visible' && comp.d <= 4, 'diferença média ' + comp.d.toFixed(2));
+  const antes = await ev(`${PIX} return [pix(S.screens[0].cv, 0.3, 0.3)];`);
   // clica no nome do clipe: Prévia nas telas, sem mexer no ar
   const nm = await ev(`const c = document.querySelector('#grid .cell[data-layer="${li}"][data-col="2"] .nm'); c.scrollIntoView({ block: 'center' }); const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2];`);
   await clica(...nm); await wait(900);
@@ -49,14 +48,14 @@ try {
     const m = document.querySelector('#outScr > canvas'), r = document.querySelector('#prevScr > canvas'); const d = [], e = []; for (const fy of [0.15, 0.3, 0.7, 0.85]) for (const fx of [0.1, 0.35, 0.6, 0.9]) { d.push(dif(pix(mont('prevScr'), fx, fy), pix(r, fx, fy))); e.push(dif(pix(mont('prevScr'), fx, fy), pix(m, fx, fy))); }
     return { igual: d.reduce((a, b) => a + b) / d.length, outro: e.reduce((a, b) => a + b) / e.length, ar: S.layers[${li}].on };`);
   confere('clicar no nome mostra o clipe nas telas da Prévia', pv.igual <= 4 && pv.outro > 8, `igual ao clipe ${pv.igual.toFixed(2)}, difere do ar ${pv.outro.toFixed(2)}`);
-  const depois = await ev(`${PIX} return pix(S.screens[0].cv || mont('outScr'), 0.3, 0.3);`);
+  const depois = await ev(`${PIX} return pix(S.screens[0].cv, 0.3, 0.3);`);
   confere('e não muda nada do que está no ar', pv.ar === 1 && depois.every((v, i) => Math.abs(v - antes[0][i]) < 4), antes[0].join(',') + ' / ' + depois.join(','));
   if (process.argv[2]) { const s = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(process.argv[2], Buffer.from(s.result.data, 'base64')); }
   // projetor em pé que o Windows vê deitado: o giro é desfeito na montagem
-  const pe = await ev(`${PIX} const M = P.M, a = M.mkScreen('Pe', { w: 1920, h: 1080 }); const sl = M.mkSlice('s', { x: 656, y: 0, w: 608, h: 1080 }, { x: 420, y: -420, w: 1080, h: 1920 }); M.rotateOut(sl, 90); a.items.push(sl); P.setScreens([a]); P.render(); await W(900);
-    const m = document.querySelector('#outScr > canvas'), d = []; for (const fy of [0.15, 0.5, 0.85]) for (const fx of [0.4, 0.5, 0.6]) d.push(dif(pix(mont('outScr'), fx, fy), pix(m, fx, fy))); return d.reduce((a, b) => a + b) / d.length;`);
-  confere('projetor em pé aparece em pé, com a arte na posição certa', pe <= 5, 'diferença média ' + pe.toFixed(2));
-  await clica(...await centro('#outScr .mtela button'));
+  const pe = await ev(`${PIX} const M = P.M, a = M.mkScreen('Pe', { w: 1920, h: 1080 }); const sl = M.mkSlice('s', { x: 656, y: 0, w: 608, h: 1080 }, { x: 420, y: -420, w: 1080, h: 1920 }); M.rotateOut(sl, 90); a.items.push(sl); P.setScreens([a]); S.pv = null; P.render(); await W(900);
+    const m = document.querySelector('#outScr > canvas'), d = []; for (const fy of [0.15, 0.5, 0.85]) for (const fx of [0.4, 0.5, 0.6]) d.push(dif(pix(mont('prevScr'), fx, fy), pix(m, fx, fy))); return { d: d.reduce((a, b) => a + b) / d.length, reta: !document.querySelector('#outScr').classList.contains('montado') };`);
+  confere('projetor em pé aparece em pé na Prévia; a Composição continua reta', pe.d <= 5 && pe.reta, 'diferença média ' + pe.d.toFixed(2));
+  await clica(...await centro('#prevScr .mtela button'));
   confere('clicar no nome da tela abre a Saída avançada nela', await ev(`return P.ao.open && P.ao.curScreen().name === 'Pe';`));
   await ev(`P.ao.close ? P.ao.close() : 0; return 1;`); const c = await centro('#aoCancel'); if (c && await ev(`return P.ao.open;`)) await clica(...c);
   // sem telas: imagem inteira
@@ -78,10 +77,10 @@ try {
     P.setScreens(mon.slice(0, 2).map((d, i) => { const sc = M.mkScreen('Projetor ' + (i + 1), { device: d.id, w: d.w, h: d.h }); sc.items.push(M.mkSlice('s', { x: i * 840, y: 0, w: 1080, h: 1080 }, { x: 0, y: 0, w: d.w, h: d.h })); return sc; })); P.openOutputs(); await W(3000); return 2;`);
   if (!n) confere('preciso de dois projetores ligados para medir o ritmo', false);
   else {
-    const r = await ev(`const ctx = document.querySelector('#outScr .mont canvas').getContext('2d'); let c = 0; const o = ctx.drawImage; let preto = 0; const orig = ctx.fillRect; ctx.fillRect = function (...a) { c++; return orig.apply(this, a); };
+    const r = await ev(`S.pv = null; P.render(); const ctx = document.querySelector('#prevScr .mont canvas').getContext('2d'); let c = 0; const o = ctx.drawImage; let preto = 0; const orig = ctx.fillRect; ctx.fillRect = function (...a) { c++; return orig.apply(this, a); };
       const f0 = P.frames(); await W(5000); ctx.fillRect = orig; return { qps: (P.frames() - f0) / 5, quadro: c / 5 };`);
     confere('com as duas saídas, o motor fica em 28 qps ou mais', r.qps >= 28, r.qps.toFixed(1) + ' qps');
-    confere('a Composição montada atualiza a 20 quadros/s ou mais', r.quadro >= 20, r.quadro.toFixed(1) + ' por segundo');
+    confere('a Prévia vazia (ar montado) atualiza a 8 quadros/s ou mais', r.quadro >= 8, r.quadro.toFixed(1) + ' por segundo');
     await clica(...await centro('#btnOut')); await wait(800);
   }
   confere('sem erro no console do programa', !(await ev(`return (window.__erros || []).length;`)));

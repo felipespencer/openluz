@@ -1262,7 +1262,7 @@ function montGeo(sc) {
 }
 const saidaAberta = (sc) => !!(sc.win && !sc.win.closed);
 // cria (ou acha) a montagem de um quadro e põe as molduras com o nome de cada tela; null = quadro sem montagem
-function montQuadro(id, ligada) {
+function montQuadro(id, ligada, noAr) {
   const scr = $(id), S = state.settings;
   const pecas = ligada && projPronto ? state.screens.filter(sc => sc.enabled).map(sc => ({ sc, g: montGeo(sc) })).filter(p => p.g) : [];
   let m = monts[id];
@@ -1270,7 +1270,7 @@ function montQuadro(id, ligada) {
   if (m.d.parentNode !== scr) scr.appendChild(m.d);   // a Prévia esvazia o quadro quando troca de clipe
   m.d.hidden = !pecas.length; scr.classList.toggle('montado', !!pecas.length);
   if (!pecas.length) return null;
-  const nome = (sc) => sc.name + ' · ' + (id === 'prevScr' ? 'prévia' : saidaAberta(sc) ? 'no ar' : 'fechada');
+  const nome = (sc) => sc.name + ' · ' + (id === 'prevScr' && !noAr ? 'prévia' : saidaAberta(sc) ? 'no ar' : 'fechada');
   const key = S.w + 'x' + S.h + '|' + pecas.map(p => [p.sc.uid, nome(p.sc), p.g.x, p.g.y, p.g.w, p.g.h].join(':')).join('|');
   if (key !== m.key) {
     m.key = key; while (m.d.children.length > 1) m.d.lastChild.remove();
@@ -1298,9 +1298,8 @@ function montPinta(m, desenhar) {
     ctx.drawImage(q[0], q[1], q[2], q[3], q[4], -dw / 2, -dh / 2, dw, dh); ctx.restore();
   }
 }
-// Composição: o canvas de cada tela; a que não está sendo desenhada pelo laço (saída fechada) é desenhada aqui
-function montComposicao() {
-  const m = montQuadro('outScr', true); if (!m) return;
+// Prévia vazia (12-33): o que está no ar, no canvas de cada tela; a que não está sendo desenhada pelo laço (saída fechada) é desenhada aqui
+function montNoAr(m) {
   montPinta(m, (sc) => {
     const vista = saidaAberta(sc) || (ao.open && ao.curScreen() === sc) || recorder.tela === sc;
     if (!vista) { montSujou = true; screenCanvas(sc); engine.renderScreen(sc, state.layers, state.screens); engine.blit(sc.ctx, sc.w, sc.h); }
@@ -1320,7 +1319,8 @@ function montPrevia(m, temClipe) {
 const previaMontavel = (pc) => !previewPath && !(pc && (pc.clip.kind === 'laser' || marcaNaPrevia(pc.clip)));
 function renderProjView() {
   if (!projPronto) return;
-  montQuadro('outScr', true); montQuadro('prevScr', previaMontavel(previewCell()));
+  // 12-33: a Composição fica reta (a imagem como fica na parede); a montagem deformada dos projetores fica só na Prévia
+  montQuadro('outScr', false); const vazia = !previewCell() && !previewPath; montQuadro('prevScr', vazia || previaMontavel(previewCell()), vazia);
   projAviso();
 }
 function projAviso() {
@@ -2108,9 +2108,9 @@ function frame() {
     catch (e) { loopErro(e, 'tela ' + (sc.name || sc.id)); }   // o erro de uma tela não tira as outras do ar
   }
   try { ao.frame(); } catch (e) { loopErro(e, 'Saída avançada'); }
-  // montagem dos projetores (12-25): Composição todo quadro (copia o canvas que cada tela já tem); a Prévia no ritmo do quadro dela
-  try { montComposicao(); } catch (e) { loopErro(e, 'Composição nos projetores'); }
-  if (pvQuadro) try { const m = montQuadro('prevScr', previaMontavel(pc)); if (m) montPrevia(m, !!pc); } catch (e) { loopErro(e, 'Prévia nos projetores'); }
+  // montagem dos projetores (12-25), só na Prévia desde o 12-33 (a Composição fica reta): o clipe da Prévia pelos slices, ou, com ela vazia, o que está no ar
+  const pvVazia = !pc && !previewPath;
+  if (pvVazia ? (!nOut || loop.frames % 3 === 0) : pvQuadro) try { const m = montQuadro('prevScr', pvVazia || previaMontavel(pc), pvVazia); if (m) pvVazia ? montNoAr(m) : montPrevia(m, !!pc); } catch (e) { loopErro(e, 'Prévia nos projetores'); }
   // as montagens desenham telas na placa: no fim do quadro o motor volta a mostrar a composição
   if (montSujou) { montSujou = false; engine.copyTo(engine.comp.t, engine.W, engine.H); }
   tickAutopilot(now);
