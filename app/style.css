@@ -201,6 +201,10 @@ body.gota #outScr, body.gota #prevScr{ cursor:crosshair; outline:2px dashed var(
 .mon .cap .acts{ display:flex; gap:4px; text-transform:none; letter-spacing:0; }
 .mon .cap .acts button{ height:18px; padding:0 8px; font-size:11px; }
 .mon .cap i{ font-style:normal; color:var(--ghost); letter-spacing:0; margin-left:6px; }
+/* qps medido e slider dos quadros/s na barra da Composição (12-30) */
+.mon .cap .qpsBar{ display:flex; align-items:center; gap:6px; text-transform:none; letter-spacing:0; white-space:nowrap; }
+.mon .cap .qpsBar b{ font-weight:600; color:var(--accent); min-width:44px; text-align:right; font-variant-numeric:tabular-nums; } .mon .cap .qpsBar b.aviso{ color:var(--warn); }
+.mon .cap .qpsBar input{ width:84px; } .mon .cap .qpsBar span{ min-width:36px; font-variant-numeric:tabular-nums; }
 
 /* ---------- Saída avançada, no visual do Advanced Output do Resolume ---------- */
 #ao{ --rb:#1b1b1b; --rp:#2b2b2b; --rh:#3a3a3a; --rl:#1f1f1f; --rt:#d4d4d4; --rd:#8a8a8a; --teal:#6fe6c6; --tealDark:#0f2a24; --rstage:#333;

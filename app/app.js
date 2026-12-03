@@ -1492,6 +1492,22 @@ function swapScreens(list) {
 }
 // ---------- Configurações da composição ----------
 const SIZES = [[1920, 1080, 'Full HD 1920×1080'], [1280, 720, 'HD 1280×720'], [3840, 2160, '4K UHD 3840×2160'], [1080, 1920, 'Em pé 1080×1920'], [1920, 1200, '1920×1200'], [2560, 1440, '2560×1440'], [1024, 768, '1024×768'], [3840, 1080, 'Dois Full HD lado a lado 3840×1080']];
+// ---------- qps medido e slider dos quadros/s na barra da Composição (12-30) ----------
+const QPS_PARADAS = [15, 20, 24, 25, 30, 50, 60];
+let monitorHz = 60;
+{ // taxa do monitor: mediana dos intervalos do requestAnimationFrame no começo
+  const t = []; let a = 0; const f = (n) => { if (a) t.push(n - a); a = n; if (t.length < 40) requestAnimationFrame(f); else { t.sort((x, y) => x - y); const hz = 1000 / t[20]; monitorHz = [60, 75, 90, 100, 120, 144, 165, 240].reduce((b, v) => Math.abs(v - hz) < Math.abs(b - hz) ? v : b, 60); qpsSync(); } };
+  requestAnimationFrame(f);
+}
+function qpsSync() {
+  const S = $('qpsSlider'); if (!S || !state.settings) return; const fps = state.settings.fps;
+  const max = QPS_PARADAS.filter(v => v <= monitorHz).length - 1; S.max = Math.max(0, max);
+  if (document.activeElement !== S || !S.dataset.arrasta) S.value = QPS_PARADAS.reduce((b, v, i) => Math.abs(v - fps) < Math.abs(QPS_PARADAS[b] - fps) ? i : b, 0);
+  $('qpsPedido').textContent = fps + ' qps'; qpsMedido();
+}
+function qpsMedido() { const q = loop.qps || 0, b = $('qpsAgora'); if (!b) return; b.textContent = q ? q + ' qps' : '—'; b.classList.toggle('aviso', !!q && q < state.settings.fps - 2); b.title = q ? 'O motor fez ' + q + ' quadros no último segundo' + (q < state.settings.fps - 2 ? ': este PC não está alcançando os ' + state.settings.fps + ' pedidos.' : '.') : ''; }
+$('qpsSlider').addEventListener('input', (e) => { e.target.dataset.arrasta = '1'; $('qpsPedido').textContent = QPS_PARADAS[+e.target.value] + ' qps'; });
+$('qpsSlider').addEventListener('change', (e) => { delete e.target.dataset.arrasta; const fps = QPS_PARADAS[+e.target.value]; if (fps !== state.settings.fps) { markUndo(); applySettings({ ...state.settings, fps }); } qpsSync(); });
 function applySettings(s) {
   const old = { w: engine.W, h: engine.H };
   state.settings = s = Object.assign(SETTINGS(), s);
@@ -1502,7 +1518,7 @@ function applySettings(s) {
     for (const sc of state.screens) for (const it of sc.items) if (it.in && it.in.x === 0 && it.in.y === 0 && it.in.w === old.w && it.in.h === old.h) { it.in.w = s.w; it.in.h = s.h; M.touch(it); }
     if (ao.open) ao.layout();
   }
-  $('compInfo').textContent = s.w + '×' + s.h;
+  $('compInfo').textContent = s.w + '×' + s.h; qpsSync();
   document.documentElement.style.setProperty('--comp-ar', s.w + ' / ' + s.h); document.documentElement.style.setProperty('--comp-n', (s.w / s.h).toFixed(5));   // quadros Composição e Prévia na forma da composição (12-21)
   const c = parseInt(s.bg.slice(1), 16); engine.bg = [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
   renderScreens();
@@ -1994,7 +2010,7 @@ function frame() {
   // o relógio dos quadros anda em passos de 1/fps (e não para o instante do desenho): 25 qps num monitor de 60 Hz dava 20 (12-29)
   { const p = 1 / state.settings.fps; loop.lastDraw = now - (loop.lastDraw || 0) > 2 * p ? now : (loop.lastDraw || 0) + p; } loop.frames = (loop.frames || 0) + 1;
   loop.total = (loop.total || 0) + 1;
-  if (now - (loop.fpsAt || 0) >= 1) { if (!$('fpsBox').hidden) $('fpsBox').textContent = loop.frames + ' fps · ' + state.layers.filter(L => L.on >= 0).length + ' no ar · ' + COLS + ' colunas'; loop.qps = loop.frames; loop.frames = 0; loop.fpsAt = now; }
+  if (now - (loop.fpsAt || 0) >= 1) { if (!$('fpsBox').hidden) $('fpsBox').textContent = loop.frames + ' fps · ' + state.layers.filter(L => L.on >= 0).length + ' no ar · ' + COLS + ' colunas'; loop.qps = loop.frames; loop.frames = 0; loop.fpsAt = now; qpsMedido(); }
   { const s = previewCell(), tn = now; for (const L of state.layers) C.tickText(liveClip(L), tn); if (s && s.clip) C.tickText(s.clip, tn); }
   { const s = previewCell(); for (const L of state.layers) C.tick3d(liveClip(L), now); if (s && s.clip) C.tick3d(s.clip, now); }
   { const s = previewCell(), vis = new Set(state.layers.map(L => liveClip(L)).filter(Boolean)); if (s && s.clip) vis.add(s.clip); for (const c of vis) tickFace(c, now, engine, state.bpm, engine.W / engine.H); }   // Seguir rosto: pede quadros ao detector e anda o recorte   // modelo 3D: a cena anda e é desenhada uma vez por quadro   // Text Animator: valores animados chegando a cada pedaço com atraso
