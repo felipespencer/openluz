@@ -891,10 +891,10 @@ export class Panels {
       const cols = S.layers[Math.min(ap.l, S.layers.length - 1)].clips.map((c, i) => [String(i), (i + 1) + (c ? ' · ' + c.name.slice(0, 14) : ' · vazia')]);
       P.appendChild(this.pselect('Coluna', 'Coluna de destino|Qual casa disparar.', cols, String(ap.c), v => { ap.c = +v; }));
     }
-    if (ap.mode !== 'layer') {
-      P.appendChild(this.pselect('Quando', 'Quando|No fim do clipe (vídeo) ou depois de um tempo fixo.', [['clip', 'No fim do clipe'], ['fixed', 'Tempo fixo']], ap.dur, v => { ap.dur = v; }));
-      if (ap.dur === 'fixed') P.appendChild(this.pnum('Segundos', '', ap.secs, { min: 0.2, max: 600, step: 0.5, dec: 1, unit: ' s', bar: true, reset: 5 }, v => { ap.secs = v; }));
-    }
+    // Duração e Loops, como Duration e Loops do clipe no Resolume: valem em qualquer Destino, inclusive "Como a camada"
+    P.appendChild(this.pselect('Duração', 'Duração|Quanto tempo este clipe fica antes de o Autopilot agir. "Do clipe": um vídeo fica o comprimento dele (vezes os Loops); uma imagem fica o tempo da camada. "Segundos": o tempo que você escolher, para vídeo ou imagem.', [['clip', 'Do clipe'], ['fixed', 'Segundos']], ap.dur === 'fixed' ? 'fixed' : 'clip', v => { ap.dur = v; this.render(); }));
+    if (ap.dur === 'fixed') { const r = this.pnum('Segundos', 'Segundos|Quanto tempo este clipe fica no ar antes de o Autopilot agir.', ap.secs ?? 5, { min: 0.2, max: 600, step: 0.5, dec: 1, unit: ' s', bar: true, reset: 5 }, v => { ap.secs = v; }); r.dataset.apSecs = '1'; P.appendChild(r); }
+    else if (clip.kind === 'video') P.appendChild(this.pnum('Loops', 'Loops|Quantas vezes o vídeo toca antes de o Autopilot agir.', Math.max(1, Math.round(ap.loops || 1)), { min: 1, max: 99, step: 1, reset: 1 }, v => { ap.loops = Math.round(v); }));
     // Transição do clipe (no Resolume: Layer Determined, ou duração e modo só deste clipe, usados quando ELE entra)
     const T = clip.trans || (clip.trans = { own: false, dur: 0, mode: 'alpha' });
     P.appendChild(this.phead('Transição', 'Transição do clipe|Como este clipe entra na camada. "Como a camada" usa a transição da camada; desligado, o clipe tem duração e modo próprios.'));

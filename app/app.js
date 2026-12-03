@@ -744,7 +744,10 @@ function tickAutopilot(now) {
     // o clipe pode ter o seu próprio destino; senão vale o autopilot da camada
     const cap = clip.ap && clip.ap.mode !== 'layer' ? clip.ap : null;
     const ap = cap ? { dir: cap.mode, dur: cap.dur, secs: cap.secs, loop: true } : L.autopilot;
-    const dur = ap.dur === 'fixed' ? ap.secs : ap.dur === 'beats' ? (ap.beats || 4) * 60 / effBpm(state.bpm) : (clip.kind === 'video' && clip.dur ? Math.max(0.05, ((clip.tr.out || clip.dur) - clip.tr.in)) / (clip.speed * layerSpeed(L)) : ap.secs);
+    // Duração e Loops do clipe (como Duration e Loops do clipe no Resolume): segundos próprios valem em qualquer Destino,
+    // inclusive "Como a camada"; em "Do clipe", o vídeo fica Loops voltas antes de o Autopilot agir
+    const own = clip.ap && clip.ap.dur === 'fixed';
+    const dur = own ? clip.ap.secs : ap.dur === 'fixed' ? ap.secs : ap.dur === 'beats' ? (ap.beats || 4) * 60 / effBpm(state.bpm) : (clip.kind === 'video' && clip.dur ? Math.max(0.05, ((clip.tr.out || clip.dur) - clip.tr.in)) / (clip.speed * layerSpeed(L)) * Math.max(1, Math.round((clip.ap && clip.ap.loops) || 1)) : ap.secs);
     const elapsed = now - (clip.startedAt || now);
     if (elapsed < dur && !(clip.kind === 'video' && (clip.tr.mode === 'once' || clip.tr.mode === 'onceclear') && !clip.tr.playing)) { allEnded = false; continue; }
     if (ap.dir === 'off') { if (clip.kind === 'video') { const m = clip.el || clip.player; allEnded = allEnded && (!m || !!m.ended); } continue; }   // clipe preparado não tem el: o reprodutor próprio diz se acabou
@@ -1788,6 +1791,11 @@ const withClip = (fn) => () => { const s = selectedCell(); if (!s) { toast('Sele
 const clipMenuItems = () => { const s = selectedCell(), k = s ? s.clip : null, isV = k && k.kind === 'video'; return [
     { label: 'Transporte', disabled: !isV, sub: () => PLAY_MODES.map(([v, t]) => ({ label: t, check: k.tr.mode === v, fn: () => { k.tr.mode = v; panels.render(); } })) },
     { label: 'Alvo (autopilot)', disabled: !k, sub: () => [['layer', 'Como a camada'], ['next', 'Próximo'], ['prev', 'Anterior'], ['random', 'Ao acaso'], ['stop', 'Parar']].map(([v, t]) => ({ label: t, check: k.ap && k.ap.mode === v, fn: () => { k.ap = { ...(k.ap || {}), mode: v }; panels.render(); } })) },
+    { label: 'Duração (autopilot)', disabled: !k, sub: () => [
+      { label: 'Do clipe', check: !(k.ap && k.ap.dur === 'fixed'), fn: () => { k.ap = { ...(k.ap || {}), dur: 'clip' }; panels.render(); } },
+      ...[1, 2, 3, 5, 8, 10, 15, 20, 30, 60].map(n => ({ label: n + ' s', check: !!(k.ap && k.ap.dur === 'fixed' && k.ap.secs === n), fn: () => { k.ap = { ...(k.ap || {}), dur: 'fixed', secs: n }; panels.render(); } })),
+      { label: 'Outro…', fn: () => { k.ap = { ...(k.ap || {}), dur: 'fixed' }; panels.tab = 'clip'; render(); panels.render(); const v = document.querySelector('[data-ap-secs] .val'); if (v) v.click(); } }] },
+    { label: 'Loops', disabled: !k || k.kind !== 'video' || !!(k.ap && k.ap.dur === 'fixed'), sub: () => [1, 2, 3, 4, 8, 16].map(n => ({ label: n === 1 ? '1 (toca uma vez)' : n + ' vezes', check: ((k.ap && k.ap.loops) || 1) === n, fn: () => { k.ap = { ...(k.ap || {}), loops: n }; panels.render(); } })) },
     { label: 'Estilo de disparo', disabled: !k, sub: () => [['normal', 'Normal'], ['piano', 'Piano'], ['toggle', 'Alternar']].map(([v, t]) => ({ label: t, check: k.trig === v, fn: () => { k.trig = v; panels.render(); } })) },
     { label: 'Ignorar disparo de coluna', disabled: !k, check: !!(k && k.ignoreColumn), fn: () => { k.ignoreColumn = !k.ignoreColumn; panels.render(); } },
     { label: 'Ajuste', disabled: !k, sub: () => [['contain', 'Encaixar'], ['cover', 'Preencher'], ['stretch', 'Esticar']].map(([v, t]) => ({ label: t, check: k.fit === v, fn: () => { k.fit = v; panels.render(); } })) },
