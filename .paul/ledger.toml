@@ -1287,3 +1287,17 @@ phase = 18
 plan = "18-02"
 at = "2026-12-03T15:30:00-03:00"
 note = "aprovado (\"s\")"
+
+[[entry]]
+action = "unify"
+phase = 18
+plan = "18-02"
+at = "2026-12-03T19:00:00-03:00"
+note = "aprovado (\"ok\")"
+
+[[entry]]
+action = "unify"
+phase = 18
+plan = "18-03"
+at = "2026-12-03T19:00:00-03:00"
+note = "aprovado (\"ok\")"

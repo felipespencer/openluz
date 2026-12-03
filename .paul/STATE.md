@@ -181,7 +181,7 @@ PLAN ──▶ APPLY ──▶ UNIFY
 
 Last session: 2026-12-02
 Stopped at: 12-29, 12-30, 12-31, 17-02 e 17-03 fechados e commitados (2026-12-03)
-Next action: /paul:apply do 18-02 (aprovado "s" em 2026-12-03); beta.14 publicada com a atualização automática
+Next action: 18-02 e 18-03 FECHADOS em 2026-12-03 ("ok"); próximo: beta com o atalho do Algodão-doce quando o Felipe pedir; teste no PC de 4 GB do amigo
 Resume file: .paul/phases/18-algodao-doce/18-01-SUMMARY.md
 Resume context: Resolume: API em 127.0.0.1:8080; Saída avançada Screen 1 = Spout "Arena - Screen 1". ARMADILHAS desta máquina: o Resolume congela de vez em quando (API responde, Spout some, monitor preto) — reiniciar só o Arena resolve (ele abre com o aviso "Wire integration is missing", é só Continue); clipe H.264 a 60 fps congela nele; a marca d'água do demo passa pela captura (compare.mjs já captura duas vezes); o Resolume rende a ~30 fps aqui. OpenLuz: `location.reload()` NÃO recarrega os módulos (cache do app://), é preciso reabrir o Electron; o diálogo "Projetores" abre ao iniciar (botão Pular). Clipes de teste em tools/compare/clips (rampa, alfa.png, quadA/B/C.png, andando.mp4 a 375 px/s).
 

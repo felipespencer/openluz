@@ -81,7 +81,7 @@ Marco v0.3 (fases carregadas do v0.2; 7, 8 e 11 fechadas no v0.2):
 | 13 | Porta de entrada | 4/5 | 13-01 no checkpoint (publicar a página) | - |
 | 14 | Saída 3D | 0/1 | 14-01 no checkpoint (maquete e cinco perguntas) | - |
 | 17 | OpenLuz Lízu | 3/3 | Complete | 2026-12-03 |
-| 18 | Algodão-doce (modo super leve, 2 projetores) | 1/2 | 18-01 fechado (maquete aprovada); 18-02 a planejar | - |
+| 18 | Algodão-doce (modo super leve, 2 projetores) | 3/3 | 18-01, 18-02 e 18-03 fechados em 2026-12-03 | - |
 
 ## Phase Details
 
@@ -389,7 +389,8 @@ melhor"). Absorve a ideia "OpenLuz Leve" (mínimo 4 GB de RAM). Medir antes, maq
 
 **Plans:**
 - [x] 18-01: medir cada parte com os 2 projetores, proposta Fica/Sai/Mais leve e maquete `algodao-doce-mockup.html` — aplicado em 2026-12-03 até o checkpoint (808 MB contra 1.348; o recorte ligado na abertura custa ≈550 MB); FECHADO em 2026-12-03 ("acho que tá legal"; texto e câmera ficam, ≈770 MB; Seguir rosto +365 MB fora)
-- [ ] 18-02 em diante: carregamento sob demanda, atalho --algodao, limites — só depois do aprovado
+- [x] 18-02: modo --algodao, recorte sob demanda, limites e avisos — fechado em 2026-12-03 (766 MB)
+- [x] 18-03: T Texto, ◉ Câmera, Espelhar e Cortar — fechado em 2026-12-03
 
 ## Ideias para um marco futuro
 
