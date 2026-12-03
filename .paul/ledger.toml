@@ -1260,3 +1260,30 @@ phase = 12
 plan = "12-33"
 at = "2026-12-03T13:00:00-03:00"
 note = "aprovado (\"continua\")"
+
+[[entry]]
+action = "unify"
+phase = 18
+plan = "18-01"
+at = "2026-12-03T10:47:14-03:00"
+note = "aprovado (\"acho que tá legal\")"
+
+[[entry]]
+action = "plan"
+phase = 13
+plan = "13-06"
+at = "2026-12-03T14:00:00-03:00"
+
+[[entry]]
+action = "unify"
+phase = 13
+plan = "13-06"
+at = "2026-12-03T15:30:00-03:00"
+note = "aprovado (\"s\"); 11/11"
+
+[[entry]]
+action = "plan"
+phase = 18
+plan = "18-02"
+at = "2026-12-03T15:30:00-03:00"
+note = "aprovado (\"s\")"

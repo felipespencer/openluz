@@ -18,17 +18,15 @@ phases = 7
 number = 2
 name = "Efeitos do Resolume"
 status = "in_progress"
-plans_completed = 10
+plans_completed = 11
 
 [loop]
-position = "APPLY"
-plan = "18-01"
-plan_path = "phases/18-algodao-doce/18-01-PLAN.md"
+position = "IDLE"
 
 [satellite]
 groom = true
 
 [stats]
-total_plans = 18
+total_plans = 19
 total_phases = 0
-last_activity = "2026-12-02T18:45:00-03:00"
+last_activity = "2026-12-03T10:47:14-03:00"

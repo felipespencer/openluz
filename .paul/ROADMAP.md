@@ -81,7 +81,7 @@ Marco v0.3 (fases carregadas do v0.2; 7, 8 e 11 fechadas no v0.2):
 | 13 | Porta de entrada | 4/5 | 13-01 no checkpoint (publicar a página) | - |
 | 14 | Saída 3D | 0/1 | 14-01 no checkpoint (maquete e cinco perguntas) | - |
 | 17 | OpenLuz Lízu | 3/3 | Complete | 2026-12-03 |
-| 18 | Algodão-doce (modo super leve, 2 projetores) | 0/1 | 18-01 no checkpoint (maquete) | - |
+| 18 | Algodão-doce (modo super leve, 2 projetores) | 1/2 | 18-01 fechado (maquete aprovada); 18-02 a planejar | - |
 
 ## Phase Details
 
@@ -330,6 +330,7 @@ modelo novo Fable 5.2). Primeiro só leitura; conserto depois, com as baterias r
 - [x] 13-03: COMO-USAR em dia com a Saída avançada e rascunho das notas da 0.3.0-beta.3 — fechado em 2026-11-16, só local
 - [x] 13-04: polígono no COMO-USAR e no rascunho das notas — fechado em 2026-11-16, só local
 - [x] 13-05: 0.3.0-beta.3 gerada e instalada no CAIOPRADO — fechado em 2026-11-16; publicada como pré-release em 2026-11-17
+- [x] 13-06: atualização automática pelo GitHub (procura ao abrir, baixa no fundo, instala ao fechar; menu e opção de desligar) — fechado em 2026-12-03 (11/11)
 
 ### Phase 14: Saída 3D
 
@@ -387,7 +388,7 @@ melhor"). Absorve a ideia "OpenLuz Leve" (mínimo 4 GB de RAM). Medir antes, maq
 **Depends on:** nada
 
 **Plans:**
-- [ ] 18-01: medir cada parte com os 2 projetores, proposta Fica/Sai/Mais leve e maquete `algodao-doce-mockup.html` — aplicado em 2026-12-03 até o checkpoint (808 MB contra 1.348; o recorte ligado na abertura custa ≈550 MB); esperando o aprovado
+- [x] 18-01: medir cada parte com os 2 projetores, proposta Fica/Sai/Mais leve e maquete `algodao-doce-mockup.html` — aplicado em 2026-12-03 até o checkpoint (808 MB contra 1.348; o recorte ligado na abertura custa ≈550 MB); FECHADO em 2026-12-03 ("acho que tá legal"; texto e câmera ficam, ≈770 MB; Seguir rosto +365 MB fora)
 - [ ] 18-02 em diante: carregamento sob demanda, atalho --algodao, limites — só depois do aprovado
 
 ## Ideias para um marco futuro
