@@ -752,7 +752,7 @@ function tickAutopilot(now) {
     if (elapsed < dur && !(clip.kind === 'video' && (clip.tr.mode === 'once' || clip.tr.mode === 'onceclear') && !clip.tr.playing)) { allEnded = false; continue; }
     if (ap.dir === 'off') { if (clip.kind === 'video') { const m = clip.el || clip.player; allEnded = allEnded && (!m || !!m.ended); } continue; }   // clipe preparado não tem el: o reprodutor próprio diz se acabou
     if (ap.dir === 'stop') { eject(li); continue; }
-    if (ap.dir === 'cell') { const tl = Math.min(cap.l, state.layers.length - 1); if (state.layers[tl].clips[cap.c]) { if (tl !== li) clip.startedAt = now; trigger(tl, cap.c, false, true); } else clip.startedAt = now; continue; }
+    if (ap.dir === 'cell') { const tgt = cap || ap, tl = tgt.l == null || tgt.l < 0 ? li : Math.min(tgt.l, state.layers.length - 1), tc = tgt.c || 0; if (state.layers[tl].clips[tc]) { if (tl !== li) clip.startedAt = now; trigger(tl, tc, false, true); } else clip.startedAt = now; continue; }
     const idx = L.clips.map((c, i) => c ? i : -1).filter(i => i >= 0);
     if (idx.length < 2) { clip.startedAt = now; continue; }
     let next = -1;
@@ -872,7 +872,7 @@ function render() {
     lh.onclick = () => { state.selLayer = li; state.selGroup = L.group; panels.tab = 'layer'; render(); };
     g.appendChild(lh);
     for (let c = 0; c < COLS; c++) {
-      const clip = L.clips[c], sel = state.sel && state.sel.l === li && state.sel.c === c;
+      const clip = L.clips[c], sel = (state.sel && state.sel.l === li && state.sel.c === c) || (clip && state.selMais.includes(clip));
       const cell = el('div', 'cell ' + (clip ? 'full' : 'empty') + (clip && L.on === c ? ' on' : '') + (sel ? ' sel' : '') + (state.pv && state.pv.l === li && state.pv.c === c && clip ? ' pv' : '') + (clip && clip.kind === 'laser' ? ' laser' : '') + (clip && pending.some(q => q.col === c && (q.li === li || (q.li == null && (q.onlyGroup == null || q.onlyGroup === L.group)))) ? ' wait' : ''));
       cell.dataset.layer = li; cell.dataset.col = c;
       if (clip) {
@@ -885,13 +885,15 @@ function render() {
         cell.ondragstart = (e) => { drag = { l: li, c }; e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', 'clip'); };
         cell.ondragend = () => { drag = null; };
         if (clip.kind === 'text' && clip.text && clip.text.cartaz) cell.ondblclick = (e) => { e.stopPropagation(); textEditor.abrir(clip); };   // Texto: dois cliques abrem o editor
-        cell.oncontextmenu = (e) => { e.preventDefault(); state.selLayer = li; state.sel = { l: li, c }; render(); menubar.context(clipMenuItems(), e.clientX, e.clientY); };
+        cell.oncontextmenu = (e) => { e.preventDefault(); const lista = selecionados(); if (lista.includes(clip)) { if (lista[0] !== clip) state.selMais = lista.filter(x => x !== clip); } else state.selMais = []; state.selLayer = li; state.sel = { l: li, c }; render(); menubar.context(clipMenuItems(), e.clientX, e.clientY); };
       } else {
         cell.append(el('div', 'th'), el('div', 'nm', ' '));
         cell.oncontextmenu = (e) => { e.preventDefault(); state.selLayer = li; state.sel = { l: li, c }; render(); menubar.context([{ label: 'Colar', key: 'Ctrl+V', disabled: !clipboard, fn: pasteClip }], e.clientX, e.clientY); };
       }
       // estilo de disparo: normal dispara; alternar tira do ar se já estiver; piano fica no ar só enquanto segura
       cell.onclick = (e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey) { if (clip) selClique(li, c, e.shiftKey && !e.ctrlKey); return; }   // Ctrl+clique soma/tira, Shift+clique pega a faixa (12-31); não dispara
+        state.selMais = [];
         if (clip && e.target.classList.contains('nm')) { state.selLayer = li; state.sel = { l: li, c }; state.pv = { l: li, c }; previewPath = ''; render(); return; }   // nome: seleciona e manda para a Prévia, sem mexer no que está no ar (como no Resolume)
         if (clip && clip.trig === 'piano') return;
         if (clip && clip.trig === 'toggle' && L.on === c) { eject(li); return; }
@@ -932,7 +934,7 @@ function render() {
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) return;
     const a = alvo(document.elementFromPoint(e.clientX, e.clientY)); if (!a || a.id !== d.id || typeof a.el.onclick !== 'function') return;
     esperando = a;
-    setTimeout(() => { if (esperando !== a) return; esperando = null; if (!a.el.isConnected) return; a.el.onclick({ target: a.target, currentTarget: a.el, clientX: e.clientX, clientY: e.clientY, button: 0, stopPropagation() { }, preventDefault() { } }); }, 0);
+    setTimeout(() => { if (esperando !== a) return; esperando = null; if (!a.el.isConnected) return; a.el.onclick({ target: a.target, currentTarget: a.el, clientX: e.clientX, clientY: e.clientY, button: 0, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, metaKey: e.metaKey, stopPropagation() { }, preventDefault() { } }); }, 0);
   }, true);
 })();
 // soltar na grade: arquivos do Windows, item do navegador (arquivo, fonte, efeito, laser) ou clipe de outra casa
@@ -1731,7 +1733,7 @@ async function aboutDialog() {
 }
 
 // ---------- painéis e navegador ----------
-const panels = new Panels({
+const panels = new Panels({ autopilotComeca: (li) => autopilotComeca(li), nSel: () => selecionados().length,
   state, engine, laser, toast, pegarCor, renderGrid: render, selectedClip, drag: () => drag, trigger, removeLayer, applySpeed,
   clipMenu: (x, y) => menubar.context(clipMenuItems(), x, y), menu: (items, x, y) => menubar.context(items, x, y), clearSelected: () => { const s = selectedCell(); if (s) clearCell(state.layers.indexOf(s.L), s.idx); },
   prepare: (fmt) => { const s = selectedCell(); if (s) prepareClip(state.layers.indexOf(s.L), s.idx, fmt); }, preparing: (c) => preparingNow.has(c.path) ? preparingNow.get(c.path) : null,
@@ -1739,6 +1741,11 @@ const panels = new Panels({
   selectedGroup, setLayerGroup, newGroup, removeGroup, addLayerToGroup, fadeTo, renderDecks, audio,
   iaDialog: (depois) => iaDialog(depois), editarTexto: (c) => textEditor.abrir(c), iaTrocarImagem, iaImgDialog: (depois) => iaImgDialog(depois), selectedCell, putClip, markUndo, bpm: () => state.bpm.bpm, cols: () => COLS,
 });
+// vários clipes selecionados (12-31): antes de cada desenho do painel e depois de cada mexida nele, o que mudou no principal
+// vai para os outros; a foto do principal é tirada antes da mexida (apertar, foco, tecla)
+{ const r0 = panels.render.bind(panels); panels.render = (...a) => { try { espalhaSel(); } catch (e) { logW('selecao', e.message); } return r0(...a); }; }
+for (const ev of ['pointerdown', 'focusin', 'keydown']) $('clipPan').addEventListener(ev, () => { try { espalhaSel(); } catch { } }, true);
+for (const ev of ['input', 'change', 'pointerup', 'click', 'keyup']) $('clipPan').addEventListener(ev, () => setTimeout(() => { try { espalhaSel(); } catch { } }, 0));
 // Depois de gravar: a gravação vira um clipe na primeira casa vazia da camada selecionada, como no Resolume
 async function recordingToClip(path, name, file) {
   const li = Math.min(Math.max(state.selLayer || 0, 0), state.layers.length - 1), L = state.layers[li];
@@ -1803,6 +1810,47 @@ function midiDialog() {
 const selL = () => state.layers[state.selLayer] ? state.selLayer : 0;
 const selC = () => state.selCol ?? (state.sel ? state.sel.c : 0);   // menu Coluna: a coluna selecionada pelo nome (Resolume); sem ela, a da casa selecionada
 const withClip = (fn) => () => { const s = selectedCell(); if (!s) { toast('Selecione um clipe'); return; } fn(s.clip, state.layers.indexOf(s.L), s.idx); };
+// ---------- Autopilot "Começar do: Primeiro clipe" e vários clipes selecionados (12-31) ----------
+// ligar o Autopilot com "Primeiro clipe": a camada (ou todas, na composição) vai para a primeira casa cheia da fileira
+function limparSel(l, col) { const outros = selecionados().length > 1 && state.layers[l].clips[col] === selecionados()[0] ? state.selMais.map(posDe).filter(Boolean) : []; state.selMais = []; for (const q of outros) clearCell(q.l, q.c); clearCell(l, col); }
+function autopilotComeca(li) {
+  for (const i of li == null ? state.layers.map((_, j) => j) : [li]) { const L = state.layers[i]; if (!L) continue; const c = L.clips.findIndex(Boolean); if (c >= 0) trigger(i, c, false, true); }
+  render();
+}
+// state.sel é o clipe principal (o que o painel mostra); state.selMais, os outros marcados com Ctrl/Shift+clique. Guardam o
+// próprio clipe (não a casa), então inserir/mover camadas e colunas não desalinha a seleção.
+state.selMais = [];
+const posDe = (k) => { for (let l = 0; l < state.layers.length; l++) { const c = state.layers[l].clips.indexOf(k); if (c >= 0) return { l, c }; } return null; };
+function selecionados() { const s = state.sel && state.layers[state.sel.l] && state.layers[state.sel.l].clips[state.sel.c]; state.selMais = state.selMais.filter(k => k !== s && posDe(k)); return s ? [s, ...state.selMais] : []; }
+function selClique(li, c, faixa) {
+  const k = state.layers[li].clips[c]; if (!k) return; const [p] = selecionados();
+  if (faixa && state.sel && state.sel.l === li) { for (let i = Math.min(state.sel.c, c); i <= Math.max(state.sel.c, c); i++) { const x = state.layers[li].clips[i]; if (x && x !== k && !state.selMais.includes(x)) state.selMais.push(x); } }
+  else if (k === p) { const prox = state.selMais.shift(); if (prox) state.sel = posDe(prox); render(); return; }
+  else if (state.selMais.includes(k)) { state.selMais = state.selMais.filter(x => x !== k); render(); return; }
+  else if (p) state.selMais.push(p);
+  state.selLayer = li; state.sel = { l: li, c }; render();
+}
+// o que muda no clipe principal pelo painel ou pelo botão direito é copiado para os outros selecionados: só o campo (ou o
+// pedaço do Autopilot/transição) que mudou, para não apagar o que cada um tem de diferente
+const CAMPOS_SEL = ['ap', 'speed', 'opacity', 'blend', 'fit', 'trig', 'ignoreColumn', 'trans', 'tr.mode', 'tr.dir'];
+const pegaC = (k, f) => f.startsWith('tr.') ? k.tr[f.slice(3)] : k[f];
+const poeC = (k, f, v) => { if (f.startsWith('tr.')) k.tr[f.slice(3)] = v; else k[f] = v; };
+let fotoSel = null;
+function fotoDoPrincipal() { const [p] = selecionados(); fotoSel = p ? { k: p, v: Object.fromEntries(CAMPOS_SEL.map(f => [f, JSON.stringify(pegaC(p, f) ?? null)])) } : null; }
+function espalhaSel() {
+  const lista = selecionados(), p = lista[0];
+  if (!p || !fotoSel || fotoSel.k !== p) { fotoDoPrincipal(); return; }
+  if (lista.length > 1) for (const f of CAMPOS_SEL) {
+    if (JSON.stringify(pegaC(p, f) ?? null) === fotoSel.v[f]) continue;
+    const antes = JSON.parse(fotoSel.v[f]), novo = pegaC(p, f);
+    for (const k of lista.slice(1)) {
+      if (novo && typeof novo === 'object' && !Array.isArray(novo)) { const alvo = { ...(pegaC(k, f) || {}) }; for (const sk of new Set([...Object.keys(novo), ...Object.keys(antes || {})])) if (JSON.stringify(novo[sk]) !== JSON.stringify(antes && antes[sk])) { if (novo[sk] === undefined) delete alvo[sk]; else alvo[sk] = JSON.parse(JSON.stringify(novo[sk])); } poeC(k, f, alvo); }
+      else poeC(k, f, novo);
+    }
+    if (f === 'speed') applySpeed();
+  }
+  fotoDoPrincipal();
+}
 // itens do menu Clipe da barra; o botão direito numa casa abre os mesmos itens para aquele clipe
 const clipMenuItems = () => { const s = selectedCell(), k = s ? s.clip : null, isV = k && k.kind === 'video'; return [
     { label: 'Transporte', disabled: !isV, sub: () => PLAY_MODES.map(([v, t]) => ({ label: t, check: k.tr.mode === v, fn: () => { k.tr.mode = v; panels.render(); } })) },
@@ -1823,7 +1871,7 @@ const clipMenuItems = () => { const s = selectedCell(), k = s ? s.clip : null, i
     { label: 'Copiar efeitos', disabled: !k, fn: withClip((c) => { fxClipboard = fxCopy(c.fx); toast(fxClipboard.length + ' efeito(s) copiado(s)'); }) },
     { label: 'Colar efeitos', disabled: !k || !fxClipboard, fn: withClip((c) => { c.fx.push(...fxCopy(fxClipboard)); panels.render(); }) }, '-',
     { label: 'Renomear…', disabled: !k, fn: withClip(async (c) => { const n = await askText('Renomear clipe', 'Nome', c.name); if (n) { c.name = n; render(); } }) },
-    { label: 'Limpar', key: 'Delete', disabled: !k, fn: withClip((c, l, col) => clearCell(l, col)) },
+    { label: 'Limpar', key: 'Delete', disabled: !k, fn: withClip((c, l, col) => limparSel(l, col)) },
     { label: 'Mostrar no Explorer', disabled: !k || !k.path || !D, fn: withClip((c) => D.rec.show(c.path)) },
     { label: 'Preparar (H.264 todo intra)', disabled: !isV || !k.path || k.prepared || !D, fn: withClip((c, l, col) => prepareClip(l, col, 'h264')) },
     { label: 'Instantâneo do clipe (PNG)', disabled: !k, fn: () => snapshot('clip') }]; };
@@ -1952,7 +2000,7 @@ const SHORTCUTS = [
   { combo: 'Ctrl+X', keys: 'Ctrl+X', what: 'Recortar o clipe selecionado', fn: () => copyClip(true) },
   { combo: 'Ctrl+C', keys: 'Ctrl+C', what: 'Copiar o clipe selecionado', fn: () => copyClip(false) },
   { combo: 'Ctrl+V', keys: 'Ctrl+V', what: 'Colar na casa selecionada', fn: pasteClip },
-  { combo: 'Delete', keys: 'Delete', what: 'Limpar a casa selecionada', fn: () => { const s = selectedCell(); if (s) clearCell(state.layers.indexOf(s.L), s.idx); } },
+  { combo: 'Delete', keys: 'Delete', what: 'Limpar a casa selecionada (ou as selecionadas)', fn: () => { const s = selectedCell(); if (s) limparSel(state.layers.indexOf(s.L), s.idx); } },
   { combo: 'Enter', keys: 'Enter', what: 'Disparar a casa selecionada', fn: () => { if (state.sel) trigger(state.sel.l, state.sel.c); } },
   { combo: 'Escape', keys: 'Esc', what: 'Tirar do ar a camada selecionada', when: () => !ao.open && !laser.open, fn: () => eject(selL()) },
   { combo: 'Ctrl+Q', keys: 'Ctrl+Q', what: 'Sair', sempre: true, fn: () => window.close() },

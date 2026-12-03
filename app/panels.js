@@ -63,9 +63,16 @@ export class Panels {
       e.addEventListener('click', (ev) => { if (ev.target.closest('select, button, input, label, .ck, .mini')) return; F[key] = !fechado; try { localStorage.setItem('openluz.folds', JSON.stringify(F)); } catch { } this.render(); });
     }
   }
-  autopilotRows(P, ap, onSet, help) {
-    P.appendChild(this.phead('Autopilot', 'Autopilot|Quando o clipe acaba, a camada passa sozinha para o próximo, o anterior ou um ao acaso.' + (help || '')));
-    P.appendChild(this.pseg('Direção', 'Direção|◀◀ anterior, OFF parado, ▶▶ próximo, ⤮ ao acaso.', [['prev', '◀◀'], ['off', 'OFF'], ['next', '▶▶'], ['random', '⤮']], ap.dir, v => onSet('dir', v)));
+  autopilotRows(P, ap, onSet, help, L0) {
+    P.appendChild(this.phead('Autopilot', 'Autopilot|Quando o clipe acaba, a camada passa sozinha para o próximo, o anterior, um ao acaso ou uma casa escolhida.' + (help || '')));
+    P.appendChild(this.pseg('Direção', 'Direção|◀◀ anterior, OFF parado, ▶▶ próximo, ⤮ ao acaso, CASA uma casa que você escolhe.', [['prev', '◀◀'], ['off', 'OFF'], ['next', '▶▶'], ['random', '⤮'], ['cell', 'CASA']], ap.dir, v => onSet('dir', v)));
+    if (ap.dir === 'cell') {   // casa específica, como o Destino do clipe (12-31); "A própria" = a camada que está tocando
+      const S = this.ctx.state, tl = ap.l == null || ap.l < 0 ? -1 : Math.min(ap.l, S.layers.length - 1), ref = tl >= 0 ? S.layers[tl] : L0;
+      P.appendChild(this.pselect('Camada', 'Camada de destino|Em qual camada está a casa. "A própria": a camada que está tocando.', [['-1', 'A própria'], ...S.layers.map((L, i) => [String(i), L.name])], String(tl), v => onSet('l', +v)));
+      const n = S.layers[0] ? S.layers[0].clips.length : 8;
+      P.appendChild(this.pselect('Coluna', 'Coluna de destino|Qual casa disparar.', Array.from({ length: n }, (_, i) => [String(i), (i + 1) + (ref ? (ref.clips[i] ? ' · ' + ref.clips[i].name.slice(0, 14) : ' · vazia') : '')]), String(Math.min(ap.c || 0, n - 1)), v => onSet('c', +v)));
+    }
+    P.appendChild(this.pseg('Começar do', 'Começar do|Onde está: segue do clipe que está no ar. Primeiro clipe: ao ligar o Autopilot, a camada vai para o primeiro clipe da fileira e segue dali.', [['here', 'Onde está'], ['first', 'Primeiro clipe']], ap.start || 'here', v => onSet('start', v)));
     P.appendChild(this.pselect('Duração', 'Duração|Quanto tempo cada clipe fica: o comprimento do próprio clipe ou um tempo fixo.', [['clip', 'Clipe inteiro'], ['fixed', 'Tempo fixo'], ['beats', 'Batidas']], ap.dur, v => onSet('dur', v)));
     if (ap.dur === 'beats') P.appendChild(this.pselect('Batidas', 'Batidas|Quantas batidas do relógio de BPM cada clipe fica.', BEATS.filter(b => b >= 1).map(b => [String(b), String(b)]), String(ap.beats || 4), v => onSet('beats', +v)));
     if (ap.dur === 'fixed') P.appendChild(this.pnum('Segundos', 'Segundos|Tempo fixo por clipe.', ap.secs, { min: 0.2, max: 600, step: 0.5, dec: 1, unit: ' s', bar: true, reset: 5 }, v => onSet('secs', v)));
@@ -255,7 +262,7 @@ export class Panels {
   renderComp(P) {
     const S = this.ctx.state, E = this.ctx.engine;
     $('leftTitle').textContent = S.name || 'Composição';
-    this.autopilotRows(P, S.compAutopilot, (k, v) => { S.compAutopilot[k] = v; for (const L of S.layers) L.autopilot = { ...S.compAutopilot }; this.render(); }, ' Aqui vale para todas as camadas de uma vez.');
+    this.autopilotRows(P, S.compAutopilot, (k, v) => { const era = S.compAutopilot.dir; S.compAutopilot[k] = v; for (const L of S.layers) L.autopilot = { ...S.compAutopilot }; if (k === 'dir' && era === 'off' && v !== 'off' && S.compAutopilot.start === 'first') this.ctx.autopilotComeca(null); this.render(); }, ' Aqui vale para todas as camadas de uma vez.');
     P.appendChild(this.phead('Composição', 'Composição|Controles gerais.'));
     P.appendChild(this.pnum('Master', 'Master|Brilho geral de tudo que sai.', Math.round(S.master * 100), { min: 0, max: 100, step: 1, unit: ' %', bar: true, reset: 100 }, v => { S.master = v / 100; E.master = S.master * S.opacity; }));
     P.appendChild(this.pnum('Velocidade', 'Velocidade|Multiplica a velocidade de todos os vídeos.', S.speed, { min: 0.1, max: 4, step: 0.05, dec: 2, unit: 'x', bar: true, reset: 1 }, v => { S.speed = v; this.ctx.applySpeed(); }));
@@ -389,7 +396,7 @@ export class Panels {
     if (!L) return; const S = this.ctx.state;
     $('leftTitle').textContent = L.name;
     P.appendChild(this.ptext('Nome', 'Nome|O nome da camada, como aparece na grade.', L.name, v => { L.name = v || L.name; this.ctx.renderGrid(); }));
-    this.autopilotRows(P, L.autopilot || (L.autopilot = AUTOPILOT()), (k, v) => { L.autopilot[k] = v; this.render(); });
+    this.autopilotRows(P, L.autopilot || (L.autopilot = AUTOPILOT()), (k, v) => { const era = L.autopilot.dir; L.autopilot[k] = v; if (k === 'dir' && era === 'off' && v !== 'off' && L.autopilot.start === 'first') this.ctx.autopilotComeca(S.layers.indexOf(L)); this.render(); }, '', L);
     P.appendChild(this.phead('Camada', 'Camada|Controles da camada.'));
     this.animRow(P, this.pnum('Master', 'Master|Opacidade da camada; o fader da grade é o mesmo.', Math.round(L.opacity * 100), { min: 0, max: 100, step: 1, unit: ' %', bar: true, reset: 100 }, v => { L.opacity = v / 100; this.ctx.renderGrid(); }), 'Master', L, '@opacity', { min: 0, max: 100, step: 1, unit: ' %' });
     P.appendChild(this.phead('Vídeo', 'Vídeo|Como a camada entra na composição.'));
@@ -776,6 +783,7 @@ export class Panels {
     P.textContent = '';
     if (!clip) { $('clipTitle').textContent = 'Clipe'; P.appendChild(el('div', 'vazio', 'Nenhum clipe selecionado. Clique no nome de um clipe para ver a prévia, ou na miniatura para pôr no ar. Solte aqui um arquivo, uma fonte ou um efeito.')); return; }
     $('clipTitle').textContent = clip.name;
+    { const n = this.ctx.nSel ? this.ctx.nSel() : 1; if (n > 1) { $('clipTitle').textContent = n + ' clipes selecionados'; P.appendChild(el('div', 'multiSel', n + ' clipes selecionados: o que mudar aqui (Autopilot, Duração, Loops, velocidade, opacidade, mistura, transição, encaixe, disparo) vale para todos. Efeitos e transformação continuam por clipe. Clique simples volta a um só.')); } }
     { const hd = el('div', 'chead'); hd.dataset.help = 'Clipe|O nome do clipe (clique para mudar) e, na engrenagem, o menu do clipe.';
       if (clip.thumb) { const bg = el('div', 'cbg'); bg.style.backgroundImage = 'url("' + clip.thumb + '")'; hd.appendChild(bg); }
       const nm = el('input', 'cname'); nm.type = 'text'; nm.value = clip.name; nm.spellcheck = false; nm.dataset.k = 'nome'; nm.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') nm.blur(); if (e.key === 'Escape') { nm.value = clip.name; nm.blur(); } };
