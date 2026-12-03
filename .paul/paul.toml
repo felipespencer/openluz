@@ -22,8 +22,8 @@ plans_completed = 10
 
 [loop]
 position = "PLAN"
-plan = "16-01"
-plan_path = "phases/16-conector-ias/16-01-PLAN.md"
+plan = "18-01"
+plan_path = "phases/18-algodao-doce/18-01-PLAN.md"
 
 [satellite]
 groom = true
@@ -31,4 +31,4 @@ groom = true
 [stats]
 total_plans = 18
 total_phases = 0
-last_activity = "2026-11-30T10:00:00-03:00"
+last_activity = "2026-12-02T18:45:00-03:00"
