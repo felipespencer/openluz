@@ -246,6 +246,46 @@ async function lizuConvertido(original, novo) {
   return n;
 }
 if (D && D.lizu) D.lizu.onConvertido(({ original, novo }) => { lizuConvertido(original, novo); });
+// Atualização automática (13-06): o aviso fica num canto, sem janela por cima; só reinicia com clique
+let updEstado = { fase: 'desligado' }, updSozinho = true, updDlg = null, updFechado = '';
+const UPD_TXT = { procurando: () => 'Procurando versão nova…', 'em-dia': (e) => 'Você já tem a versão mais nova (' + e.versao + ').', baixando: (e) => 'Baixando o OpenLuz ' + e.versao + '… ' + (e.pct || 0) + ' %',
+  pronto: (e) => 'OpenLuz ' + e.versao + ' pronto: instala quando você fechar o programa.', erro: (e) => e.msg, desligado: () => 'A atualização automática só funciona no OpenLuz instalado.', parado: () => 'Ainda não procurou.' };
+const updTexto = (e) => (UPD_TXT[e.fase] || UPD_TXT.parado)(e);
+function updAviso() {
+  let a = $('updAviso');
+  const mostra = updEstado.fase === 'pronto' && updFechado !== updEstado.versao;
+  if (!mostra) { if (a) a.remove(); return; }
+  if (!a) {
+    a = el('div'); a.id = 'updAviso';
+    const t = el('span'), b = el('button', 'primary', 'Reiniciar e atualizar'), x = el('button', 'x', '×');
+    b.type = x.type = 'button'; b.title = 'Fecha o OpenLuz, instala a versão nova e abre de novo. Salve a composição antes.';
+    x.title = 'Esconder: a versão nova se instala quando você fechar o programa';
+    b.onclick = () => D.update.instalar(); x.onclick = () => { updFechado = updEstado.versao; updAviso(); };
+    a.append(t, b, x); document.body.appendChild(a);
+  }
+  a.firstChild.textContent = updTexto(updEstado);
+}
+if (D && D.update) {
+  D.update.onEstado((e) => { updEstado = e; updAviso(); if (updDlg) updDlg.redo(); });
+  D.update.estado().then((e) => { updEstado = e; updAviso(); });
+  if (D.prefs) D.prefs.get().then((p) => { updSozinho = p.atualizarSozinho !== false; });
+}
+function atualizacaoDialog() {
+  if (D && D.update && updEstado.fase !== 'baixando' && updEstado.fase !== 'pronto') D.update.procurar().then((e) => { if (e) { updEstado = e; if (updDlg) updDlg.redo(); } });
+  updDlg = openDialog({ title: 'Procurar atualização', width: 420, onClose: () => { updDlg = null; },
+    build: (body) => {
+      const p = el('p', 'dtext big upd', updTexto(updEstado)); body.appendChild(p);
+      if (updEstado.fase === 'baixando') { const m = el('progress'); m.max = 100; m.value = updEstado.pct || 0; m.style.width = '100%'; body.appendChild(m); }
+      if (updEstado.fase === 'pronto') { const b = el('button', 'primary wide', 'Reiniciar e atualizar'); b.type = 'button'; b.onclick = () => D.update.instalar(); body.appendChild(b); }
+      body.appendChild(el('p', 'dtext', updSozinho ? 'Atualizar sozinho está ligado: o OpenLuz procura ao abrir e instala quando você fecha.' : 'Atualizar sozinho está desligado: procure por aqui quando quiser.'));
+    },
+    buttons: [{ label: 'Fechar', primary: true }] });
+}
+async function trocaAtualizarSozinho() {
+  updSozinho = !updSozinho;
+  if (D && D.prefs) { const p = await D.prefs.get(); p.atualizarSozinho = updSozinho; await D.prefs.set(p); }
+  toast(updSozinho ? 'Atualizar sozinho: ligado' : 'Atualizar sozinho: desligado (procure pelo menu OpenLuz)');
+}
 function putSource(li, col, id) { const c = C.sourceClip(id); if (c) putClip(li, col, c); return c; }
 // Texto Riso (09-06): um cartaz já no estilo da skill estilo-riso-halftone-brasil (Anton, azul e destaque vermelho com sombra verde)
 // com o efeito Riso Brasil no clipe (papel amarelo, retícula, chapas desencontradas). Dois cliques abrem o editor de texto.
@@ -1904,6 +1944,8 @@ const menuDefs = () => [
     { label: 'Conectar IA…', disabled: !(D && D.mcp), fn: () => conectorDialog() },
     { label: 'IA (Texto com IA)…', fn: () => iaDialog() }, '-',
     { label: 'Abrir o registro de travamentos', disabled: !D, fn: () => D.log.show() }, '-',
+    { label: 'Procurar atualização…', disabled: !(D && D.update), fn: atualizacaoDialog },
+    { label: 'Atualizar sozinho', check: updSozinho, disabled: !(D && D.update), fn: trocaAtualizarSozinho }, '-',
     { label: 'Sobre', fn: aboutDialog }, '-',
     { label: 'Sair', key: 'Ctrl+Q', fn: () => window.close() }] },
   { label: 'Composição', items: () => [

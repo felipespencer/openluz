@@ -25,6 +25,7 @@
       "mcp-main.js",
       "claude-chat-main.js",
       "lizu-main.js",
+      "atualizar-main.js",
       "app/**/*",
       "package.json",
       "!node_modules/onnxruntime-node/bin/napi-v6/{darwin,linux}/**",
@@ -82,6 +83,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.5.0",
+    "electron-updater": "^6.8.11",
     "koffi": "^3.3.6",
     "mp4box": "^2.4.1",
     "onnxruntime-node": "^1.31.1",

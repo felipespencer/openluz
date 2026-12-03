@@ -562,6 +562,8 @@ app.whenReady().then(async () => {
   ipcMain.handle('lizu:abrir', () => { abrirLizu(); });
   ipcMain.handle('lizu:abrirOpenLuz', () => { abrirOpenLuz(); });
   const win = SO_LIZU ? null : createMain();
+  // atualização automática pelo GitHub (13-06): só no instalado; procura ao abrir, instala ao fechar
+  require('./atualizar-main.js').instalarAtualizador({ app, ipcMain, janela: () => mainWin, prefsFile: PREFS_FILE, log: (k, m) => logLine(k, m) });
   if (SO_LIZU) abrirLizu();
   // Background Removal nativo: um utilityProcess roda os modelos no onnxruntime-node com DirectML (como o Resolume);
   // a janela pede a porta (seg:port) e fala direto com ele, sem passar pelo processo principal

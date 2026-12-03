@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld('projDesktop', {
   lizu: { onConvertido: (fn) => ipcRenderer.on('lizu:convertido', (_e, d) => fn(d)), abrir: () => ipcRenderer.invoke('lizu:abrir') },
   fs: { roots: () => ipcRenderer.invoke('fs:roots'), list: (dir) => ipcRenderer.invoke('fs:list', dir) },
   prefs: { get: () => ipcRenderer.invoke('prefs:get'), set: (p) => ipcRenderer.invoke('prefs:set', p) },
+  update: { estado: () => ipcRenderer.invoke('update:estado'), procurar: () => ipcRenderer.invoke('update:procurar'), instalar: () => ipcRenderer.invoke('update:instalar'), onEstado: (fn) => ipcRenderer.on('update:estado', (_e, d) => fn(d)) },
   // Claude dentro do OpenLuz (16-04)
   claudeChat: { modelos: () => ipcRenderer.invoke('claudechat:modelos'), enviar: (o) => ipcRenderer.invoke('claudechat:enviar', o), nova: () => ipcRenderer.invoke('claudechat:nova'), parar: () => ipcRenderer.invoke('claudechat:parar'), onEvento: (fn) => ipcRenderer.on('claudechat:evento', (_e, ev) => fn(ev)) },
   // conector para IAs (Fase 16)
