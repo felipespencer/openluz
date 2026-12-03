@@ -32,7 +32,7 @@ function instalarAtualizador({ app, ipcMain, janela, prefsFile, log }) {
   };
   ipcMain.handle('update:estado', () => (au ? estado : { fase: 'desligado' }));
   ipcMain.handle('update:procurar', () => procurar());
-  ipcMain.handle('update:instalar', () => { if (au && estado.fase === 'pronto') { setImmediate(() => au.quitAndInstall(true, true)); return true; } return false; });
+  ipcMain.handle('update:instalar', () => { if (au && estado.fase === 'pronto') { setImmediate(() => au.quitAndInstall(false, true)); /* 13-07: com a janela do instalador (barra de progresso) */ return true; } return false; });
   if (au) {
     let sozinho = true;
     try { sozinho = JSON.parse(fs.readFileSync(prefsFile(), 'utf8')).atualizarSozinho !== false; } catch {}

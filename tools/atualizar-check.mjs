@@ -80,6 +80,9 @@ try {
   const viu = await espera(async () => /pronto/.test(await aviso().catch(() => '')), 90000);
   confere('o aviso "pronto" aparece no canto, sem janela por cima', viu && !(await ev(`return !!document.querySelector('.dlgOver');`)), await aviso().catch(() => ''));
   await clica(`[...document.querySelectorAll('#updAviso button')].find(b => b.textContent === 'Reiniciar e atualizar')`); solta();
+  // 13-07: o instalador aparece com a barra (janela visível do processo do instalador; sem captura de tela)
+  let janelaInst = '';
+  confere('aparece a janela do instalador com a barra de progresso', await espera(() => { try { janelaInst = execSync(`powershell -NoProfile -Command "(Get-Process | Where-Object { $_.Path -like '*openluz-teste-atualizar-updater*' -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1).MainWindowTitle"`).toString().trim(); } catch {} return !!janelaInst; }, 60000), janelaInst);
   confere('clicar em "Reiniciar e atualizar" instala a .91', await espera(() => versaoInstalada() === '0.3.0-beta.91', 90000), versaoInstalada());
   // o "Reiniciar e atualizar" reabre o programa quando o instalador termina: espera ele abrir e fecha
   const aberto = () => { try { return /\d/.test(execSync(`powershell -NoProfile -Command "(Get-Process | Where-Object { $_.Path -like '*${NOME}*' } | Measure-Object).Count"`).toString()) && execSync(`powershell -NoProfile -Command "(Get-Process | Where-Object { $_.Path -like '*${NOME}*' } | Measure-Object).Count"`).toString().trim() !== '0'; } catch { return false; } };
