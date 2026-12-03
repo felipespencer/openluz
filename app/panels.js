@@ -892,14 +892,14 @@ export class Panels {
     else if (clip.kind === 'laser') { P.appendChild(this.prow('Tipo', '', el('span', 'pinfo', 'Quadro do laser'))); P.appendChild(this.pbutton('Abrir no Laser', 'Abrir no Laser|Edita este quadro no módulo do laser.', () => { const f = this.ctx.laser.byId(clip.laserId); if (f) this.ctx.openLaser(f); })); return; }
     // para onde este clipe manda quando acaba
     const ap = clip.ap || (clip.ap = { mode: 'layer', l: 0, c: 0, dur: 'clip', secs: 5 }), S = this.ctx.state;
-    P.appendChild(this.phead('Autopilot do clipe', 'Autopilot do clipe|Quando este clipe acaba, para onde a camada vai. "Como a camada" segue o Autopilot da camada.'));
-    P.appendChild(this.pselect('Destino', 'Destino|Próximo, anterior, ao acaso, uma casa específica, parar (tira a camada do ar) ou como a camada manda.', [['layer', 'Como a camada'], ['next', 'Próximo'], ['prev', 'Anterior'], ['random', 'Ao acaso'], ['cell', 'Casa específica'], ['stop', 'Parar']], ap.mode, v => { ap.mode = v; }));
+    P.appendChild(this.phead('Autopilot do clipe', 'Autopilot do clipe|Quando este clipe acaba, para onde a camada vai. "Seguir a camada": este clipe não manda nada e vale o Autopilot da camada.'));
+    P.appendChild(this.pselect('Destino', 'Destino|Seguir a camada (vale o Autopilot da camada), próximo, anterior, ao acaso, uma casa específica ou parar (tira a camada do ar).', [['layer', 'Seguir a camada'], ['next', 'Próximo'], ['prev', 'Anterior'], ['random', 'Ao acaso'], ['cell', 'Casa específica'], ['stop', 'Parar']], ap.mode, v => { ap.mode = v; }));
     if (ap.mode === 'cell') {
       P.appendChild(this.pselect('Camada', 'Camada de destino|Em qual camada está a casa.', S.layers.map((L, i) => [String(i), L.name]), String(Math.min(ap.l, S.layers.length - 1)), v => { ap.l = +v; }));
       const cols = S.layers[Math.min(ap.l, S.layers.length - 1)].clips.map((c, i) => [String(i), (i + 1) + (c ? ' · ' + c.name.slice(0, 14) : ' · vazia')]);
       P.appendChild(this.pselect('Coluna', 'Coluna de destino|Qual casa disparar.', cols, String(ap.c), v => { ap.c = +v; }));
     }
-    // Duração e Loops, como Duration e Loops do clipe no Resolume: valem em qualquer Destino, inclusive "Como a camada"
+    // Duração e Loops, como Duration e Loops do clipe no Resolume: valem em qualquer Destino, inclusive "Seguir a camada"
     P.appendChild(this.pselect('Duração', 'Duração|Quanto tempo este clipe fica antes de o Autopilot agir. "Do clipe": um vídeo fica o comprimento dele (vezes os Loops); uma imagem fica o tempo da camada. "Segundos": o tempo que você escolher, para vídeo ou imagem.', [['clip', 'Do clipe'], ['fixed', 'Segundos']], ap.dur === 'fixed' ? 'fixed' : 'clip', v => { ap.dur = v; this.render(); }));
     if (ap.dur === 'fixed') { const r = this.pnum('Segundos', 'Segundos|Quanto tempo este clipe fica no ar antes de o Autopilot agir.', ap.secs ?? 5, { min: 0.2, max: 600, step: 0.5, dec: 1, unit: ' s', bar: true, reset: 5 }, v => { ap.secs = v; }); r.dataset.apSecs = '1'; P.appendChild(r); }
     else if (clip.kind === 'video') P.appendChild(this.pnum('Loops', 'Loops|Quantas vezes o vídeo toca antes de o Autopilot agir.', Math.max(1, Math.round(ap.loops || 1)), { min: 1, max: 99, step: 1, reset: 1 }, v => { ap.loops = Math.round(v); }));

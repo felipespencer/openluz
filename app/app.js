@@ -762,7 +762,7 @@ function tickAutopilot(now) {
     const cap = clip.ap && clip.ap.mode !== 'layer' ? clip.ap : null;
     const ap = cap ? { dir: cap.mode, dur: cap.dur, secs: cap.secs, loop: true } : L.autopilot;
     // Duração e Loops do clipe (como Duration e Loops do clipe no Resolume): segundos próprios valem em qualquer Destino,
-    // inclusive "Como a camada"; em "Do clipe", o vídeo fica Loops voltas antes de o Autopilot agir
+    // inclusive "Seguir a camada"; em "Do clipe", o vídeo fica Loops voltas antes de o Autopilot agir
     const own = clip.ap && clip.ap.dur === 'fixed';
     const dur = own ? clip.ap.secs : ap.dur === 'fixed' ? ap.secs : ap.dur === 'beats' ? (ap.beats || 4) * 60 / effBpm(state.bpm) : (clip.kind === 'video' && clip.dur ? Math.max(0.05, ((clip.tr.out || clip.dur) - clip.tr.in)) / (clip.speed * layerSpeed(L)) * Math.max(1, Math.round((clip.ap && clip.ap.loops) || 1)) : ap.secs);
     const elapsed = now - (clip.startedAt || now);
@@ -1871,7 +1871,9 @@ function espalhaSel() {
 // itens do menu Clipe da barra; o botão direito numa casa abre os mesmos itens para aquele clipe
 const clipMenuItems = () => { const s = selectedCell(), k = s ? s.clip : null, isV = k && k.kind === 'video'; return [
     { label: 'Transporte', disabled: !isV, sub: () => PLAY_MODES.map(([v, t]) => ({ label: t, check: k.tr.mode === v, fn: () => { k.tr.mode = v; panels.render(); } })) },
-    { label: 'Alvo (autopilot)', disabled: !k, sub: () => [['layer', 'Como a camada'], ['next', 'Próximo'], ['prev', 'Anterior'], ['random', 'Ao acaso'], ['stop', 'Parar']].map(([v, t]) => ({ label: t, check: k.ap && k.ap.mode === v, fn: () => { k.ap = { ...(k.ap || {}), mode: v }; panels.render(); } })) },
+    // Destino do Autopilot do clipe (12-32): mesmo nome, mesmas opções e mesma ordem do painel do clipe
+    { label: 'Destino (autopilot)', disabled: !k, sub: () => [['layer', 'Seguir a camada'], ['next', 'Próximo'], ['prev', 'Anterior'], ['random', 'Ao acaso'], ['cell', 'Casa específica…'], ['stop', 'Parar']].map(([v, t]) => ({ label: t, check: (k.ap ? k.ap.mode || 'layer' : 'layer') === v,
+      fn: () => { k.ap = { l: 0, c: 0, dur: 'clip', secs: 5, ...(k.ap || {}), mode: v }; if (v === 'cell') { panels.tab = 'clip'; render(); } panels.render(); } })) },
     { label: 'Duração (autopilot)', disabled: !k, sub: () => [
       { label: 'Do clipe', check: !(k.ap && k.ap.dur === 'fixed'), fn: () => { k.ap = { ...(k.ap || {}), dur: 'clip' }; panels.render(); } },
       ...[1, 2, 3, 5, 8, 10, 15, 20, 30, 60].map(n => ({ label: n + ' s', check: !!(k.ap && k.ap.dur === 'fixed' && k.ap.secs === n), fn: () => { k.ap = { ...(k.ap || {}), dur: 'fixed', secs: n }; panels.render(); } })),
