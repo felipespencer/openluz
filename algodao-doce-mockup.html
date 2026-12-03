@@ -1,0 +1,283 @@
+<title>Maquete: OpenLuz Algodão-doce (18-01)</title>
+<style>
+  :root{ --bg:#0d0d0f; --bg2:#1b1b1e; --line:#2c2d31; --txt:#e6e6e6; --dim:#9a9ca2; --live:#3fd0b6; --accent:#e2b13c; --doce:#f4a6c8; --doce2:#b8e0f6; color-scheme:dark; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--bg); color:var(--txt); font:13px/1.4 system-ui, "Segoe UI", sans-serif; }
+  header{ padding:16px 20px 4px; } h1{ font-size:17px; margin:0 0 4px; } header p{ margin:0; color:var(--dim); max-width:960px; }
+  .wrap{ display:flex; gap:24px; padding:14px 20px 30px; align-items:flex-start; flex-wrap:wrap; }
+  .prog{ width:860px; max-width:100%; background:var(--bg2); border:1px solid var(--line); display:flex; flex-direction:column; }
+  .tit{ display:flex; align-items:center; gap:8px; padding:5px 10px; background:#151518; border-bottom:1px solid var(--line); font-size:12px; }
+  .selo{ display:none; padding:1px 8px; border-radius:9px; background:linear-gradient(90deg,var(--doce),var(--doce2)); color:#2a1030; font-weight:600; font-size:11px; }
+  .doce .selo{ display:inline-block; }
+  .barra{ display:flex; gap:5px; padding:6px 8px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .barra button, .acts button, .ctl button{ height:24px; padding:0 10px; font-size:11px; background:#2a2b30; color:var(--txt); border:1px solid #3a3b41; border-radius:3px; cursor:pointer; }
+  .barra button.pesado{ position:relative; }
+  .doce .barra button.pesado{ opacity:.35; text-decoration:line-through; }
+  .corpo{ display:grid; grid-template-columns:1fr 300px; gap:8px; padding:8px; }
+  .grade{ display:flex; flex-direction:column; gap:4px; }
+  .cam{ display:flex; gap:4px; align-items:center; }
+  .cam .nm{ width:70px; font-size:10px; color:var(--dim); }
+  .casa{ width:78px; height:44px; border:2px solid transparent; border-radius:2px; background:#26272b; cursor:pointer; font-size:9px; display:flex; align-items:flex-end; padding:2px 3px; color:#ddd; }
+  .casa.on{ border-color:var(--live); }
+  .cam.sobra .casa, .cam.sobra .nm{ opacity:.25; }
+  .doce .cam.extra{ display:none; }
+  .lado{ display:flex; flex-direction:column; gap:6px; }
+  .cap{ color:var(--dim); font-size:10px; letter-spacing:.08em; text-transform:uppercase; }
+  .area{ height:150px; position:relative; background:#101012; border:1px solid var(--line); overflow:hidden; }
+  .doce .prevArea{ display:none; } .prevAviso{ display:none; color:var(--dim); font-size:11px; padding:6px; border:1px dashed var(--line); }
+  .doce .prevAviso{ display:block; }
+  .fx{ border-top:1px solid var(--line); padding:6px 8px; display:flex; flex-wrap:wrap; gap:4px; }
+  .fx span{ padding:2px 7px; border-radius:3px; background:#2a2b30; font-size:11px; cursor:pointer; }
+  .doce .fx span.pesado{ opacity:.35; }
+  .parede{ width:860px; max-width:100%; margin-top:14px; padding:10px 12px 12px; border:1px dashed #555; border-radius:6px; background:repeating-linear-gradient(45deg,#141416 0 10px,#17171a 10px 20px); }
+  .parede h3{ margin:0 0 2px; font-size:13px; color:var(--accent); } .parede .sub{ margin:0 0 10px; color:var(--dim); font-size:11px; }
+  .proj{ display:flex; gap:28px; align-items:flex-end; }
+  .proj .tela{ height:135px; aspect-ratio:16/9; background:#000; border:3px solid #333; box-shadow:0 0 18px #3fd0b622; position:relative; overflow:hidden; }
+  .proj .tela.pe{ aspect-ratio:9/16; }
+  canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .toast{ position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:#2b2230; border:1px solid var(--doce); padding:8px 14px; border-radius:4px; display:none; max-width:520px; }
+  .ctl{ display:flex; flex-direction:column; gap:8px; max-width:380px; }
+  .ctl h2{ font-size:13px; margin:10px 0 0; color:var(--accent); } .ctl p{ margin:0; color:var(--dim); }
+  .ctl label{ display:flex; gap:7px; align-items:center; cursor:pointer; }
+  table{ border-collapse:collapse; font-size:11px; } td,th{ border-bottom:1px solid var(--line); padding:3px 6px; text-align:left; } th{ color:var(--dim); font-weight:500; }
+  .dlg{ display:none; position:fixed; inset:0; background:#000a; align-items:center; justify-content:center; }
+  .dlg .box{ background:var(--bg2); border:1px solid var(--line); padding:16px; width:440px; border-radius:4px; }
+  .dlg.aberto{ display:flex; }
+  .prog{ position:relative; }
+  .casa.vazia{ background:#1a1b1e !important; border:1px dashed #3a3b41; color:#555; justify-content:center; align-items:center; }
+  .casa.alvo{ border-color:var(--doce) !important; }
+  .casa.nova{ animation:nova 1s ease-out 2; } @keyframes nova{ 0%{ box-shadow:0 0 0 0 var(--doce); } 100%{ box-shadow:0 0 0 8px #f4a6c800; } }
+  .cam.sel .nm{ color:var(--doce); font-weight:600; }
+  .barra button.txt{ border-color:var(--doce); }
+  .fantasma{ position:fixed; pointer-events:none; padding:3px 8px; background:#2b2230; border:1px solid var(--doce); border-radius:3px; font-size:11px; display:none; z-index:9; }
+  .ed{ display:none; position:absolute; right:8px; top:64px; width:300px; background:#202024; border:1px solid var(--doce); border-radius:4px; box-shadow:0 6px 24px #000a; padding:8px; z-index:5; }
+  .ed.aberto{ display:block; } .ed b{ font-size:12px; } .ed .q{ color:var(--dim); font-size:10px; margin-bottom:6px; }
+  .ed{ top:66px !important; width:330px !important; max-height:calc(100% - 74px); overflow:auto; }
+  .abas{ display:flex; gap:3px; margin:4px 0 6px; } .abas button, .seg button{ height:22px; padding:0 8px; font-size:11px; background:#2a2b30; color:var(--txt); border:1px solid #3a3b41; border-radius:3px; cursor:pointer; }
+  .abas button.on, .seg button.on{ background:#4a2c40; border-color:var(--doce); }
+  .ed .r{ display:grid; grid-template-columns:92px 1fr 46px; gap:6px; align-items:center; font-size:11px; margin:3px 0; } .ed .r .rl{ color:var(--dim); } .ed .r output{ text-align:right; font-variant-numeric:tabular-nums; }
+  .ed .r select{ grid-column:span 2; background:#111; color:var(--txt); border:1px solid #3a3b41; height:22px; } .ed .r .seg{ grid-column:span 2; display:flex; gap:3px; } .ed .r input[type=color]{ width:40px; height:20px; padding:0; border:0; background:none; }
+  .ed .r input[type=range]{ width:100%; }
+  .ed textarea{ width:100%; height:54px; background:#111; color:var(--txt); border:1px solid #3a3b41; font:16px system-ui; resize:none; }
+  .ed .l{ display:flex; gap:8px; align-items:center; font-size:11px; color:var(--dim); margin-top:6px; }
+</style>
+<header>
+  <h1>OpenLuz Algodão-doce — o mesmo programa, super leve, com os dois projetores</h1>
+  <p>Abre pelo atalho <b>OpenLuz Algodão-doce</b> (vem no mesmo instalador, como o Lízu). Não carrega IA, laser, Automape, conector nem webcam virtual; deixa até 4 camadas, só os efeitos leves e a Saída avançada inteira para os 2 projetores. As composições são as mesmas: o que não existe no modo leve aparece avisado. Desenhos de mentira; os números vêm das medições do 18-01.</p>
+</header>
+<div class="wrap">
+  <div>
+  <div class="prog doce" id="prog">
+    <div class="tit"><b>OpenLuz</b> <span class="selo">Algodão-doce</span> <span style="flex:1"></span><span style="color:var(--dim)" id="mem">memória: —</span></div>
+    <div class="barra">
+      <button type="button">Abrir saída</button><button type="button">Saída avançada</button><button type="button">● REC</button><button type="button" class="txt" id="btTexto" title="Clique para pôr um texto, ou arraste para uma casa">T Texto</button><button type="button" class="txt" id="btCam" title="Clique para pôr a câmera, ou arraste para uma casa">◉ Câmera</button>
+      <button type="button" class="pesado" data-o="Laser">Laser</button><button type="button" class="pesado" data-o="Automape">Automape</button>
+      <button type="button" class="pesado" data-o="✦ IA">✦ IA</button><button type="button" class="pesado" data-o="Conectar IA">Conectar IA</button>
+      <button type="button" class="pesado" data-o="Webcam virtual">Webcam virtual</button><button type="button" class="pesado" data-o="APC40">APC40</button>
+    </div>
+    <div class="corpo">
+      <div class="grade" id="grade"></div>
+      <div class="lado">
+        <div class="cap">Composição</div><div class="area"><canvas id="comp"></canvas></div>
+        <div class="cap">Prévia</div><div class="area prevArea"><canvas id="prev"></canvas></div>
+        <div class="prevAviso">Prévia desligada no Algodão-doce: é um desenho a menos por quadro. Clicar no nome do clipe mostra só o nome e a duração.</div>
+      </div>
+    </div>
+    <div class="fx" id="fx"></div>
+    <div class="ed" id="edCam"><b>◉ Câmera</b><div class="q"></div><div class="abas"></div><div class="corpoEd"></div>
+      <div class="acts" style="display:flex;justify-content:flex-end;margin-top:6px"><button type="button" id="camFecha">Pronto</button></div></div>
+    <div class="ed" id="ed"><b>✎ Editar texto</b><div class="q" id="edOnde"></div><div class="abas"></div><div class="corpoEd"></div>
+      <div class="acts" style="display:flex;justify-content:flex-end;margin-top:6px"><button type="button" id="edFecha">Pronto</button></div></div>
+  </div>
+  <div class="parede">
+    <h3>O que sai na parede</h3>
+    <p class="sub">Não aparece no computador: é a imagem dos dois projetores, mostrada aqui só para a maquete.</p>
+    <div class="proj">
+      <div class="p"><div class="cap">Projetor 1 · deitado · 1920×1080</div><div class="tela"><canvas id="p1"></canvas></div></div>
+      <div class="p"><div class="cap">Projetor 2 · em pé · 1080×1920</div><div class="tela pe"><canvas id="p2"></canvas></div></div>
+    </div>
+  </div>
+  </div>
+  <div class="ctl">
+    <h2>Experimente</h2>
+    <label><input type="radio" name="modo" value="doce" checked> Algodão-doce</label>
+    <label><input type="radio" name="modo" value="normal"> OpenLuz normal (para comparar)</label>
+    <p>Clique num botão riscado ou num efeito apagado: aparece o aviso em vez de nada. Clique numa miniatura para pôr no ar.</p>
+    <p><b style="color:var(--doce)">Texto e Câmera (proposta, pode mudar):</b> clique em <b>T Texto</b> ou <b>◉ Câmera</b> na barra: entra o clipe na primeira casa vazia da camada escolhida (nome em rosa), já no ar. O Texto abre o ✎ Editar texto; a Câmera abre a escolha da câmera (webcam ou celular). Arrastar o botão para uma casa também funciona. Para escolher a camada, clique no nome dela.</p>
+    <p><b style="color:var(--doce)">Seguir rosto fica fora:</b> ele usa IA e custa ≈ 365 MB a mais (medido). Se você quiser, entra, ligando só no primeiro uso.</p>
+    <button type="button" id="abrirComp">Abrir uma composição feita no modo normal</button>
+    <h2>Como entra e como sai</h2>
+    <p>• Atalho <b>OpenLuz Algodão-doce</b> na área de trabalho e no Iniciar.<br>• No PC com 4 GB ou menos, o OpenLuz normal pergunta uma vez: “Abrir no Algodão-doce?”.<br>• Para voltar: menu OpenLuz › <b>Reabrir no modo normal</b> (salva e reabre).</p>
+    <h2>O que fica, o que sai</h2>
+    <table id="tab"><tr><th>Parte</th><th>No Algodão-doce</th><th>Custa</th></tr></table>
+    <p style="font-size:11px">Economia medida com os 2 projetores ligados, 2 vídeos e 1 efeito no ar (tools/algodao-medir.mjs).</p>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="dlg" id="dlg"><div class="box">
+  <b>Esta composição usa coisas que o Algodão-doce não carrega</b>
+  <p style="color:var(--dim)">Elas ficam guardadas e voltam quando você reabrir no modo normal. Enquanto isso:</p>
+  <ul style="color:var(--dim);margin:6px 0 12px 18px;padding:0"><li>Camada 6 e 7: não aparecem (limite de 4 camadas)</li><li>Background Removal no clipe “dança”: desligado</li><li>Laser: desligado</li></ul>
+  <div class="acts" style="display:flex;gap:6px;justify-content:flex-end"><button type="button" id="dlgNormal">Reabrir no modo normal</button><button type="button" id="dlgOk">Abrir assim</button></div>
+</div></div>
+<script>
+// números da medição (18-01); preenchidos depois de rodar tools/algodao-medir.mjs
+const NUM = { normal: 1348, algodao: 770, partes: { 'sem-ia': '≈ 550 MB', 'sem-laser': '< 30 MB', 'sem-automape': '< 30 MB', 'sem-conector': '< 30 MB', 'sem-editor-texto': '< 30 MB', 'cam': '< 30 MB', 'rosto': '≈ 365 MB', 'sem-webcam': '< 30 MB', 'sem-apc40': '< 30 MB' } };   // medido em 2026-12-03, 2 projetores, 2 vídeos + Blur
+const PARTES = [ ['IA (recorte, rosto, ✦ IA)', 'Sai', 'sem-ia'], ['Laser', 'Sai', 'sem-laser'], ['Automape', 'Sai', 'sem-automape'], ['Conector para IAs', 'Sai', 'sem-conector'],
+  ['Editor de texto (Canva)', 'Fica (pedido do Felipe)', 'sem-editor-texto'], ['Câmera (webcam e celular)', 'Fica (pedido do Felipe)', 'cam'], ['Seguir rosto (IA)', 'Sai: decisão do Felipe', 'rosto'], ['Webcam virtual', 'Sai', 'sem-webcam'], ['APC40', 'Sai', 'sem-apc40'],
+  ['Camadas', 'Até 4', null], ['Efeitos', 'Só os leves (sem fila de quadros)', null], ['Prévia', 'Desligada', null], ['Ctrl+Z', '3 passos', null], ['Saída avançada e 2 projetores', 'Fica inteira', null] ];
+const tab = document.getElementById('tab');
+for (const [n, d, k] of PARTES) { const tr = document.createElement('tr'); const v = k && NUM.partes[k] != null ? NUM.partes[k] : (k ? '—' : ''); tr.innerHTML = `<td>${n}</td><td>${d}</td><td>${v}</td>`; tab.appendChild(tr); }
+const CAMS = ['Camada 7', 'Camada 6', 'Camada 5', 'Camada 4', 'Camada 3', 'Camada 2', 'Camada 1'];
+const grade = document.getElementById('grade'); const cores = ['#e2b13c', '#3fd0b6', '#d0603f', '#6d7de8'];
+CAMS.forEach((n, i) => { const c = document.createElement('div'); c.className = 'cam' + (i < 3 ? ' extra' : ''); c.innerHTML = `<span class="nm">${n}</span>`;
+  for (let j = 0; j < 5; j++) { const b = document.createElement('div'); b.className = 'casa'; b.dataset.cam = i; b.dataset.j = j;
+    if (j < 4) { b.textContent = ['vida', 'fractal', 'plasma', 'foto'][j]; b.style.background = `linear-gradient(135deg, ${cores[(i + j) % 4]}55, #222)`; } else { b.className = 'casa vazia'; b.textContent = '+'; }
+    b.addEventListener('pointerdown', () => { if (b.classList.contains('vazia')) return; poeNoAr(c, b, i, j); }); c.appendChild(b); }
+  c.querySelector('.nm').addEventListener('pointerdown', () => escolheCam(i)); c.querySelector('.nm').style.cursor = 'pointer';
+  grade.appendChild(c); });
+const ativa = {}; let camSel = 6;
+function poeNoAr(c, b, i, j) { c.querySelectorAll('.casa').forEach(x => x.classList.remove('on')); b.classList.add('on'); ativa[i] = j; escolheCam(i); }
+function escolheCam(i) { camSel = i; grade.querySelectorAll('.cam').forEach((c, k) => c.classList.toggle('sel', k === i)); }
+escolheCam(6);
+// texto e câmera: clique põe na primeira casa vazia da camada escolhida; arrastar põe na casa onde soltar.
+// Os controles têm os nomes e as faixas do programa normal: editor de texto (text-editor.js, cartaz.js) e painel Clipe › Transform (panels.js).
+const ed = document.getElementById('ed'), edCam = document.getElementById('edCam');
+const CL = {};   // 'i,j' -> clipe de texto ou câmera
+const FONTES = ['Archivo', 'Rubik', 'Anton', 'Bebas Neue', 'Arial', 'Georgia', 'Courier New', 'Comic Sans MS'];
+const EFEITOS = [['nenhum', 'Nenhum'], ['sombra', 'Sombra'], ['elevar', 'Elevar'], ['vazado', 'Vazado'], ['contorno', 'Contorno'], ['fundo', 'Fundo'], ['neon', 'Neon'], ['eco', 'Eco'], ['glitch', 'Glitch'], ['recorte', 'Recorte'], ['degrade', 'Degradê'], ['curva', 'Curva']];
+const ANIMS = [['nenhuma', 'Nenhuma'], ['surgir', 'Surgir'], ['subir', 'Subir'], ['digitar', 'Máquina de escrever'], ['pulso', 'Pulso'], ['piscar', 'Piscar'], ['tremer', 'Tremer'], ['bloco', 'Bloco']];
+const POR = [['letra', 'Letra'], ['palavra', 'Palavra'], ['linha', 'Linha'], ['caixa', 'Caixa inteira']];
+const CAM_RES = [[3840, 2160], [2560, 1440], [1920, 1080], [1600, 900], [1280, 720], [1024, 576], [800, 600], [640, 480]], CAM_FPS = [60, 50, 30, 25, 15];
+const TR = () => ({ x: 0, y: 0, scale: 100, sx: 100, sy: 100, rot: 0, op: 100 });
+let aberto = null;   // { k, aba }
+function novoClipe(casa, tipo) { const c = casa.parentElement, i = +casa.dataset.cam, j = +casa.dataset.j, k = i + ',' + j;
+  CL[k] = tipo === 'texto' ? { tipo, tr: TR(), t: { txt: 'Seu texto aqui', font: 'Archivo', tam: 1.5, cor: '#ffffff', b: true, it: false, caixa: false, al: 'center', ls: 0, lh: 100, fx: 'nenhum', forca: 60, fxCor: '#ff3c9e', anim: 'nenhuma', por: 'letra' } }
+    : { tipo, tr: TR(), c: { cam: 'S21 Ultra de Felipe (celular)', res: '1280x720', fps: 30, esp: false, cl: 0, cr: 0, ct: 0, cb: 0 } };
+  casa.className = 'casa nova'; casa.textContent = tipo === 'texto' ? 'T texto' : '◉ câmera'; casa.style.background = tipo === 'texto' ? 'linear-gradient(135deg,#f4a6c866,#222)' : 'linear-gradient(135deg,#6d7de866,#222)';
+  casa.onpointerdown = () => { poeNoAr(c, casa, i, j); abre(k); };
+  poeNoAr(c, casa, i, j); abre(k); }
+const poeTexto = (casa) => novoClipe(casa, 'texto'), poeCam = (casa) => novoClipe(casa, 'cam');
+function abre(k, aba) { const o = CL[k]; aberto = { k, aba: aba || (o.tipo === 'texto' ? 'Texto' : 'Câmera') }; const [i, j] = k.split(',').map(Number);
+  const P = o.tipo === 'texto' ? ed : edCam; (o.tipo === 'texto' ? edCam : ed).classList.remove('aberto'); P.classList.add('aberto');
+  P.querySelector('.q').textContent = `${CAMS[i]}, casa ${j + 1} · no ar na Composição e nos projetores`;
+  const abas = o.tipo === 'texto' ? ['Texto', 'Efeito e animação', 'Transformar'] : ['Câmera', 'Transformar'], A = P.querySelector('.abas'); A.textContent = '';
+  for (const n of abas) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.aba = n; b.className = n === aberto.aba ? 'on' : ''; b.onclick = () => abre(k, n); A.appendChild(b); }
+  const B = P.querySelector('.corpoEd'); B.textContent = ''; const T = o.t, C = o.c, tr = o.tr;
+  const row = (lab, help, ctl, out) => { const d = document.createElement('div'); d.className = 'r'; d.title = help || ''; const l = document.createElement('span'); l.className = 'rl'; l.textContent = lab; d.append(l, ctl); if (out) d.append(out); B.appendChild(d); return d; };
+  const rng = (lab, obj, key, min, max, step, unit, help) => { const i = document.createElement('input'); i.type = 'range'; i.min = min; i.max = max; i.step = step; i.value = obj[key]; i.dataset.k = key;
+    const o2 = document.createElement('output'); const fmt = () => o2.textContent = (+obj[key]).toFixed(step < 1 ? (step < 0.1 ? 2 : 1) : 0) + (unit || ''); fmt();
+    i.oninput = () => { obj[key] = +i.value; fmt(); }; i.ondblclick = () => { obj[key] = +i.defaultValue; i.value = obj[key]; fmt(); }; return row(lab, help, i, o2); };
+  const sel = (lab, obj, key, opts, help) => { const s = document.createElement('select'); s.dataset.k = key; for (const [v, n] of opts) { const op = document.createElement('option'); op.value = v; op.textContent = n; s.appendChild(op); } s.value = String(obj[key]); s.onchange = () => { obj[key] = typeof obj[key] === 'number' ? +s.value : s.value; abre(k, aberto.aba); }; return row(lab, help, s); };
+  const seg = (lab, opts, help) => { const d = document.createElement('span'); d.className = 'seg'; for (const [n, on, f] of opts) { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = n; b.className = on ? 'on' : ''; b.onclick = () => { f(); abre(k, aberto.aba); }; d.appendChild(b); } return row(lab, help, d); };
+  const cor = (lab, obj, key) => { const i = document.createElement('input'); i.type = 'color'; i.value = obj[key]; i.dataset.k = key; i.oninput = () => obj[key] = i.value; return row(lab, '', i); };
+  if (aberto.aba === 'Texto') {
+    const ta = document.createElement('textarea'); ta.id = 'edTxt'; ta.value = T.txt; ta.oninput = () => T.txt = ta.value; B.appendChild(ta);
+    sel('Fonte', T, 'font', FONTES.map(f => [f, f]), 'Fontes instaladas no Windows.');
+    rng('Tamanho', T, 'tam', 0.5, 10, 0.01, '', 'Tamanho da letra: 1 = um H de 93 px numa composição 1080.');
+    cor('Cor', T, 'cor');
+    seg('Estilo', [['<b>B</b>', T.b, () => T.b = !T.b], ['<i>I</i>', T.it, () => T.it = !T.it], ['aA', T.caixa, () => T.caixa = !T.caixa]], 'Negrito, itálico, maiúsculas');
+    seg('Alinhar', [['Esq.', T.al === 'left', () => T.al = 'left'], ['Centro', T.al === 'center', () => T.al = 'center'], ['Dir.', T.al === 'right', () => T.al = 'right']], 'Alinhamento das linhas');
+    rng('↔ Entre letras', T, 'ls', -20, 100, 1, '', 'Espaço entre letras');
+    rng('↕ Entre linhas', T, 'lh', 50, 250, 5, ' %', 'Espaço entre linhas');
+    setTimeout(() => { ta.focus(); ta.select(); }, 0);
+  }
+  if (aberto.aba === 'Efeito e animação') {
+    sel('Efeito', T, 'fx', EFEITOS, 'Sombra, contorno, neon...');
+    if (T.fx !== 'nenhum') { rng('Força', T, 'forca', 0, 100, 1, ''); cor('Cor do efeito', T, 'fxCor'); }
+    sel('Animação', T, 'anim', ANIMS, 'Como o texto entra ou se mexe');
+    if (T.anim !== 'nenhuma') sel('Por', T, 'por', POR, 'Anima letra a letra, palavra a palavra, linha a linha ou tudo junto');
+  }
+  if (aberto.aba === 'Câmera') {
+    sel('Câmera', C, 'cam', [['S21 Ultra de Felipe (celular)', 'S21 Ultra de Felipe (celular)'], ['HDMI USB Camera', 'HDMI USB Camera']]);
+    sel('Resolução', C, 'res', CAM_RES.map(([w, h]) => [w + 'x' + h, w + '×' + h]), 'Quanto maior, mais nítido e mais pesado. Muda na hora, sem tirar o clipe do ar.');
+    sel('Quadros/s', C, 'fps', CAM_FPS.map(f => [String(f), String(f)]), 'Quantos quadros por segundo a câmera manda.');
+    seg('Espelhar', [['Desligado', !C.esp, () => C.esp = false], ['Espelhado', C.esp, () => C.esp = true]], 'Vira a imagem como num espelho (novo: no normal é o efeito Mirror)');
+    rng('Cortar esquerda', C, 'cl', 0, 50, 1, ' %'); rng('Cortar direita', C, 'cr', 0, 50, 1, ' %'); rng('Cortar em cima', C, 'ct', 0, 50, 1, ' %'); rng('Cortar embaixo', C, 'cb', 0, 50, 1, ' %');
+    const n = document.createElement('div'); n.className = 'q'; n.innerHTML = 'Espelhar e Cortar são <b>novos</b>: no programa normal não existem no clipe. Seguir rosto: <s>desligado no Algodão-doce</s>.'; B.appendChild(n);
+  }
+  if (aberto.aba === 'Transformar') {
+    rng('Posição X', tr, 'x', -200, 200, 1, '', '−100 é a esquerda, 100 a direita.');
+    rng('Posição Y', tr, 'y', -200, 200, 1, '', '−100 é embaixo, 100 em cima.');
+    rng('Escala', tr, 'scale', 0, 1000, 1, ' %', 'Tamanho, largura e altura juntas. 100 % é o tamanho normal.');
+    rng('Largura', tr, 'sx', 0, 1000, 1, ' %', 'Só a largura. Multiplica a Escala.');
+    rng('Altura', tr, 'sy', 0, 1000, 1, ' %', 'Só a altura. Multiplica a Escala.');
+    rng('Giro', tr, 'rot', -180, 180, 1, ' °', 'Ângulo em graus.');
+    rng('Opacidade', tr, 'op', 0, 100, 1, ' %', 'Opacidade do clipe. Multiplica a da camada.');
+    const n = document.createElement('div'); n.className = 'q'; n.textContent = 'Mesmos nomes e faixas do painel Clipe do programa normal (Transform e Opacidade). Duplo clique volta ao padrão.'; B.appendChild(n);
+  }
+}
+document.getElementById('edFecha').addEventListener('click', () => { ed.classList.remove('aberto'); aberto = null; });
+document.getElementById('camFecha').addEventListener('click', () => { edCam.classList.remove('aberto'); aberto = null; });
+const fant = document.createElement('div'); fant.className = 'fantasma'; document.body.appendChild(fant);
+function botaoQuePoe(bt, nome, rotulo, poe) { let arr = null;
+  bt.addEventListener('pointerdown', (e) => { arr = { x: e.clientX, y: e.clientY, mexeu: false }; bt.setPointerCapture(e.pointerId); });
+  bt.addEventListener('pointermove', (e) => { if (!arr) return; if (!arr.mexeu && Math.hypot(e.clientX - arr.x, e.clientY - arr.y) > 5) arr.mexeu = true;
+    if (arr.mexeu) { fant.textContent = rotulo; fant.style.display = 'block'; fant.style.left = e.clientX + 8 + 'px'; fant.style.top = e.clientY + 8 + 'px';
+      grade.querySelectorAll('.alvo').forEach(x => x.classList.remove('alvo')); const a = document.elementFromPoint(e.clientX, e.clientY)?.closest('.casa'); if (a) a.classList.add('alvo'); } });
+  bt.addEventListener('pointerup', (e) => { if (!arr) return; const m = arr.mexeu; arr = null; fant.style.display = 'none'; grade.querySelectorAll('.alvo').forEach(x => x.classList.remove('alvo'));
+    if (m) { const a = document.elementFromPoint(e.clientX, e.clientY)?.closest('.casa'); if (a && getComputedStyle(a.parentElement).display !== 'none') poe(a); return; }
+    const c = grade.querySelectorAll('.cam')[camSel], v = c.querySelector('.casa.vazia');
+    if (v) poe(v); else avisa(`${CAMS[camSel]} não tem casa vazia: arraste ${nome} para cima de uma casa para trocar.`); }); }
+botaoQuePoe(document.getElementById('btTexto'), 'o Texto', 'T texto', poeTexto);
+botaoQuePoe(document.getElementById('btCam'), 'a Câmera', '◉ câmera', poeCam);
+const FX = [['Blur', 0], ['Hue Rotate', 0], ['Mirror', 0], ['Kaleidoscope', 0], ['Strobe', 0], ['Threshold', 0], ['Trails', 1], ['Delay RGB', 1], ['Bloom', 1], ['Background Removal', 1], ['Seguir rosto', 1], ['Slice Delay', 1]];
+const fx = document.getElementById('fx'); for (const [n, p] of FX) { const s = document.createElement('span'); s.textContent = n; if (p) { s.className = 'pesado'; s.dataset.o = n; } fx.appendChild(s); }
+const prog = document.getElementById('prog'), toast = document.getElementById('toast'); let tt;
+const avisa = (t) => { toast.textContent = t; toast.style.display = 'block'; clearTimeout(tt); tt = setTimeout(() => toast.style.display = 'none', 3200); };
+document.addEventListener('pointerdown', (e) => { const p = e.target.closest('.pesado'); if (p && prog.classList.contains('doce')) avisa(`“${p.dataset.o}” está desligado no Algodão-doce. Para usar: OpenLuz › Reabrir no modo normal.`); });
+const mem = document.getElementById('mem');
+const pintaMem = () => { const d = prog.classList.contains('doce'), v = d ? NUM.algodao : NUM.normal; mem.textContent = 'memória: ' + (v ? v + ' MB' : '— (medir)'); };
+document.querySelectorAll('input[name=modo]').forEach(r => r.addEventListener('change', () => { prog.classList.toggle('doce', r.value === 'doce' && r.checked); pintaMem(); }));
+pintaMem();
+const dlg = document.getElementById('dlg');
+document.getElementById('abrirComp').addEventListener('click', () => { if (prog.classList.contains('doce')) dlg.classList.add('aberto'); else avisa('No modo normal a composição abre inteira.'); });
+document.getElementById('dlgOk').addEventListener('click', () => dlg.classList.remove('aberto'));
+document.getElementById('dlgNormal').addEventListener('click', () => { dlg.classList.remove('aberto'); document.querySelector('input[value=normal]').click(); avisa('Reabrindo no modo normal…'); });
+const camOff = document.createElement('canvas');
+function desenhaClipe(g, W, H, o, t) { const tr = o.tr; g.save(); g.globalAlpha = tr.op / 100;
+  g.translate(W / 2 + tr.x / 100 * W / 2, H / 2 - tr.y / 100 * H / 2); g.rotate(-tr.rot * Math.PI / 180); g.scale(tr.scale / 100 * tr.sx / 100, tr.scale / 100 * tr.sy / 100);
+  if (o.tipo === 'cam') { const C = o.c, [rw] = C.res.split('x').map(Number), ow = Math.max(8, Math.round(W * Math.min(1, rw / 1920))), oh = Math.max(5, Math.round(ow * H / W));
+    camOff.width = ow; camOff.height = oh; const q = camOff.getContext('2d'), tq = Math.floor(t / 1000 * C.fps) / C.fps, dx = Math.sin(tq * 1.6) * .12 * ow;
+    const gr = q.createLinearGradient(0, 0, 0, oh); gr.addColorStop(0, '#2b3350'); gr.addColorStop(1, '#141724'); q.fillStyle = gr; q.fillRect(0, 0, ow, oh);
+    q.fillStyle = '#c9a27e'; q.beginPath(); q.ellipse(ow * .42 + dx, oh * .4, oh * .13, oh * .17, 0, 0, 7); q.fill(); q.fillStyle = '#6d7de8'; q.beginPath(); q.ellipse(ow * .42 + dx, oh * .98, oh * .32, oh * .34, 0, 0, 7); q.fill();
+    q.fillStyle = '#e2b13c'; q.fillRect(ow * .72, oh * .25, ow * .06, oh * .6);   // um objeto à direita, para ver o espelhar
+    g.imageSmoothingEnabled = false; if (C.esp) g.scale(-1, 1);
+    const x0 = (C.esp ? C.cr : C.cl) / 100, x1 = 1 - (C.esp ? C.cl : C.cr) / 100,   /* cortar fala do que se vê: com o espelhar, a esquerda da tela é a direita da câmera */ y0 = C.ct / 100, y1 = 1 - C.cb / 100;
+    if (x1 > x0 && y1 > y0) g.drawImage(camOff, x0 * ow, y0 * oh, (x1 - x0) * ow, (y1 - y0) * oh, -W / 2 + x0 * W, -H / 2 + y0 * H, (x1 - x0) * W, (y1 - y0) * H);
+    g.restore(); return; }
+  const T = o.t, px = T.tam * H * .12, ph = (t / 2000) % 1, bt = (t / 500) % 1;
+  const linhas = (T.caixa ? T.txt.toUpperCase() : T.txt).split('\n'), lh = px * T.lh / 100 * 1.12;
+  g.font = `${T.it ? 'italic ' : ''}${T.b ? 900 : 400} ${px}px "${T.font}"`; g.letterSpacing = (px * T.ls / 100) + 'px'; g.textBaseline = 'middle'; g.textAlign = T.al;
+  const larg = Math.max(...linhas.map(l => g.measureText(l).width)), ax = T.al === 'left' ? -larg / 2 : T.al === 'right' ? larg / 2 : 0;
+  let alfa = 1, dy = 0, esc = 1, mostra = Infinity, jx = 0, jy = 0, bloco = 1;
+  if (T.anim === 'surgir') alfa = Math.min(1, ph * 2); if (T.anim === 'subir') { alfa = Math.min(1, ph * 2); dy = (1 - Math.min(1, ph * 2)) * px; }
+  if (T.anim === 'digitar') mostra = Math.floor(ph * 1.5 * linhas.join('').length); if (T.anim === 'pulso') esc = 1 + .18 * Math.max(0, 1 - bt * 4);
+  if (T.anim === 'piscar') alfa = bt < .5 ? 1 : 0; if (T.anim === 'tremer') { jx = (Math.random() - .5) * px * .08; jy = (Math.random() - .5) * px * .08; } if (T.anim === 'bloco') bloco = Math.min(1, ph * 2);
+  g.globalAlpha *= alfa; g.scale(esc, esc); g.translate(jx, dy + jy);
+  if (bloco < 1) { g.beginPath(); g.rect(-larg / 2 - px, -H, (larg + 2 * px) * bloco, 2 * H); g.clip(); }
+  let usados = 0; const f = T.forca / 100;
+  linhas.forEach((l0, n) => { const l = l0.slice(0, Math.max(0, mostra - usados)); usados += l0.length; const y = (n - (linhas.length - 1) / 2) * lh;
+    const pintaTxt = (cor, ox = 0, oy = 0) => { g.fillStyle = cor; g.fillText(l, ax + ox, y + oy); };
+    if (T.fx === 'fundo') { g.fillStyle = T.fxCor; const w = g.measureText(l).width; g.fillRect(ax - (T.al === 'center' ? w / 2 : T.al === 'right' ? w : 0) - px * .2, y - lh / 2, w + px * .4, lh); }
+    if (T.fx === 'sombra') { g.shadowColor = T.fxCor; g.shadowOffsetX = g.shadowOffsetY = px * .12 * f; g.shadowBlur = px * .2 * f; }
+    if (T.fx === 'neon') { g.shadowColor = T.fxCor; g.shadowBlur = px * .6 * f; }
+    if (T.fx === 'elevar') for (let s = 6; s > 0; s--) pintaTxt(T.fxCor, s * px * .02 * f, s * px * .02 * f);
+    if (T.fx === 'eco') for (let s = 3; s > 0; s--) { g.globalAlpha *= .6; pintaTxt(T.fxCor, s * px * .12 * f, 0); g.globalAlpha /= .6; }
+    if (T.fx === 'glitch') { pintaTxt('#ff004c', -px * .05 * f, 0); pintaTxt('#00e5ff', px * .05 * f, 0); }
+    if (T.fx === 'contorno' || T.fx === 'neon') { g.lineWidth = px * .12 * f; g.strokeStyle = T.fxCor; g.lineJoin = 'round'; g.strokeText(l, ax, y); }
+    if (T.fx === 'vazado') { g.lineWidth = Math.max(1, px * .05); g.strokeStyle = T.cor; g.strokeText(l, ax, y); }
+    else if (T.fx === 'degrade') { const gr = g.createLinearGradient(0, y - px / 2, 0, y + px / 2); gr.addColorStop(0, T.cor); gr.addColorStop(1, T.fxCor); pintaTxt(gr); }
+    else if (T.fx === 'recorte') { pintaTxt(T.cor); g.save(); g.beginPath(); g.rect(-W, y, 2 * W, px); g.clip(); pintaTxt(T.fxCor, px * .04 * f, 0); g.restore(); }
+    else pintaTxt(T.cor);
+    g.shadowBlur = 0; g.shadowOffsetX = g.shadowOffsetY = 0; });
+  g.restore(); }
+// desenhos de mentira: cores que andam conforme o que está no ar; por cima, texto e câmera no ar (da Camada 1 para cima)
+const cv = ['comp', 'prev', 'p1', 'p2'].map(id => document.getElementById(id));
+function pinta(t) { for (const c of cv) { const r = c.getBoundingClientRect(); if (!r.width) continue; c.width = r.width; c.height = r.height; const g = c.getContext('2d');
+    const n = Object.keys(ativa).length || 1; for (let k = 0; k < n; k++) { g.fillStyle = `hsl(${(t / 30 + k * 90) % 360} 60% ${30 + k * 8}%)`; g.globalAlpha = .6; g.beginPath(); g.arc(r.width * (.3 + .4 * Math.sin(t / 900 + k)), r.height / 2, r.height * .4, 0, 7); g.fill(); }
+    g.globalAlpha = 1; for (const k of Object.keys(CL).sort((a, b) => +b.split(',')[0] - +a.split(',')[0])) { const [ci, cj] = k.split(',').map(Number); if (ativa[ci] === cj) desenhaClipe(g, r.width, r.height, CL[k], t); }
+    if (Object.keys(CL).some(k => CL[k].tipo === 'cam' && ativa[+k.split(',')[0]] === +k.split(',')[1])) { g.fillStyle = '#e33'; g.beginPath(); g.arc(r.width - 10, 10, 4, 0, 7); g.fill(); } }
+  requestAnimationFrame(pinta); }
+requestAnimationFrame(pinta);
+</script>

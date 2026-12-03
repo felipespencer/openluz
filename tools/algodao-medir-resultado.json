@@ -1,0 +1,513 @@
+{
+ "vazio": {
+  "sit": "vazio",
+  "abrir_ms": 785,
+  "ocioso": {
+   "mb": 459,
+   "n": 6
+  },
+  "saidas": 2,
+  "motor_qps": null,
+  "controle": {
+   "qps": 60,
+   "pior": 17
+  },
+  "saidas_qps": [
+   {
+    "qps": 60,
+    "pior": 17
+   },
+   {
+    "qps": 60,
+    "pior": 17
+   }
+  ],
+  "cpu_pct_1nucleo": 32.1,
+  "privada_mb": 817,
+  "trabalho": {
+   "mb": 467,
+   "n": 6
+  },
+  "heap_js_mb": 2,
+  "excecoes": [],
+  "em": "2026-12-03T11:45:31.008Z"
+ },
+ "normal": {
+  "sit": "normal",
+  "abrir_ms": 3441,
+  "ocioso": {
+   "mb": 1209,
+   "n": 8
+  },
+  "saidas": 2,
+  "motor_qps": 30,
+  "controle": {
+   "qps": 60,
+   "pior": 33
+  },
+  "saidas_qps": [
+   {
+    "qps": 60,
+    "pior": 33
+   },
+   {
+    "qps": 60,
+    "pior": 33
+   }
+  ],
+  "cpu_pct_1nucleo": 69.7,
+  "privada_mb": 1961,
+  "trabalho": {
+   "mb": 1319,
+   "n": 8
+  },
+  "heap_js_mb": 8,
+  "no_ar": "0,0 telas proj,proj",
+  "excecoes": [],
+  "em": "2026-12-03T11:56:13.022Z"
+ },
+ "sem-ia": {
+  "sit": "sem-ia",
+  "abrir_ms": 3487,
+  "ocioso": {
+   "mb": 662,
+   "n": 7
+  },
+  "saidas": 2,
+  "motor_qps": 30,
+  "controle": {
+   "qps": 60,
+   "pior": 17
+  },
+  "saidas_qps": [
+   {
+    "qps": 60,
+    "pior": 17
+   },
+   {
+    "qps": 60,
+    "pior": 17
+   }
+  ],
+  "cpu_pct_1nucleo": 66,
+  "privada_mb": 773,
+  "trabalho": {
+   "mb": 780,
+   "n": 7
+  },
+  "heap_js_mb": 8,
+  "no_ar": "0,0 telas proj,proj",
+  "excecoes": [],
+  "em": "2026-12-03T11:47:16.709Z"
+ },
+ "sem-laser": {
+  "sit": "sem-laser",
+  "abrir_ms": 3432,
+  "ocioso": {
+   "mb": 1205,
+   "n": 8
+  },
+  "saidas": 2,
+  "motor_qps": 30,
+  "controle": {
+   "qps": 60,
+   "pior": 17
+  },
+  "saidas_qps": [
+   {
+    "qps": 60,
+    "pior": 17
+   },
+   {
+    "qps": 60,
+    "pior": 17
+   }
+  ],
+  "cpu_pct_1nucleo": 57.7,
+  "privada_mb": 1869,
+  "trabalho": {
+   "mb": 1324,
+   "n": 8
+  },
+  "heap_js_mb": 7,
+  "no_ar": "0,0 telas proj,proj",
+  "excecoes": [],
+  "em": "2026-12-03T11:48:09.474Z"
+ },
+ "sem-automape": {
+  "sit": "sem-automape",
+  "abrir_ms": 3360,
+  "ocioso": {
+   "mb": 1208,
+   "n": 8
+  },
+  "saidas": 2,
+  "motor_qps": 30,
+  "controle": {
+   "qps": 60,
+   "pior": 17
+  },
+  "saidas_qps": [
+   {
+    "qps": 60,
+    "pior": 17
+   },
+   {
+    "qps": 60,
+    "pior": 17
+   }
+  ],
+  "cpu_pct_1nucleo": 54.8,
+  "privada_mb": 1851,
+  "trabalho": {
+   "mb": 1323,
+   "n": 8
+  },
+  "heap_js_mb": 8,
+  "no_ar": "0,0 telas proj,proj",
+  "excecoes": [],
+  "em": "2026-12-03T11:49:02.141Z"
+ },
+ "sem-conector": {
+  "sit": "sem-conector",
+  "abrir_ms": 3535,
+  "ocioso": {
+   "mb": 1211,
+   "n": 8
+  },
+  "saidas": 2,
+  "motor_qps": 30,
+  "controle": {
+   "qps": 60,
+   "pior": 17
+  },
+  "saidas_qps": [
+   {
+    "qps": 60,
+    "pior": 17
+   },
+   {
+    "qps": 60,
+    "pior": 17
+   }
+  ],
+  "cpu_pct_1nucleo": 64.6,
+  "privada_mb": 1872,
+  "trabalho": {
+   "mb": 1328,
+   "n": 8
+  },
+  "heap_js_mb": 8,
+  "no_ar": "0,0 telas proj,proj",
+  "excecoes": [],
+  "em": "2026-12-03T11:49:54.991Z"
+ },
+ "sem-editor-texto": {
+  "sit": "sem-editor-texto",
+  "abrir_ms": 3454,
+  "ocioso": {
+   "mb": 1208,
+   "n": 8
+  },
+  "saidas": 2,
+  "motor_qps": 30,
+  "controle": {
+   "qps": 60,
+   "pior": 17
+  },
+  "saidas_qps": [
+   {
+    "qps": 60,
+    "pior": 17
+   },
+   {
+    "qps": 60,
+    "pior": 17
+   }
+  ],
+  "cpu_pct_1nucleo": 72.3,
+  "privada_mb": 1862,
+  "trabalho": {
+   "mb": 1323,
+   "n": 8
+  },
+  "heap_js_mb": 8,
+  "no_ar": "0,0 telas proj,proj",
+  "excecoes": [],
+  "em": "2026-12-03T11:50:47.807Z"
+ },
+ "sem-webcam": {
+  "sit": "sem-webcam",
+  "abrir_ms": 3467,
+  "ocioso": {
+   "mb": 1204,
+   "n": 8
+  },
+  "saidas": 2,
+  "motor_qps": 30,
+  "controle": {
+   "qps": 60,
+   "pior": 17
+  },
+  "saidas_qps": [
+   {
+    "qps": 60,
+    "pior": 17
+   },
+   {
+    "qps": 60,
+    "pior": 17
+   }
+  ],
+  "cpu_pct_1nucleo": 62.5,
+  "privada_mb": 1880,
+  "trabalho": {
+   "mb": 1332,
+   "n": 8
+  },
+  "heap_js_mb": 8,
+  "no_ar": "0,0 telas proj,proj",
+  "excecoes": [],
+  "em": "2026-12-03T11:51:40.591Z"
+ },
+ "sem-apc40": {
+  "sit": "sem-apc40",
+  "abrir_ms": 3280,
+  "ocioso": {
+   "mb": 1203,
+   "n": 8
+  },
+  "saidas": 2,
+  "motor_qps": 30,
+  "controle": {
+   "qps": 60,
+   "pior": 17
+  },
+  "saidas_qps": [
+   {
+    "qps": 60,
+    "pior": 17
+   },
+   {
+    "qps": 60,
+    "pior": 17
+   }
+  ],
+  "cpu_pct_1nucleo": 63.5,
+  "privada_mb": 1898,
+  "trabalho": {
+   "mb": 1339,
+   "n": 8
+  },
+  "heap_js_mb": 8,
+  "no_ar": "0,0 telas proj,proj",
+  "excecoes": [],
+  "em": "2026-12-03T11:52:33.224Z"
+ },
+ "algodao": {
+  "sit": "algodao",
+  "abrir_ms": 3141,
+  "ocioso": {
+   "mb": 655,
+   "n": 7
+  },
+  "saidas": 2,
+  "motor_qps": 30,
+  "controle": {
+   "qps": 60,
+   "pior": 17
+  },
+  "saidas_qps": [
+   {
+    "qps": 60,
+    "pior": 17
+   },
+   {
+    "qps": 60,
+    "pior": 17
+   }
+  ],
+  "cpu_pct_1nucleo": 53.1,
+  "privada_mb": 755,
+  "trabalho": {
+   "mb": 789,
+   "n": 7
+  },
+  "heap_js_mb": 6,
+  "no_ar": "0,0,-1 telas proj,proj",
+  "excecoes": [],
+  "em": "2026-12-03T13:30:23.866Z"
+ },
+ "so-sem-ort": {
+  "sit": "so-sem-ort",
+  "abrir_ms": 3300,
+  "ocioso": {
+   "mb": 1206,
+   "n": 8
+  },
+  "saidas": 2,
+  "motor_qps": 30,
+  "controle": {
+   "qps": 60,
+   "pior": 17
+  },
+  "saidas_qps": [
+   {
+    "qps": 60,
+    "pior": 17
+   },
+   {
+    "qps": 60,
+    "pior": 17
+   }
+  ],
+  "cpu_pct_1nucleo": 64.8,
+  "privada_mb": 1889,
+  "trabalho": {
+   "mb": 1344,
+   "n": 8
+  },
+  "heap_js_mb": 8,
+  "no_ar": "0,0 telas proj,proj",
+  "excecoes": [],
+  "em": "2026-12-03T11:54:27.574Z"
+ },
+ "so-sem-recorte-rosto": {
+  "sit": "so-sem-recorte-rosto",
+  "abrir_ms": 3388,
+  "ocioso": {
+   "mb": 665,
+   "n": 7
+  },
+  "saidas": 2,
+  "motor_qps": 30,
+  "controle": {
+   "qps": 60,
+   "pior": 17
+  },
+  "saidas_qps": [
+   {
+    "qps": 60,
+    "pior": 17
+   },
+   {
+    "qps": 60,
+    "pior": 17
+   }
+  ],
+  "cpu_pct_1nucleo": 65.8,
+  "privada_mb": 742,
+  "trabalho": {
+   "mb": 786,
+   "n": 7
+  },
+  "heap_js_mb": 8,
+  "no_ar": "0,0 telas proj,proj",
+  "excecoes": [],
+  "em": "2026-12-03T11:55:20.256Z"
+ },
+ "algodao-texto": {
+  "sit": "algodao-texto",
+  "abrir_ms": 3265,
+  "ocioso": {
+   "mb": 654,
+   "n": 7
+  },
+  "saidas": 2,
+  "motor_qps": 30,
+  "controle": {
+   "qps": 60,
+   "pior": 17
+  },
+  "saidas_qps": [
+   {
+    "qps": 60,
+    "pior": 17
+   },
+   {
+    "qps": 60,
+    "pior": 17
+   }
+  ],
+  "cpu_pct_1nucleo": 56.3,
+  "privada_mb": 761,
+  "trabalho": {
+   "mb": 778,
+   "n": 7
+  },
+  "heap_js_mb": 6,
+  "no_ar": "0,0,-1 telas proj,proj",
+  "excecoes": [],
+  "em": "2026-12-03T13:31:16.499Z"
+ },
+ "algodao-cam": {
+  "sit": "algodao-cam",
+  "abrir_ms": 3184,
+  "ocioso": {
+   "mb": 659,
+   "n": 7
+  },
+  "camera": "camera S21 Ultra de Felipe (Câmera Virtual do Windows) (stream ok)",
+  "saidas": 2,
+  "motor_qps": 30,
+  "controle": {
+   "qps": 60,
+   "pior": 17
+  },
+  "saidas_qps": [
+   {
+    "qps": 60,
+    "pior": 17
+   },
+   {
+    "qps": 60,
+    "pior": 17
+   }
+  ],
+  "cpu_pct_1nucleo": 53.5,
+  "privada_mb": 718,
+  "trabalho": {
+   "mb": 751,
+   "n": 7
+  },
+  "heap_js_mb": 7,
+  "no_ar": "0,0,0 telas proj,proj",
+  "excecoes": [],
+  "em": "2026-12-03T13:32:10.815Z"
+ },
+ "algodao-cam-rosto": {
+  "sit": "algodao-cam-rosto",
+  "abrir_ms": 3594,
+  "ocioso": {
+   "mb": 656,
+   "n": 7
+  },
+  "camera": "camera S21 Ultra de Felipe (Câmera Virtual do Windows) (stream ok)",
+  "saidas": 2,
+  "motor_qps": 30,
+  "controle": {
+   "qps": 60,
+   "pior": 17
+  },
+  "saidas_qps": [
+   {
+    "qps": 60,
+    "pior": 17
+   },
+   {
+    "qps": 60,
+    "pior": 17
+   }
+  ],
+  "cpu_pct_1nucleo": 62.8,
+  "privada_mb": 1075,
+  "trabalho": {
+   "mb": 1132,
+   "n": 8
+  },
+  "heap_js_mb": 7,
+  "no_ar": "0,0,0 telas proj,proj",
+  "excecoes": [],
+  "em": "2026-12-03T13:29:19.049Z"
+ }
+}
