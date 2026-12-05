@@ -46,7 +46,7 @@ export const MORE = [
   // CRT do Resolume 7.28, medido na bancada (tools/compare/sondas/crt_*.py). Unidade do tubo: coluna = 3 × Left/Right + 2 × Between Slots + 1; fileira = 2 × (Height Scale + Top/Bottom);
   // o tubo inteiro é encaixado na saída. Colunas pares e ímpares se deslocam ±¼ de fileira × Shift. Fósforo: triângulo na largura, entalhe entre fileiras,
   // cor da célula × ganho (1,45 × ((Brightness−1)/49)^0,88), limitada a 1; Spread abre a altura do feixe; Power pela raiz; Tilt só escurece.
-  // Bloom: máscara × cor da célula desfocada (gaussiana), ganho 5,47 × (Amount−25)/75 saturando com Width. Valores inteiros nas medidas da grade (02-11).
+  // Bloom: máscara × cor da célula desfocada (gaussiana) por cima de 10% da máscara; ganho linear no Amount (desligado até 25), saturando com Width. Valores inteiros nas medidas da grade (02-11).
   { id: 'crt', name: 'CRT', desc: 'Tubo de TV antiga: máscara de fósforo vermelho, verde e azul, brilho que vaza, curvatura e cantos escuros.',
     params: [P('cols', 'Colunas', 340, 1, 720, 1), P('rows', 'Fileiras', 115, 1, 240, 1), P('shiftc', 'Deslocamento', 100, 0, 100, 1, ' %'), P('vig', 'Vinheta', 0, 0, 100, 1, ' %'), P('fish', 'Olho de peixe', 0, 0, 100, 1, ' %'), P('spread', 'Espalhar', 50, 0, 100, 1, ' %'), P('bright', 'Brilho', 50, 1, 100, 1, ' %'),
       P('bloomA', 'Bloom: quantidade', 100, 0, 100, 1, ' %'), P('bloomW', 'Bloom: largura', 50, 0, 300, 1, ' %'), P('bloomH', 'Bloom: altura', 50, 0, 300, 1, ' %'),
@@ -56,8 +56,8 @@ export const MORE = [
       LIST('cR', 'Cor direita', ['R', 'G', 'B'], ['R', 'G', 'B'], 2), P('pR', 'Força direita', 1, 0, 1), P('tR', 'Inclinação direita', 0, -1, 1, 0.01, ' x'),
       P('hs', 'Escala da altura', 4, 1, 10, 0.01, ' x'), LIST('disp', 'Exibição', ['Encaixar na saída', 'Nativo'], ['Fit to Output', 'Native'], 0)],
     rparams: { Columns: 'cols', Rows: 'rows', Shift: 'shiftc', Vignette: 'vig', Fisheye: 'fish', Spread: 'spread', Brightness: 'bright', 'Bloom Amount': 'bloomA', 'Bloom Width': 'bloomW', 'Bloom Height': 'bloomH', 'Between Slots': 'gapS', 'Left/Right': 'gapX', 'Top/Bottom': 'gapY', 'Color Left': 'cL', 'Power Left': 'pL', 'Tilt Left': 'tL', 'Color Middle': 'cM', 'Power Middle': 'pM', 'Tilt Middle': 'tM', 'Color Right': 'cR', 'Power Right': 'pR', 'Tilt Right': 'tR', 'Height Scale': 'hs', 'Display Mode': 'disp' },
-    // bloom medido (sondas/crt_bloom_fit5.py): gaussiana de sigma 1,81 × (Width/50)^0,95 unidades na largura e 0,8 + 0,031 × Height na altura
-    gauss: (v, w, h) => { const s = crtEscala(v, w, h); return v.bloomA > 25 && v.bloomW > 0 ? [s * 1.81 * Math.pow(v.bloomW / 50, 0.95), s * (0.8 + 0.031 * v.bloomH)] : [0, 0]; },
+    // bloom medido (sondas/crt_bloom_fit6.py): gaussiana de sigma 1,34 × Width/50 unidades na largura e 0,048 × Height − 0,74 na altura
+    gauss: (v, w, h) => { const s = crtEscala(v, w, h); return v.bloomA > 25 && v.bloomW > 0 ? [s * 1.34 * v.bloomW / 50, s * Math.max(0.048 * v.bloomH - 0.74, 0.27)] : [0, 0]; },
     stage: `vec4 fx(vec2 uv){
       vec2 p = (uv - 0.5) * 2.0; p *= 1.0 + fish * 0.0007 * (dot(p, p) - 1.0); vec2 q = p * 0.5 + 0.5;
       float bs = floor(gapS + 0.5), hr = floor(hs + 0.5), tb = floor(gapY + 0.5), lr = floor(gapX + 0.5);
@@ -85,9 +85,13 @@ export const MORE = [
       }
       return vec4(out3, 1.0); }`,
     glsl: `vec4 fx(vec2 uv){
-      // ganho do bloom: nada até Amount 25, linear depois; satura com Width (0 = sem bloom)
-      float bg = 5.47 * max(bloomA - 25.0, 0.0) / 75.0 * (1.0 - exp(-bloomW / 39.5)) * pow(bright / 50.0, 0.6);
-      vec3 c = texture(uMid, uv).rgb + (bg > 0.0 ? bg * texture(uPrev, uv).rgb : vec3(0.0));
+      // bloom: desligado até Amount 25 (e com Width 0); ligado, a máscara fica com 10% e o brilho desfocado toma conta, ganho linear no Amount e saturando com Width
+      bool bon = bloomA > 25.0 && bloomW > 0.0;
+      // dividido pela densidade da máscara (fendas mais juntas não acendem mais o bloom), 1 nas medidas padrão; medido:
+      // só Between Slots e Top/Bottom contam (Left/Right e Height Scale pioram a medida se entram)
+      float dens = (6.0 / (2.0 * floor(gapS + 0.5) + 4.0)) * (10.0 / (9.0 + floor(gapY + 0.5)));
+      float bg = bon ? 1.0 / dens * (1.03 + 0.042 * bloomA) * 1.293 * (1.0 - exp(-bloomW / 33.7)) * pow(bright / 50.0, 0.6) : 0.0;
+      vec3 c = (bon ? 0.1 + 0.18 * clamp((75.0 - bloomA) / 25.0, 0.0, 1.0) : 1.0) * texture(uMid, uv).rgb + (bon ? bg * texture(uPrev, uv).rgb : vec3(0.0));
       float f = 16.0 * uv.x * uv.y * (1.0 - uv.x) * (1.0 - uv.y);
       // Vignette (medida em 25/50/75/100): o valor muda a forma, não a força; limite((f − e0)/(e1 − e0))^p, tabela interpolada
       float V = clamp(vig / 25.0, 0.0, 4.0);
