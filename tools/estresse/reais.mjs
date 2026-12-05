@@ -62,8 +62,6 @@ try {
   const click = async (expr) => { const r = await ev(`const e = (${expr}); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 };`); if (!r) throw new Error('não achei ' + expr); for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: r.x, y: r.y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 }); await wait(300); };
   for (let i = 0; i < 3 && await ev(`return document.querySelectorAll('.dlgOver').length;`) > 0; i++) { await click(`[...document.querySelectorAll('.dlgOver button')].find(b => /Pular|Cancelar|Fechar/.test(b.textContent)) || [...document.querySelectorAll('.dlgOver button')].pop()`); await wait(500); }
   await ev(`return ${TAP};`);
-  // HW=1: o reprodutor do Lízu decodifica na placa (a opção "decodificação na placa" da Configuração), em vez do processador
-  if (process.env.HW) await ev(`window.__projSoftDecode = false; return 1;`);
   const info = await ev(`return await D.info();`);
   const mon = await ev(`return await D.displays();`), proj = mon.filter(d => !d.primary), nQuer = UMA ? 1 : 2;
   if (proj.length < nQuer) throw new Error(`preciso de ${nQuer} projetor(es); há ${proj.length}`);
@@ -73,11 +71,11 @@ try {
   if (!await ev(`return S.screens.some(s => s.win && !s.win.closed);`)) await click(`document.querySelector('#btnOut')`);
   await wait(3000);
   const nOut = await ev(`return S.screens.filter(s => s.win && !s.win.closed).length;`);
-  diz(`# Vídeos reais (12-34), ${STAMP}: versão ${info.version} dev; Lízu decodificado ${process.env.HW ? 'NA PLACA' : 'no processador'}; ${nOut} saída(s) abertas; composição ${await ev(`return P.engine.W + '×' + P.engine.H;`)} a 30 qps`);
+  diz(`# Vídeos reais (12-34), ${STAMP}: versão ${info.version} dev; Lízu decodificado ${process.env.SOFT ? 'no processador (SOFT=1)' : 'na placa'}; ${nOut} saída(s) abertas; composição ${await ev(`return P.engine.W + '×' + P.engine.H;`)} a 30 qps`);
 
   // ---- ferramentas
   const limpa = async () => { await ev(`for (let i = 0; i < S.layers.length; i++) P.eject(i); for (const L of S.layers) for (let c = 0; c < L.clips.length; c++) if (L.clips[c]) { try { P.C.releaseClip(L.clips[c]); } catch { } L.clips[c] = null; } return 1;`); await wait(500); };
-  const put = async (l, c, p) => { const t0 = Date.now(); await ev(`window.__projSoftDecode = ${process.env.HW ? 'false' : 'true'}; return 1;`); const ok = await ev(`return await P.putPath(${l}, ${c}, ${JSON.stringify(p)}, ${JSON.stringify(path.basename(p))});`); return { ok, ms: Date.now() - t0 }; };
+  const put = async (l, c, p) => { const t0 = Date.now(); await ev(`window.__projSoftDecode = ${process.env.SOFT ? 'true' : 'false'}; return 1;`); const ok = await ev(`return await P.putPath(${l}, ${c}, ${JSON.stringify(p)}, ${JSON.stringify(path.basename(p))});`); return { ok, ms: Date.now() - t0 }; };
   const K = `S.layers[0].clips[0]`;
   const grava = async (ms, fps) => { await ev(`window.__fps = ${fps}; window.__reg = []; window.__aud.blocos = []; window.__grava = true; return 1;`); await wait(ms);
     return ev(`window.__grava = false; const k = ${K}, v = k && (k.player ? k.player.audio : k.el), q = v && v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null; return { reg: window.__reg, aud: window.__aud.blocos, qps: P.loopQps(), perdidosDecoder: q ? q.droppedVideoFrames : null, brilho: window.__brilho(P.engine) };`); };

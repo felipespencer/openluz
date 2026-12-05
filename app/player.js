@@ -11,11 +11,13 @@
 // (a decodificação de vídeo do Windows, a mesma dos clipes comuns; `live`). O WebCodecs só entra
 // em pausa, pulo, esfregar, ré e velocidade diferente de 1x. Três decodificadores WebCodecs o
 // tempo todo derrubavam o processo de GPU (na placa) ou ficavam para trás (por software).
+// 2026-12-05 (12-34): o WebCodecs volta para a placa por padrão; com o híbrido, ele só trabalha fora da 1x.
 import * as MP4Box from './vendor/mp4box.all.mjs';
 
 const CACHE = 45;        // quadros decodificados guardados (1,5 s a 30 fps); cada um é um quadro inteiro na placa
 const DATA_CACHE = 240;  // amostras comprimidas guardadas (8 s a 30 fps); o resto fica no disco
 const PREFETCH = 24;     // amostras lidas adiantado na direção em que toca
+const PLACA_MAX = 2;     // vídeos do Lízu decodificando na placa ao mesmo tempo (o resto vai no processador; 12-34)
 
 export class FramePlayer {
   constructor(path, desktop, url) {
@@ -63,7 +65,12 @@ export class FramePlayer {
     const box = entry.avcC || entry.hvcC || entry.vpcC || entry.av1C;
     let description;
     if (box) { const ds = new MP4Box.DataStream(undefined, 0, (MP4Box.Endianness && MP4Box.Endianness.BIG_ENDIAN) ?? false); box.write(ds); description = new Uint8Array(ds.buffer, 8); }
-    this.config = { codec: this.codec, codedWidth: this.w, codedHeight: this.h, hardwareAcceleration: window.__projSoftDecode ? 'prefer-software' : 'prefer-hardware', optimizeForLatency: true };   // por software é o padrão: com 3 decodificadores na placa, abrir as saídas derrubava o processo de GPU (RTX 2070, 2026-10-14)
+    // no máximo PLACA_MAX vídeos decodificando na placa ao mesmo tempo, os outros no processador: com 2 do 4K na ré, 2 Background
+    // Removal e as duas saídas, a placa engasgava e o programa parava (1 a 2 qps por vários segundos; 12-34)
+    // e só os maiores que Full HD: até 1080p o processador dá conta (ré e 2x com 0 repetidos), a placa fica para o 4K
+    const naPlaca = !window.__projSoftDecode && this.w * this.h > 2.2e6 && FramePlayer.naPlaca < (window.__projPlacaMax ?? PLACA_MAX);
+    if (naPlaca) { FramePlayer.naPlaca++; this.ocupaPlaca = true; }
+    this.config = { codec: this.codec, codedWidth: this.w, codedHeight: this.h, hardwareAcceleration: naPlaca ? 'prefer-hardware' : 'prefer-software', optimizeForLatency: true };   // na placa é o padrão desde 2026-12-05 (app.js); um erro da placa passa só este vídeo para o processador (newDecoder)
     if (description) this.config.description = description;
     if (!(await VideoDecoder.isConfigSupported(this.config)).supported) { this.config.hardwareAcceleration = 'no-preference'; if (!(await VideoDecoder.isConfigSupported(this.config)).supported) throw new Error('codec não suportado: ' + this.codec); }
     this.newDecoder();
@@ -86,7 +93,9 @@ export class FramePlayer {
     if (this.decoder) { try { this.decoder.close(); } catch { } }
     this.decoder = new VideoDecoder({
       output: (vf) => this.onFrame(vf),
-      error: (e) => { console.warn('VideoDecoder', e); this.decodedUpTo = -1; this.pending = null; },
+      error: (e) => { console.warn('VideoDecoder', e); this.decodedUpTo = -1; this.pending = null;
+        // na placa por padrão (12-34): se ela falhar neste vídeo, ele passa para o processador e os outros seguem na placa
+        if (this.config.hardwareAcceleration === 'prefer-hardware') { this.config.hardwareAcceleration = 'prefer-software'; this.soltaPlaca(); this.caiuPlaca = (this.caiuPlaca || 0) + 1; this.erroPlaca = String(e && (e.message || e)).slice(0, 200); console.warn('Lízu: placa falhou em ' + (this.path || this.url) + '; segue no processador'); queueMicrotask(() => { try { this.newDecoder(); this.want(); } catch { } }); } },
     });
     this.decoder.configure(this.config); this.decodedUpTo = -1; this.inflight.clear(); this.lastOutAt = performance.now();
   }
@@ -211,8 +220,10 @@ export class FramePlayer {
     const k = Math.min(size / this.w, size / this.h), c = document.createElement('canvas'); c.width = Math.max(2, Math.round(this.w * k)); c.height = Math.max(2, Math.round(this.h * k));
     try { c.getContext('2d').drawImage(f, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.75); } catch { return ''; }
   }
-  close() { for (const f of this.cache.values()) f.close(); this.cache.clear(); this.data.clear(); this.dataOrder = []; this.ready = false; this.frame = null; if (this.decoder) { try { this.decoder.close(); } catch { } } if (this.audio) { this.audio.pause(); this.audio.src = ''; } }
+  soltaPlaca() { if (this.ocupaPlaca) { this.ocupaPlaca = false; FramePlayer.naPlaca = Math.max(0, FramePlayer.naPlaca - 1); } }
+  close() { this.soltaPlaca(); for (const f of this.cache.values()) f.close(); this.cache.clear(); this.data.clear(); this.dataOrder = []; this.ready = false; this.frame = null; if (this.decoder) { try { this.decoder.close(); } catch { } } if (this.audio) { this.audio.pause(); this.audio.src = ''; } }
 }
+FramePlayer.naPlaca = 0;   // quantos decodificam na placa agora (PLACA_MAX)
 const feedOne = (p, s) => p.feed(s);
 export const isPrepared = (name) => /\.proj\.(mp4|mov)$/i.test(name || '');
 

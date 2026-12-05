@@ -46,9 +46,13 @@ const D = window.projDesktop || null;
 const ALGODAO = !!(D && D.algodao), ALGO_CAMADAS = 4;
 const fora = (nome) => toast('“' + nome + '” está desligado no Algodão-doce. Para usar: OpenLuz › Reabrir no modo normal.', 4500);
 const pesado = (id) => ALGODAO && PESADOS.has(id);
-// vídeos preparados decodificam por software, salvo preferência: na placa, abrir as saídas derrubava o processo de GPU
-window.__projSoftDecode = true;
-if (D) D.prefs.get().then(p => { window.__projSoftDecode = !p.hwDecode; }).catch(() => { });
+// vídeos preparados (Lízu) decodificam na placa de vídeo (12-34, pedido do Felipe em 2026-12-05): no processador, 4K a 2x e
+// de trás para frente ficavam picados (30 repetidos e 37 pulados em 5 s); na placa, 0 e 0, com as duas saídas e 8 camadas de
+// efeitos e Background Removal no ar. Em outubro a placa caía com 3 decodificadores, num código que já não existe; se um
+// vídeo der erro na placa, só ele volta ao processador (player.js). A preferência nova (decodProcessador) não herda a antiga
+// (hwDecode), que gravava "desligado" ao dar OK na Configuração
+window.__projSoftDecode = false;
+if (D) D.prefs.get().then(p => { window.__projSoftDecode = !!p.decodProcessador; }).catch(() => { });
 // registro: tudo que dá errado na janela vai para o processo principal (openluz.log)
 const logW = (kind, msg) => { try { if (D && D.log) D.log.write(kind, msg); } catch { } };
 addEventListener('error', (e) => logW('erro', (e.message || '') + ' @ ' + (e.filename || '') + ':' + (e.lineno || 0) + (e.error && e.error.stack ? ' | ' + e.error.stack : '')));
@@ -1903,7 +1907,7 @@ async function iaImgDialog(depois) {
   });
 }
 function preferencesDialog() {
-  const p = { recDir: recorder.c.dir || '', showFps: !$('fpsBox').hidden, nudgePct: state.bpm.nudgePct, hwDecode: !window.__projSoftDecode };
+  const p = { recDir: recorder.c.dir || '', showFps: !$('fpsBox').hidden, nudgePct: state.bpm.nudgePct, hwDecode: !window.__projSoftDecode };   // hwDecode aqui é só o nome do campo na janela; grava em decodProcessador
   openDialog({
     title: 'Preferências', width: 520,
     build: (body, K) => {
@@ -1912,12 +1916,12 @@ function preferencesDialog() {
       body.appendChild(K.phead('BPM'));
       body.appendChild(K.pnum('Nudge', 'Nudge do BPM|Quantos por cento o BPM sobe ou desce enquanto você segura ◁| ou |▷.', p.nudgePct, { min: 1, max: 50, step: 1, unit: ' %', bar: true, reset: 5 }, v => { p.nudgePct = v; }));
       body.appendChild(K.phead('Vídeos preparados'));
-      body.appendChild(K.pcheck('Placa de vídeo', 'Decodificar na placa de vídeo|Desligado (padrão), os vídeos preparados são decodificados pelo processador: seguro. Ligado, usam a placa de vídeo: mais leve, mas neste PC abrir as saídas com vários vídeos no ar derrubava a placa. Vale para clipes carregados depois de mudar.', p.hwDecode, v => { p.hwDecode = v; }, p.hwDecode ? 'na placa (pode travar)' : 'no processador (seguro)'));
+      body.appendChild(K.pcheck('Placa de vídeo', 'Decodificar na placa de vídeo|Ligado (padrão), os vídeos preparados (Lízu) são decodificados pela placa de vídeo: 4K, de trás para frente e velocidade ficam lisos. Desligado, pelo processador: mais lento em 4K. Se a placa falhar num vídeo, ele passa sozinho para o processador. Vale para clipes carregados depois de mudar.', p.hwDecode, v => { p.hwDecode = v; }, p.hwDecode ? 'na placa' : 'no processador'));
       body.appendChild(K.phead('Janela'));
       body.appendChild(K.pcheck('FPS', 'FPS e estatísticas|Mostra na barra de cima quantos quadros por segundo o programa está desenhando.', p.showFps, v => { p.showFps = v; }, p.showFps ? 'mostra' : 'esconde'));
       const b = K.pbutton('Voltar as divisórias ao tamanho padrão', '', () => { for (const sp of document.querySelectorAll('.split')) sp.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); }); body.appendChild(b);
     },
-    buttons: [{ label: 'Cancelar' }, { label: 'OK', primary: true, fn: () => { recorder.c.dir = p.recDir; $('fpsBox').hidden = !p.showFps; state.bpm.nudgePct = p.nudgePct; window.__projSoftDecode = !p.hwDecode; if (D) D.prefs.get().then(q => D.prefs.set({ ...q, recDir: p.recDir, showFps: p.showFps, hwDecode: p.hwDecode })).catch(() => { }); } }],
+    buttons: [{ label: 'Cancelar' }, { label: 'OK', primary: true, fn: () => { recorder.c.dir = p.recDir; $('fpsBox').hidden = !p.showFps; state.bpm.nudgePct = p.nudgePct; window.__projSoftDecode = !p.hwDecode; if (D) D.prefs.get().then(q => D.prefs.set({ ...q, recDir: p.recDir, showFps: p.showFps, decodProcessador: !p.hwDecode })).catch(() => { }); } }],
   });
 }
 async function aboutDialog() {
