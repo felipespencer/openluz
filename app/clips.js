@@ -349,6 +349,9 @@ export function tickTransport(c, dt, speedMul = 1) {
   if ((t.out || c.dur) - t.in <= 0.002) { c.frozenByRange = true; if (!el.paused) el.pause(); if (Math.abs(el.currentTime - inP) > 0.02) seekClip(c, inP); return false; }
   // IN e OUT abriram de novo: se o clipe estava tocando, ele volta a andar sozinho
   if (c.frozenByRange) { c.frozenByRange = false; if (t.playing && t.dir > 0 && el.paused) el.play().catch(() => { }); }
+  // loop do clipe inteiro para a frente: o próprio <video> dá a volta (o pulo em outP − 0,02 cortava o último quadro; 12-34)
+  const nativo = !c.player && t.playing && t.mode === 'loop' && t.dir > 0 && t.sync !== 'bpm' && inP <= 0.001 && (t.out || c.dur) >= c.dur - 0.001;
+  if (el.loop !== nativo) el.loop = nativo;
   if (!t.playing) return false;
   if (t.sync === 'bpm' && clock && t.dir > 0) {
     // BPM Sync: a faixa entre entrada e saída dura N batidas, presa à batida geral (o "hard sync" do Resolume)
@@ -364,8 +367,18 @@ export function tickTransport(c, dt, speedMul = 1) {
     return false;
   }
   let pos = el.currentTime, ended = false;
-  if (t.dir < 0) { pos -= dt * c.speed * speedMul; try { el.currentTime = Math.max(inP, pos); } catch { } }
-  if (t.dir > 0 && (pos >= outP - 0.02 || el.ended)) {
+  if (t.dir < 0 && c.player) { pos -= dt * c.speed * speedMul; try { el.currentTime = Math.max(inP, pos); } catch { } }
+  else if (t.dir < 0) {
+    // ré no <video>: um pulo por quadro cancelava o anterior antes de ele aparecer, e o pulo novo saía logo antes do desenho, com o
+    // vídeo de novo em "buscando", e o motor nunca subia a imagem: congelava (12-34). A agulha anda por conta própria e o próximo
+    // pulo só sai quando o anterior chegou E o motor já subiu a imagem dele (ou 250 ms depois, com a camada escondida); quem
+    // mexeu na agulha por fora (esfregar) é seguido
+    if (c._re == null || Math.abs(el.currentTime - c._reSet) > 0.001) c._re = el.currentTime;
+    c._re -= dt * c.speed * speedMul; pos = c._re;
+    const agora = performance.now();
+    if (!el.seeking && (c._subiu || agora - (c._reAt || 0) > 250)) { try { el.currentTime = Math.max(inP, pos); } catch { } c._reSet = el.currentTime; c._subiu = false; c._reAt = agora; }
+  } else c._re = null;
+  if (t.dir > 0 && !nativo && (pos >= outP - 0.02 || el.ended)) {
     if (t.mode === 'loop') seekClip(c, inP);
     else if (t.mode === 'bounce') { t.dir = -1; el.pause(); seekClip(c, outP - 0.02); }
     else if (t.mode === 'random') seekClip(c, inP + Math.random() * (outP - inP) * 0.9);
