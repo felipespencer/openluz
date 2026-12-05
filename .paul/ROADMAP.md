@@ -71,7 +71,7 @@ Marco v0.3 (fases carregadas do v0.2; 7, 8 e 11 fechadas no v0.2):
 |-------|------|-------|--------|-----------|
 | 1 | Automape | 3/5 | Parada (01-04, 01-05 a confirmar) | - |
 | 2 | Efeitos do Resolume | 9 fechados | In progress (02-08 Strokes; 02-11 CRT pausado) | - |
-| 3 | Celular e plugins | 0 | Not started (maquete a refazer) | - |
+| 3 | Celular e plugins | 0 | Maquete celular-fontes-mockup.html esperando o aprovado | - |
 | 4 | Provas no equipamento (laser e APC40) | 0 | Not started | - |
 | 5 | Versão web | 0 | Not started | - |
 | 6 | Versão Android | 0 | Not started | - |
@@ -170,7 +170,7 @@ por QR; como carregar plugins de uma pasta com segurança; simulação de fluido
 **Pedido de 2026-11-11 (muda a forma da fase):** o celular deixa de ser uma página só com quatro modos e passa a ser VÁRIAS FONTES em Fontes, uma por papel, e pode haver vários celulares ao mesmo tempo, cada um ligado a uma fonte: **Celular (câmera)** (já existe), **Celular (drumpad)** (pads que disparam clipes), **Celular (controladora)** (sliders e outros controles que o Felipe escolhe e liga ao que quiser) e **Celular (desenho)** (o dedo desenha; o desenho é um clipe, "tem o script lá" na maquete). Palavras dele: "Vão ter vários celulares diferentes em fontes, não só um." A maquete `plugins-celular-mockup.html` precisa ser refeita nesse formato antes de construir. Entra junto o achado 46 da revisão geral: cada celular se liga com um endereço próprio e com chave, e o servidor só aceita quem foi chamado.
 
 **Plans:**
-- [ ] 03-01: maquete `plugins-celular-mockup.html` (feita no formato antigo de quatro modos; refazer como várias fontes, pedido de 2026-11-11, e aprovar)
+- [ ] 03-01: maquete no formato de várias fontes JÁ FEITA em 2026-11-11 (`celular-fontes-mockup.html`: câmera, drumpad, controladora, desenho, vários celulares, endereço com chave por fonte); falta só o aprovado do Felipe (conferido em 2026-12-05). A antiga `plugins-celular-mockup.html` fica como histórico
 - [ ] 03-02+: a definir em /paul:plan (sistema de plugins; abrir plugins FFGL de terceiros na versão Windows, com teste de desempenho antes; celular pela rede; plugins de física; clipe de desenho)
 
 ### Phase 4: Provas no equipamento (laser e APC40)
