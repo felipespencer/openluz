@@ -111,7 +111,9 @@ export class FramePlayer {
     // mostra o quadro pedido; se ainda não chegou, o vizinho do lado já passado (para a frente, o anterior; na ré, o seguinte),
     // para a imagem nunca voltar e avançar de novo (12-34); sem nenhum desses perto, o mais perto já decodificado
     let best = this.cache.has(idx) ? idx : -1;
-    if (best < 0) { let bd = Infinity; for (const k of this.cache.keys()) { const d = Math.abs(k - idx); if (d < bd) { bd = d; best = k; } } if (bd > 6) best = -1; }
+    if (best < 0) { const back = this.reverse; let bd = Infinity, bl = -1, ld = Infinity;
+      for (const k of this.cache.keys()) { const d = Math.abs(k - idx); if (d < bd) { bd = d; best = k; } if ((back ? k > idx : k < idx) && d < ld) { ld = d; bl = k; } }
+      if (bl >= 0 && ld <= 6) best = bl; else if (bd > 6) best = -1; }
     if (best >= 0 && best !== this.frameIndex) { this.frame = this.cache.get(best); this.frameIndex = best; this.frameId++; }
   }
   // pede ao decodificador o quadro do tempo atual
@@ -165,7 +167,9 @@ export class FramePlayer {
       // o <video> toca sozinho e dita o tempo; o WebCodecs descansa
       if (!this.live) { try { if (Math.abs(a.currentTime - this.time) > 0.05) a.currentTime = this.time; } catch { } }
       this.live = true;
-      if (a.paused) a.play().catch(() => { });
+      // terminou: fica parado no fim para o transporte (clips.js) decidir; play() num <video> terminado volta ao começo sozinho,
+      // e o vai e volta e o "uma vez" do arquivo preparado viravam loop (12-34)
+      if (a.paused && !a.ended) a.play().catch(() => { });
       this.time = Math.min(this.duration, a.currentTime);
       if (a.ended || this.time >= this.duration - 1e-3) this.ended = true;
       this.frameIndex = this.indexAt(this.time);
