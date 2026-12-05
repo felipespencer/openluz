@@ -33,7 +33,7 @@ export class Browser {
   render() {
     $('browserTabs').querySelectorAll('[data-tab]').forEach(t => t.classList.toggle('on', t.dataset.tab === this.tab));
     const P = $('browserPan'); P.textContent = ''; P.className = 'pbody browser ' + this.tab;
-    ({ files: () => this.renderFiles(P), comps: () => this.renderComps(P), fx: () => this.renderFx(P), src: () => this.renderSrc(P), rec: () => this.renderRec(P), claude: () => this.renderClaude(P) })[this.tab]();
+    ({ files: () => this.renderFiles(P), banco: () => this.renderBanco(P), comps: () => this.renderComps(P), fx: () => this.renderFx(P), src: () => this.renderSrc(P), rec: () => this.renderRec(P), claude: () => this.renderClaude(P) })[this.tab]();
   }
   searchBox(P, help) {
     const s = el('input', 'search'); s.type = 'search'; s.placeholder = 'Buscar'; s.value = this.search; s.dataset.help = help || 'Buscar|Filtra a lista pelo nome.';
@@ -80,6 +80,79 @@ export class Browser {
     if (!list.children.length) list.appendChild(el('div', 'vazio', 'Nenhum vídeo, imagem ou SVG aqui.'));
   }
   go(dir) { this.dir = dir; this.search = ''; this.savePrefs(); this.render(); }
+  // ---------- Democracia (19-02): banco de imagens no GitHub que todo mundo recebe ----------
+  // A lista vem do processo principal (guardada para abrir sem internet). "Novo" = o que a pessoa nunca tinha visto até
+  // esta abertura do programa; baixar o item também tira o selo. O arquivo só baixa quando vai para a grade (app.js dropInto).
+  async bancoCarrega(forca) {
+    const D = this.c.desktop; if (!D || !D.banco) return;
+    if (this.banco && !forca) return;
+    if (this.bancoPedindo) return this.bancoPedindo;
+    this.bancoPedindo = (async () => {
+      let r; try { r = await D.banco.listar(); } catch (e) { r = { itens: [], offline: true }; }
+      if (!this.bancoVisto) { let p = {}; try { p = await D.prefs.get(); } catch { } this.bancoVisto = new Set(p.bancoVisto || []); this.bancoNovos = new Set(); }
+      for (const i of r.itens) if (!this.bancoVisto.has(i.nome)) this.bancoNovos.add(i.nome);
+      const todos = [...new Set([...this.bancoVisto, ...r.itens.map(i => i.nome)])];
+      if (r.itens.length && todos.length !== this.bancoVisto.size) { this.bancoVisto = new Set(todos); const P = D.prefs; P.get().then(p => P.set({ ...(p || {}), bancoVisto: todos })).catch(() => { }); }
+      const primeira = !this.banco; this.banco = r; this.bancoPedindo = null;
+      if (primeira && !this.bancoFiltro) this.bancoFiltro = this.bancoNovos.size ? 'novos' : 'imagem';
+      if (this.tab === 'banco') this.render();
+    })();
+    return this.bancoPedindo;
+  }
+  bancoBaixou(nome, caminho) {   // chamado pelo app.js quando o arquivo chega ao PC
+    if (!this.banco) return; const it = this.banco.itens.find(i => i.nome === nome); if (it) it.local = caminho;
+    (this.bancoSemSelo || (this.bancoSemSelo = new Set())).add(nome);   // como na maquete: continua em Novos, só perde o selo
+    if (this.tab === 'banco') this.render();
+  }
+  renderBanco(P) {
+    const D = this.c.desktop;
+    if (!D || !D.banco) { P.appendChild(el('div', 'vazio', 'O banco precisa do programa instalado.')); return; }
+    if (!this.banco) { P.appendChild(el('div', 'vazio', 'Procurando o banco…')); this.bancoCarrega(); return; }
+    const B = this.banco, novos = this.bancoNovos || new Set(), semSelo = this.bancoSemSelo || new Set();
+    const selo = (n) => novos.has(n) && !semSelo.has(n);
+    const cabe = (i, f) => f === 'novos' ? novos.has(i.nome) : i.tipo === f;
+    const bar = el('div', 'bfbar');
+    for (const [f, n] of [['novos', 'Novos'], ['gif', 'GIFs'], ['video', 'Vídeos'], ['imagem', 'Imagens']]) {
+      const q = f === 'novos' ? B.itens.filter(i => selo(i.nome)).length : B.itens.filter(i => cabe(i, f)).length;
+      const b = el('button', 'bchip' + (this.bancoFiltro === f ? ' on' : ''), n + (f === 'novos' && q ? ' · ' + q : ''));
+      b.type = 'button'; b.dataset.filtro = f;
+      b.dataset.help = n + '|' + (f === 'novos' ? 'O que chegou ao banco desde a última vez que você abriu o OpenLuz.' : 'Só os ' + n.toLowerCase() + ' do banco.');
+      b.onclick = () => { this.bancoFiltro = f; this.render(); };
+      bar.appendChild(b);
+    }
+    const rec = el('button', 'ib', '↻'); rec.type = 'button'; rec.title = 'Procurar de novo'; rec.dataset.help = 'Atualizar|Procura de novo o que há no banco.';
+    rec.onclick = () => { this.bancoCarrega(true); };
+    bar.appendChild(rec); P.appendChild(bar);
+    this.searchBox(P, 'Buscar|Filtra o banco pelo nome.');
+    const est = el('div', 'bestado'); P.classList.toggle('offline', !!B.offline);
+    if (B.semBanco) est.innerHTML = '<b class="ruim">o banco ainda não está no ar</b>';
+    else if (B.offline) est.innerHTML = '<b class="ruim">sem internet</b> · só o que já está no PC';
+    else est.innerHTML = '<b>em dia</b> · ' + B.itens.length + ' arquivo' + (B.itens.length === 1 ? '' : 's');
+    P.appendChild(est);
+    const lista = el('div', 'blista'); P.appendChild(lista);
+    const vis = B.itens.filter(i => cabe(i, this.bancoFiltro) && this.match(i.nome));
+    const tam = (b) => b >= 1e6 ? (b / 1e6).toFixed(b >= 1e8 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' kB';
+    for (const it of vis) {
+      const pode = !!it.local || !B.offline;
+      const r = el('div', 'bit' + (it.local ? '' : ' nuvem') + (this.bancoSel === it.nome ? ' sel' : '') + (pode ? '' : ' fora'));
+      r.dataset.nome = it.nome; r.draggable = pode;
+      r.dataset.help = it.nome + '|' + (pode ? 'Arraste para uma casa da grade (ou clique aqui e depois na casa). ' + (it.local ? 'Já está no seu PC.' : 'Baixa na hora e fica guardado no PC.') : 'Sem internet: só dá para usar o que já está no PC.');
+      const th = el('div', 'bth');
+      const img = 'app://projecionista/banco-mini/' + encodeURIComponent(it.nome);   // pelo processo principal: a página só carrega imagem do app://
+      if (it.tipo !== 'video') th.style.backgroundImage = 'url("' + img + '")'; else th.appendChild(el('span', 'bplay', '▶'));
+      if (selo(it.nome)) th.appendChild(el('span', 'bnovo', 'novo'));
+      r.appendChild(th);
+      r.appendChild(el('div', 'bnome', it.nome));
+      const info = el('div', 'binfo'); info.append(el('span', '', tam(it.tam)), el('span', it.local ? 'ok' : '', it.local ? '✓ no PC' : '☁ baixar pra usar'));
+      r.appendChild(info);
+      r.ondragstart = (e) => { if (!pode) { e.preventDefault(); return; } e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('text/plain', it.nome); this.c.setDrag({ banco: it }); };
+      r.ondragend = () => this.c.setDrag(null);
+      r.onclick = () => { if (!pode) return; this.bancoSel = this.bancoSel === it.nome ? null : it.nome; this.render(); };
+      lista.appendChild(r);
+    }
+    if (!vis.length) lista.appendChild(el('div', 'vazio', B.semBanco ? 'Quando o banco for criado no GitHub, o que estiver nele aparece aqui.' : this.search ? 'Nada com esse nome.' : 'Nada aqui por enquanto.'));
+  }
+  bancoItemSel() { return this.bancoSel && this.banco ? this.banco.itens.find(i => i.nome === this.bancoSel) || null : null; }
   // ---------- Composições ----------
   async renderComps(P) {
     const D = this.c.desktop, cur = this.c.comps.current();

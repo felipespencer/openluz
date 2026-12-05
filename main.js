@@ -91,6 +91,7 @@ const MEDIA_EXT = new Set(Object.keys(MIME));
 const LIST_HIDE = new Set(['bin', 'mtl', 'tga', 'ktx2']);   // servidos (o modelo precisa), mas não aparecem como arquivo na lista
 // arquivos do disco são servidos em app://projecionista/media/<caminho em base64url>, com Range
 // (o vídeo precisa pular dentro do arquivo)
+let bancoMiniatura = async () => new Response('', { status: 404 });   // 19-02: definida junto com o banco, mais abaixo
 function serveMedia(req, enc) {
   let file; try { file = Buffer.from(enc.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'); } catch { return new Response('caminho inválido', { status: 400 }); }
   let st; try { st = fs.statSync(file); } catch { return new Response('não encontrado', { status: 404 }); }
@@ -297,6 +298,7 @@ app.whenReady().then(async () => {
     let p = decodeURIComponent(u.pathname);
     if (p === '/') p = '/index.html';
     if (u.host === 'projecionista' && p.startsWith('/media/')) return serveMedia(req, p.slice(7));
+    if (u.host === 'projecionista' && p.startsWith('/banco-mini/')) return bancoMiniatura(p.slice(12));
     const file = path.join(APP_DIR, p);
     if (u.host !== 'projecionista' || !ALLOWED.test(p) || !file.startsWith(APP_DIR) || !fs.existsSync(file))
       return new Response('não encontrado', { status: 404 });
@@ -504,6 +506,98 @@ app.whenReady().then(async () => {
   // disco: pastas, preferências, composições e gravações
   ipcMain.handle('fs:roots', () => roots());
   ipcMain.handle('fs:list', (_e, dir) => listDir(String(dir)));
+  // ---------- 19-02 Democracia: banco de imagens no GitHub (felipespencer/openluz-banco) ----------
+  // A lista vem da árvore do repositório (arquivos de mídia, qualquer pasta) e dos anexos das releases (vídeos grandes).
+  // Fica guardada em userData/banco/lista.json para abrir sem internet; o arquivo só baixa quando a pessoa põe na grade.
+  const BANCO_DIR = () => path.join(app.getPath('userData'), 'banco');
+  const BANCO = process.env.PROJ_BANCO
+    ? { api: process.env.PROJ_BANCO + '/api', raw: process.env.PROJ_BANCO + '/raw' }
+    : { api: 'https://api.github.com/repos/felipespencer/openluz-banco', raw: 'https://raw.githubusercontent.com/felipespencer/openluz-banco' };
+  const BANCO_EXT = /\.(jpe?g|png|webp|bmp|svg|gif|mp4|m4v|mov|webm|mkv|avi)$/i;
+  const bancoTipo = (n) => /\.gif$/i.test(n) ? 'gif' : /\.(mp4|m4v|mov|webm|mkv|avi)$/i.test(n) ? 'video' : 'imagem';
+  const bancoNome = (n) => path.basename(String(n)).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_');
+  const bancoLocal = (nome) => { const f = path.join(BANCO_DIR(), bancoNome(nome)); return fs.existsSync(f) ? f : null; };
+  const bancoGet = async (url) => {
+    const r = await net.fetch(url, { headers: { 'User-Agent': 'OpenLuz', Accept: 'application/vnd.github+json' } });
+    if (r.status === 404) { const e = new Error('404'); e.semBanco = true; throw e; }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  };
+  ipcMain.handle('banco:listar', async () => {
+    const guardada = path.join(BANCO_DIR(), 'lista.json');
+    const marca = (itens) => itens.map(i => ({ ...i, local: bancoLocal(i.nome) }));
+    try {
+      const arv = await bancoGet(BANCO.api + '/git/trees/HEAD?recursive=1');
+      const itens = [], vistos = new Set();
+      for (const t of (arv.tree || [])) {
+        if (t.type !== 'blob' || !BANCO_EXT.test(t.path) || t.path.split('/').some(p => p.startsWith('.'))) continue;
+        const nome = bancoNome(t.path); if (vistos.has(nome)) continue; vistos.add(nome);
+        itens.push({ nome, tipo: bancoTipo(nome), tam: t.size || 0, url: BANCO.raw + '/HEAD/' + t.path.split('/').map(encodeURIComponent).join('/') });
+      }
+      let rels = []; try { rels = await bancoGet(BANCO.api + '/releases'); } catch { }
+      for (const r of (Array.isArray(rels) ? rels : [])) for (const a of (r.assets || [])) {
+        const nome = bancoNome(a.name); if (!BANCO_EXT.test(nome) || vistos.has(nome)) continue; vistos.add(nome);
+        itens.push({ nome, tipo: bancoTipo(nome), tam: a.size || 0, url: a.browser_download_url, release: true });
+      }
+      fs.mkdirSync(BANCO_DIR(), { recursive: true }); writeAtomic(guardada, JSON.stringify({ quando: Date.now(), itens }));
+      return { itens: marca(itens), quando: Date.now() };
+    } catch (e) {
+      if (e.semBanco) return { semBanco: true, itens: [] };
+      try { const g = JSON.parse(fs.readFileSync(guardada, 'utf8')); return { itens: marca(g.itens || []), quando: g.quando, offline: true }; }
+      catch { return { itens: [], offline: true }; }
+    }
+  });
+  // Miniatura de imagem/GIF do banco pelo próprio programa (a página só carrega imagem do app://): o arquivo baixado, ou
+  // uma cópia guardada em banco/.mini (aparece também sem internet), ou baixa agora pelo endereço da última lista.
+  bancoMiniatura = async (nome) => {
+    nome = bancoNome(nome);
+    const tipos = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', svg: 'image/svg+xml' };
+    const ext = path.extname(nome).slice(1).toLowerCase(), tipo = tipos[ext];
+    if (!tipo) return new Response('', { status: 404 });
+    const manda = (f) => new Response(fs.readFileSync(f), { headers: { 'Content-Type': tipo, 'Cross-Origin-Resource-Policy': 'same-origin' } });
+    const local = bancoLocal(nome); if (local) return manda(local);
+    const mini = path.join(BANCO_DIR(), '.mini', nome); if (fs.existsSync(mini)) return manda(mini);
+    let url = null; try { url = (JSON.parse(fs.readFileSync(path.join(BANCO_DIR(), 'lista.json'), 'utf8')).itens || []).find(i => i.nome === nome)?.url; } catch { }
+    if (!url) return new Response('', { status: 404 });
+    try {
+      const r = await net.fetch(url, { headers: { 'User-Agent': 'OpenLuz' } }); if (!r.ok) return new Response('', { status: 404 });
+      const buf = Buffer.from(await r.arrayBuffer());
+      fs.mkdirSync(path.dirname(mini), { recursive: true }); fs.writeFileSync(mini, buf);
+      return manda(mini);
+    } catch { return new Response('', { status: 404 }); }
+  };
+  const bancoBaixando = new Map();
+  ipcMain.handle('banco:baixar', (e, item) => {
+    const nome = bancoNome(item && item.nome), url = String(item && item.url || '');
+    if (!nome || !BANCO_EXT.test(nome) || !/^https?:\/\//.test(url)) throw new Error('item inválido');
+    const ja = bancoLocal(nome); if (ja) return ja;
+    if (bancoBaixando.has(nome)) return bancoBaixando.get(nome);
+    const wc = e.sender;
+    const p = (async () => {
+      fs.mkdirSync(BANCO_DIR(), { recursive: true });
+      const dest = path.join(BANCO_DIR(), nome), parte = dest + '.part';
+      try {
+        const r = await net.fetch(url, { headers: { 'User-Agent': 'OpenLuz' } });
+        if (!r.ok || !r.body) throw new Error('HTTP ' + r.status);
+        const total = +r.headers.get('content-length') || +item.tam || 0;
+        const out = fs.createWriteStream(parte); let feito = 0, ultimo = 0;
+        const rd = r.body.getReader();
+        for (;;) {
+          const { done, value } = await rd.read(); if (done) break;
+          if (!out.write(Buffer.from(value))) await new Promise(ok => out.once('drain', ok));
+          feito += value.length;
+          const agora = Date.now(); if (total && agora - ultimo > 100 && !wc.isDestroyed()) { ultimo = agora; wc.send('banco:progresso', { nome, f: Math.min(1, feito / total) }); }
+        }
+        await new Promise((ok, ruim) => out.end(err => err ? ruim(err) : ok()));
+        if (total && feito < total) throw new Error('download incompleto');
+        fs.renameSync(parte, dest);
+        if (!wc.isDestroyed()) wc.send('banco:progresso', { nome, f: 1 });
+        return dest;
+      } catch (err) { try { fs.rmSync(parte, { force: true }); } catch { } throw err; }
+      finally { bancoBaixando.delete(nome); }
+    })();
+    bancoBaixando.set(nome, p); return p;
+  });
   ipcMain.handle('prefs:get', () => { try { return JSON.parse(fs.readFileSync(PREFS_FILE(), 'utf8')); } catch { return {}; } });
   ipcMain.handle('prefs:set', (_e, p) => { writeAtomic(PREFS_FILE(), JSON.stringify(p || {})); return true; });
   ipcMain.handle('comps:list', () => {

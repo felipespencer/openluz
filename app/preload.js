@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld('projDesktop', {
   // OpenLuz Lízu (17-02): avisa quando um original virou .proj.mp4, para a grade trocar os clipes; abrir a janela dele
   lizu: { onConvertido: (fn) => ipcRenderer.on('lizu:convertido', (_e, d) => fn(d)), abrir: () => ipcRenderer.invoke('lizu:abrir') },
   fs: { roots: () => ipcRenderer.invoke('fs:roots'), list: (dir) => ipcRenderer.invoke('fs:list', dir) },
+  banco: { listar: () => ipcRenderer.invoke('banco:listar'), baixar: (item) => ipcRenderer.invoke('banco:baixar', item), onProgresso: (fn) => ipcRenderer.on('banco:progresso', (_e, d) => fn(d)) },
   prefs: { get: () => ipcRenderer.invoke('prefs:get'), set: (p) => ipcRenderer.invoke('prefs:set', p) },
   update: { estado: () => ipcRenderer.invoke('update:estado'), procurar: () => ipcRenderer.invoke('update:procurar'), instalar: () => ipcRenderer.invoke('update:instalar'), onEstado: (fn) => ipcRenderer.on('update:estado', (_e, d) => fn(d)) },
   // Claude dentro do OpenLuz (16-04)

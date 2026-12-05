@@ -392,6 +392,7 @@ function dropInto(li, col, d, files, ctrl) {
   if (files && files.length) return putFiles(li, col, files);
   if (!d) return;
   if (d.path) return putPath(li, col, d.path, d.name);
+  if (d.banco) return putBanco(li, col, d.banco);
   if (d.source) return putSource(li, col, d.source);
   if (d.iagen) return putIaGen(li, col);
   if (d.text === 'riso') return putTextoRiso(li, col);
@@ -407,6 +408,43 @@ function dropInto(li, col, d, files, ctrl) {
   if (d.afx) { const c = state.layers[li].clips[col]; if (c && c.kind === 'video') { c.afx.push(mkAudioFx(d.afx)); C.rebuildAudioFx(c); render(); } else toast('Efeito de áudio só entra em clipe de vídeo'); return; }
   if (d.l != null) return moveClip(d.l, d.c, li, col, ctrl);
 }
+// 19-02 Democracia: item do banco na grade. Já no PC → entra na hora; senão baixa com a barrinha magenta por cima da casa
+// (presa à casa pela posição, porque a grade se redesenha durante o download) e entra na mesma casa no fim.
+const bancoBarras = new Map();   // nome → [{ li, col, bar }]
+function bancoPosiciona() {
+  for (const lst of bancoBarras.values()) for (const b of lst) {
+    const c = document.querySelector(`#grid .cell[data-layer="${b.li}"][data-col="${b.col}"]`);
+    if (!c) { b.bar.style.display = 'none'; continue; }
+    const r = c.getBoundingClientRect(); Object.assign(b.bar.style, { display: '', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  }
+}
+if (D && D.banco) D.banco.onProgresso(({ nome, f }) => { const lst = bancoBarras.get(nome); if (!lst) return; for (const b of lst) b.bar.firstChild.firstChild.style.width = Math.round(f * 100) + '%'; bancoPosiciona(); });
+async function putBanco(li, col, it) {
+  if (it.local) return putPath(li, col, it.local, it.nome);
+  if (!D || !D.banco) return;
+  const bar = el('div', 'bancoBarra'); const bx = el('div', 'bx'); bx.appendChild(el('i')); bar.append(bx, el('span', '', 'baixando ' + it.nome));
+  bar.dataset.nome = it.nome; document.body.appendChild(bar);
+  const reg = { li, col, bar }; if (!bancoBarras.has(it.nome)) bancoBarras.set(it.nome, []); bancoBarras.get(it.nome).push(reg); bancoPosiciona();
+  const tick = setInterval(bancoPosiciona, 250);
+  try {
+    const caminho = await D.banco.baixar({ nome: it.nome, url: it.url, tam: it.tam });
+    it.local = caminho; if (browser) browser.bancoBaixou(it.nome, caminho);
+    return await putPath(li, col, caminho, it.nome);
+  } catch (e) { toast('Não consegui baixar ' + it.nome + ': ' + (e && e.message ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : e)); }
+  finally { clearInterval(tick); bar.remove(); const lst = bancoBarras.get(it.nome) || []; lst.splice(lst.indexOf(reg), 1); if (!lst.length) bancoBarras.delete(it.nome); }
+}
+// clicar num item do banco e depois numa casa põe o item nela (como na maquete); o clique na casa não dispara o clipe
+(function () {
+  let engole = false;
+  addEventListener('pointerdown', (e) => {
+    const it = browser && browser.bancoItemSel && browser.bancoItemSel(); if (!it || e.button !== 0) return;
+    const c = e.target.closest && e.target.closest('#grid .cell'); if (!c) return;
+    e.preventDefault(); e.stopImmediatePropagation(); engole = true;
+    browser.bancoSel = null; browser.render();
+    putBanco(+c.dataset.layer, +c.dataset.col, it);
+  }, true);
+  for (const tipo of ['pointerup', 'click', 'mousedown', 'mouseup']) addEventListener(tipo, (e) => { if (!engole) return; e.preventDefault(); e.stopImmediatePropagation(); if (tipo === 'click') engole = false; else if (tipo === 'pointerup') setTimeout(() => { engole = false; }, 60); }, true);
+})();
 // o quadro do laser segue a grade: o clipe de laser no ar (o mais de cima) é o que vai para o LaserCube
 function syncLaser() {
   const on = state.layers.find(L => { const c = liveClip(L); return c && c.kind === 'laser' && !L.bypass; });
@@ -2128,7 +2166,7 @@ const menuDefsTodos = () => [
     { label: 'Painel Composição', fn: () => { panels.tab = 'comp'; panels.render(); } },
     { label: 'Painel Camada', fn: () => { panels.tab = 'layer'; panels.render(); } },
     { label: 'Painel Grupo', disabled: !state.groups.length, fn: () => { panels.tab = 'group'; panels.render(); } }, '-',
-    ...[['files', 'Arquivos'], ['comps', 'Composições'], ['fx', 'Efeitos'], ['src', 'Fontes'], ['rec', 'Gravar']].map(([t, n]) => ({ label: n, check: browser.tab === t, fn: () => browser.setTab(t) }))] },
+    ...[['files', 'Arquivos'], ['banco', 'Democracia'], ['comps', 'Composições'], ['fx', 'Efeitos'], ['src', 'Fontes'], ['rec', 'Gravar']].map(([t, n]) => ({ label: n, check: browser.tab === t, fn: () => browser.setTab(t) }))] },
 ];
 const menubar = new Menubar($('menubar'), menuDefs);
 if (ALGODAO) { document.body.classList.add('algodao'); const abaClaude = document.querySelector('#browserTabs [data-tab="claude"]'); if (abaClaude) abaClaude.hidden = true; const selo = el('span', 'algoSelo', 'Algodão-doce'); selo.dataset.help = 'Algodão-doce|O OpenLuz leve, para PC fraco com os 2 projetores: até 4 camadas, só efeitos leves, sem Prévia, sem IA, laser, Automape, conector, webcam virtual e APC40. Para voltar: OpenLuz › Reabrir no modo normal.'; $('menubar').after(selo); }
