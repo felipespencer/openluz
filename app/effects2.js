@@ -58,15 +58,18 @@ export const MORE = [
     rparams: { Columns: 'cols', Rows: 'rows', Shift: 'shiftc', Vignette: 'vig', Fisheye: 'fish', Spread: 'spread', Brightness: 'bright', 'Bloom Amount': 'bloomA', 'Bloom Width': 'bloomW', 'Bloom Height': 'bloomH', 'Between Slots': 'gapS', 'Left/Right': 'gapX', 'Top/Bottom': 'gapY', 'Color Left': 'cL', 'Power Left': 'pL', 'Tilt Left': 'tL', 'Color Middle': 'cM', 'Power Middle': 'pM', 'Tilt Middle': 'tM', 'Color Right': 'cR', 'Power Right': 'pR', 'Tilt Right': 'tR', 'Height Scale': 'hs', 'Display Mode': 'disp' },
     // bloom medido (sondas/crt_bloom_fit6.py): gaussiana de sigma 1,34 × Width/50 unidades na largura e 0,048 × Height − 0,74 na altura
     gauss: (v, w, h) => { const s = crtEscala(v, w, h); return v.bloomA > 25 && v.bloomW > 0 ? [s * 1.34 * v.bloomW / 50, s * Math.max(0.048 * v.bloomH - 0.74, 0.27)] : [0, 0]; },
-    stage: `vec4 fx(vec2 uv){
+    // crtF: integral do triângulo de meia largura 1; a fenda é a média dele na largura do pixel quando o tubo encolhe (o Resolume fica liso, sem moiré)
+    stage: `float crtF(float x){ return x < -1.0 ? 0.0 : x < 0.0 ? 0.5 * (x + 1.0) * (x + 1.0) : x < 1.0 ? 1.0 - 0.5 * (1.0 - x) * (1.0 - x) : 1.0; }
+    vec4 fx(vec2 uv){
       vec2 p = (uv - 0.5) * 2.0; p *= 1.0 + fish * 0.0007 * (dot(p, p) - 1.0); vec2 q = p * 0.5 + 0.5;
       float bs = floor(gapS + 0.5), hr = floor(hs + 0.5), tb = floor(gapY + 0.5), lr = floor(gapX + 0.5);
       float cu = lr + 2.0 * bs + 3.0, ru = 2.0 * hr + tb + 1.0;
-      float s = disp >= 0.5 ? 1.0 : min(uRes.x / (cols * cu), uRes.y / (rows * ru));
+      float s = disp >= 0.5 ? 1.0 : min(uRes.x / (cols * cu), uRes.y / (rows * ru)), hp = max(0.5 / s - 0.5, 0.0);
       vec2 org = (uRes - vec2(cols * cu, rows * ru) * s) * 0.5;
       float X = (q.x * uRes.x - org.x) / s, Y = ((1.0 - q.y) * uRes.y - org.y) / s;
       // Brightness: zero de verdade em 1; Spread: sigma do feixe quase linear (1,75 + 0,136 × Spread unidades), liso em 100
-      float gain = 1.45 * pow(max(bright - 1.0, 0.0) / 49.0, 0.88), sigma = (1.75 + 0.136 * spread) / max(min(1.0, (100.0 - spread) / 25.0), 1e-4);
+      // (medido com Height Scale 4; o feixe cresce com a fileira: × (2·HS + 1)/9)
+      float gain = 1.45 * pow(max(bright - 1.0, 0.0) / 49.0, 0.88), sigma = (1.75 + 0.136 * spread) / max(min(1.0, (100.0 - spread) / 25.0), 1e-4) * (2.0 * hr + 1.0) / 9.0;
       float xs = shiftc / 100.0 * ru * 0.5;                       // Shift anda em unidades inteiras: pares sobem floor(x/2), ímpares descem ceil(x/2)
       vec3 out3 = vec3(0.0); float c0 = floor(X / cu);
       for (float dc = -1.0; dc <= 1.0; dc += 1.0) { float col = c0 + dc; if (col < 0.0 || col >= cols) continue;
@@ -78,7 +81,8 @@ export const MORE = [
           for (int k = 0; k < 3; k++) {
             float fk = float(k), ch = k == 0 ? cL : k == 1 ? cM : cR, pw = k == 0 ? pL : k == 1 ? pM : pR, tl = k == 0 ? tL : k == 1 ? tM : tR;
             // Power entra pela raiz e Tilt só escurece (1 − 0,158 × Tilt²), sem entortar a fenda: medido na rampa com Brightness 25
-            float cx = col * cu + max(lr - 1.0, 0.0) + 0.5 + fk * (1.0 + bs), tent = 1.0 - abs(X - cx); if (tent <= 0.0) continue;
+            float cx = col * cu + max(lr - 1.0, 0.0) + 0.5 + fk * (1.0 + bs), d = X - cx;
+            float tent = hp > 1e-3 ? (crtF(d + hp) - crtF(d - hp)) / (2.0 * hp) : 1.0 - abs(d); if (tent <= 0.0) continue;
             int ci = int(ch + 0.5); out3[ci] += tent * nt * sqrt(max(pw, 0.0)) * (1.0 - 0.158 * tl * tl) * min(1.0, t[ci] * gain * A) * (uPass > 0.5 ? t[ci] : 1.0);
           }
         }
