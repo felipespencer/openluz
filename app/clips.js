@@ -349,7 +349,8 @@ export function tickTransport(c, dt, speedMul = 1) {
 function anda(c, dt, speedMul) {
   const el = mediaOf(c), t = c.tr; if (!el || c.kind !== 'video' || !c.dur) return false;
   if (c.player) c.player.advance(dt, t.playing && t.dir < 0);
-  const inP = Math.max(0, Math.min(t.in, c.dur)), outP = Math.max(inP + 0.05, Math.min(t.out || c.dur, c.dur));
+  // c._fimReal: onde o vídeo de fato acaba, quando o arquivo diz durar mais (ver "travouNoFim" abaixo)
+  const inP = Math.max(0, Math.min(t.in, c.dur)), outP = Math.max(inP + 0.05, Math.min(t.out || c.dur, c.dur, c._fimReal || Infinity));
   // IN e OUT fechados um contra o outro: o clipe fica parado nesse ponto, não importa o botão apertado
   if ((t.out || c.dur) - t.in <= 0.002) { c.frozenByRange = true; if (!el.paused) el.pause(); if (Math.abs(el.currentTime - inP) > 0.02) seekClip(c, inP); return false; }
   // IN e OUT abriram de novo: se o clipe estava tocando, ele volta a andar sozinho
@@ -381,16 +382,28 @@ function anda(c, dt, speedMul) {
     if (c._re == null || Math.abs(el.currentTime - c._reSet) > 0.001) c._re = el.currentTime;
     c._re -= dt * c.speed * speedMul; pos = c._re;
     const agora = performance.now();
-    if (!el.seeking && (c._subiu || agora - (c._reAt || 0) > 250)) { try { el.currentTime = Math.max(inP, pos); } catch { } c._reSet = el.currentTime; c._subiu = false; c._reAt = agora; }
+    // busca que nunca termina (pulo para depois do último quadro de verdade): depois de 1 s pula de novo mesmo buscando
+    if ((!el.seeking && (c._subiu || agora - (c._reAt || 0) > 250)) || agora - (c._reAt || 0) > 1000) { try { el.currentTime = Math.max(inP, pos); } catch { } c._reSet = el.currentTime; c._subiu = false; c._reAt = agora; }
   } else c._re = null;
-  if (t.dir > 0 && !nativo && (pos >= outP - 0.02 || el.ended)) {
+  // fim que nunca chega: arquivo que diz durar mais do que o último quadro (drone do YouTube: duração 60,7 s, último quadro em
+  // 60,36 s). O <video> para ali sem "ended" e o vai e volta, o loop e o "uma vez" ficavam esperando para sempre, com a camada
+  // congelada (12-34). Tocando para a frente, a menos de 1 s do fim e sem andar por 300 ms (sem estar buscando): é o fim
+  let travouNoFim = false;
+  if (t.dir > 0 && !el.paused && !el.seeking && (el.readyState || 0) >= 2 && pos >= outP - 1) {
+    const agora = performance.now();
+    if (c._fimP !== pos) { c._fimP = pos; c._fimAt = agora; }
+    else if (agora - (c._fimAt || agora) > 300) { travouNoFim = true; c._fimP = null; c._fimReal = pos + 0.02; }   // e pular para depois dele também não termina nunca
+  } else c._fimP = null;
+  if (travouNoFim && nativo) { seekClip(c, inP); return false; }
+  const fimP = Math.min(outP, c._fimReal || Infinity);
+  if (t.dir > 0 && (!nativo || travouNoFim) && (pos >= outP - 0.02 || el.ended || travouNoFim)) {
     if (t.mode === 'loop') seekClip(c, inP);
-    else if (t.mode === 'bounce') { t.dir = -1; el.pause(); seekClip(c, outP - 0.02); }
-    else if (t.mode === 'random') seekClip(c, inP + Math.random() * (outP - inP) * 0.9);
-    else { t.playing = false; el.pause(); seekClip(c, outP - 0.02); ended = true; }   // Play Once & Hold segura o último quadro; & Clear: quem chama tira a camada do ar
+    else if (t.mode === 'bounce') { t.dir = -1; el.pause(); seekClip(c, fimP - 0.02); }
+    else if (t.mode === 'random') seekClip(c, inP + Math.random() * (fimP - inP) * 0.9);
+    else { t.playing = false; el.pause(); seekClip(c, fimP - 0.02); ended = true; }   // Play Once & Hold segura o último quadro; & Clear: quem chama tira a camada do ar
     if (t.dir > 0 && t.playing && el.paused) el.play().catch(() => { });
   } else if (t.dir < 0 && pos <= inP + 0.02) {
-    if (t.mode === 'loop') seekClip(c, outP - 0.02);
+    if (t.mode === 'loop') seekClip(c, fimP - 0.02);
     else if (t.mode === 'bounce') { t.dir = 1; seekClip(c, inP); el.play().catch(() => { }); }
     else if (t.mode === 'random') seekClip(c, inP + Math.random() * (outP - inP) * 0.9);
     else { t.playing = false; seekClip(c, inP); ended = true; }

@@ -2315,7 +2315,7 @@ function frame() {
   // Trava de fase (12-34): o <video> troca de quadro no ritmo dele e o laço, num monitor de 144 Hz, desenhava a cada 4 ou 5 batidas;
   // os dois padrões batiam e saía quadro repetido seguido de quadro pulado. Com um vídeo no ar num ritmo compatível com o da
   // composição (o mesmo, ou 2, 3, 4 vezes), o desenho sai na batida em que esse vídeo mostra quadro novo
-  const per = 1 / state.settings.fps, desde = now - (loop.lastDraw || 0), guia = videoGuia();
+  const per = 1 / state.settings.fps, desde = now - (loop.lastDraw || 0), guia = videoGuia(); globalThis.__motorQps = state.settings.fps;
   let k = 0; if (guia) { vfcLiga(guia); const r = (guia._vfRate || 0) * per, n = Math.round(r); if (n >= 1 && n <= 2 && Math.abs(r / n - 1) < 0.08) k = n; }   // 3× ou mais: o vídeo já troca quase a cada batida do monitor e a trava só derrubava os qps
   if (k) {
     if (loop.vfEl !== guia) { loop.vfEl = guia; loop.vfN = guia._vfN; }

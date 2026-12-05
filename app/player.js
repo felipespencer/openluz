@@ -113,7 +113,10 @@ export class FramePlayer {
     let best = this.cache.has(idx) ? idx : -1;
     if (best < 0) { const back = this.reverse; let bd = Infinity, bl = -1, ld = Infinity;
       for (const k of this.cache.keys()) { const d = Math.abs(k - idx); if (d < bd) { bd = d; best = k; } if ((back ? k > idx : k < idx) && d < ld) { ld = d; bl = k; } }
-      if (bl >= 0 && ld <= 6) best = bl; else if (bd > 6) best = -1; }
+      if (bl >= 0 && ld <= 6) best = bl; else if (bd > 6) best = -1;
+      // decodificador atrás do relógio (4K a 2x: chega tudo mais de 6 quadros atrasado): mostra o mais novo que chegou, desde que
+      // ande para a frente do que está na tela; antes a imagem congelava no último quadro (andou 12 de 238 em 5 s; 12-34)
+      if (best < 0 && bl >= 0 && (this.frameIndex < 0 || (back ? bl < this.frameIndex : bl > this.frameIndex))) best = bl; }
     if (best >= 0 && best !== this.frameIndex) { this.frame = this.cache.get(best); this.frameIndex = best; this.frameId++; }
   }
   // pede ao decodificador o quadro do tempo atual
@@ -130,8 +133,7 @@ export class FramePlayer {
   // pedido quando o quadro já faltava e chegava tarde (ré do Lízu: 5 a 17 quadros repetidos em 6 s; 12-34). Só arquivo todo intra
   async adianta(idx) {
     if (!this.allIntra || this.adiantando || !this.ready) return;
-    const S = this.samples, back = this.reverse || this.playbackRate < 0, list = [];
-    for (let k = 1; k <= 6; k++) { const i = back ? idx - k : idx + k; if (i >= 0 && i < S.length && !this.cache.has(i) && !this.inflight.has(i)) list.push(i); }
+    const S = this.samples, back = this.reverse || this.playbackRate < 0, list = this.proximos(idx, 6).filter(i => i !== idx && !this.cache.has(i) && !this.inflight.has(i));
     if (list.length < 3) return;
     this.adiantando = true;
     try {
@@ -142,6 +144,14 @@ export class FramePlayer {
       this.decoder.flush().catch(() => { });
     } catch { } finally { this.adiantando = false; }
   }
+  // os quadros que os próximos n desenhos da composição vão pedir: a 2x só um em cada dois, a 4x um em cada quatro. Decodificar
+  // todos os vizinhos gastava o decodificador com quadros que nunca aparecem e o 4K ficava para trás (12-34)
+  proximos(idx, n) {
+    const back = this.reverse || this.playbackRate < 0, passo = Math.abs(this.playbackRate || 1) / (globalThis.__motorQps || 30), out = [idx];   // __motorQps: qps da composição (app.js)
+    if (this.paused && !this.reverse) return out;
+    for (let k = 1; out.length <= n && k <= n * 4; k++) { const i = this.indexAt(Math.max(0, Math.min(this.duration, this.time + (back ? -1 : 1) * k * passo))); if (i !== out[out.length - 1] && i >= 0 && i < this.samples.length) out.push(i); if ((back && i === 0) || (!back && i === this.samples.length - 1)) break; }
+    return out;
+  }
   feed(s) { this.decoder.decode(new EncodedVideoChunk({ type: s.key ? 'key' : 'delta', timestamp: Math.round(s.i * 1e3), duration: Math.round(s.dur * 1e6), data: this.data.get(s.i) })); this.inflight.add(s.i); }
   async decodeAt(idx) {
     const S = this.samples, back = this.playbackRate < 0 || this.reverse;
@@ -150,8 +160,8 @@ export class FramePlayer {
     if (this.allIntra) {
       // cada quadro é chave: pede o quadro de agora e, tocando, um ou dois adiante; nunca deixa a fila crescer.
       // Se o decodificador está atrasado, este quadro é solto e o próximo pedido pega o quadro atual.
-      const ahead = this.paused && !this.reverse ? 0 : 6, list = [];   // 2 adiante deixava a ré chegar atrasada às vezes (12-34)
-      for (let k = 0; k <= ahead; k++) { const i = back ? idx - k : idx + k; if (i >= 0 && i < S.length && !this.cache.has(i) && !this.inflight.has(i)) list.push(i); }
+      // o de agora e os 6 que os próximos desenhos vão pedir (2 adiante deixava a ré chegar atrasada às vezes; 12-34)
+      const list = this.proximos(idx, 6).filter(i => !this.cache.has(i) && !this.inflight.has(i));
       if (!list.length) return;
       const pre = back ? Math.max(0, idx - PREFETCH) : Math.min(S.length - 1, idx + PREFETCH);
       await this.ensure(Math.min(idx, pre), Math.max(idx, pre));
