@@ -74,7 +74,7 @@ try {
   diz(`# Vídeos reais (12-34), ${STAMP}: versão ${info.version} dev; Lízu decodificado ${process.env.SOFT ? 'no processador (SOFT=1)' : 'na placa'}; ${nOut} saída(s) abertas; composição ${await ev(`return P.engine.W + '×' + P.engine.H;`)} a 30 qps`);
 
   // ---- ferramentas
-  const limpa = async () => { await ev(`for (let i = 0; i < S.layers.length; i++) P.eject(i); for (const L of S.layers) for (let c = 0; c < L.clips.length; c++) if (L.clips[c]) { try { P.C.releaseClip(L.clips[c]); } catch { } L.clips[c] = null; } return 1;`); await wait(500); };
+  const limpa = async () => { await ev(`for (let i = 0; i < S.layers.length; i++) P.eject(i); for (const L of S.layers) for (let c = 0; c < L.clips.length; c++) if (L.clips[c]) { try { P.C.releaseClip(L.clips[c]); if (L.clips[c].player) L.clips[c].player.close(); } catch { } L.clips[c] = null; } return 1;`); await wait(500); };
   const put = async (l, c, p) => { const t0 = Date.now(); await ev(`window.__projSoftDecode = ${process.env.SOFT ? 'true' : 'false'}; return 1;`); const ok = await ev(`return await P.putPath(${l}, ${c}, ${JSON.stringify(p)}, ${JSON.stringify(path.basename(p))});`); return { ok, ms: Date.now() - t0 }; };
   const K = `S.layers[0].clips[0]`;
   const grava = async (ms, fps) => { await ev(`window.__fps = ${fps}; window.__reg = []; window.__aud.blocos = []; window.__grava = true; return 1;`); await wait(ms);
@@ -141,8 +141,10 @@ try {
     const gente = videos.filter(v => /tears/.test(v.nome)), resto = videos.filter(v => !/tears/.test(v.nome));
     for (const n of (process.env.NFX || '4,8').split(',').map(Number)) {
       await limpa(); while (await ev(`return S.layers.length;`) < n) { await ev(`document.querySelector('button[title^="Nova camada"]').click(); return 1;`); await wait(200); }
-      const plano = []; for (let i = 0; i < n; i++) { const v = i < 2 && gente.length ? gente[i % gente.length] : resto[i % resto.length] || videos[i % videos.length]; const lizu = i % 2 === 1 && v.lizu;
-        const fx = i < 2 ? ['backgroundremoval', PES[i % PES.length], LEVES[i % LEVES.length]] : [PES[i % PES.length], LEVES[i % LEVES.length], LEVES[(i + 4) % LEVES.length]];
+      // para achar engasgos: SEMBG=1 tira o Background Removal; SOLIZU=1 põe a versão Lízu em todas as camadas; SEMFX=1 tira os efeitos
+      const plano = []; for (let i = 0; i < n; i++) { const v = i < 2 && gente.length ? gente[i % gente.length] : resto[i % resto.length] || videos[i % videos.length]; const lizu = (process.env.SOLIZU || i % 2 === 1) && v.lizu;
+        let fx = i < 2 && !process.env.SEMBG ? ['backgroundremoval', PES[i % PES.length], LEVES[i % LEVES.length]] : [PES[i % PES.length], LEVES[i % LEVES.length], LEVES[(i + 4) % LEVES.length]];
+        if (process.env.SEMFX) fx = [];
         plano.push({ p: lizu ? v.lizu : v.p, nome: path.basename(lizu ? v.lizu : v.p), fx }); }
       for (let i = n - 1; i >= 0; i--) await put(i, 0, plano[i].p);
       const montou = await ev(`const E = await import(new URL('effects.js', location.href).href); const plano = ${JSON.stringify(plano)}; const fora = [];
@@ -159,7 +161,7 @@ try {
       const est = await ev(`const t = [], d = []; for (let i = 0; i < ${n}; i++) { const k = S.layers[i].clips[0], m = k && (k.player || k.el); t.push(m ? m.currentTime : -1); } await new Promise(r => setTimeout(r, 1500));
         let paradas = 0; for (let i = 0; i < ${n}; i++) { const k = S.layers[i].clips[0], m = k && (k.player || k.el); if (!m || Math.abs(m.currentTime - t[i]) < 0.2) { paradas++; d.push(i + ':' + (k ? k.name : '?') + ' t=' + (m ? m.currentTime.toFixed(2) : '?') + (k && k.player ? ' quadro ' + k.player.frameIndex : '')); } }
         const bg = []; for (let i = 0; i < Math.min(2, ${n}); i++) { const k = S.layers[i].clips[0]; const f = k && k.fx.find(x => x.id === 'backgroundremoval'); bg.push(f ? (f._maskTex ? 'com máscara' : 'SEM máscara') : '—'); }
-        const dec = [...new Set(S.layers.slice(0, ${n}).map(L => L.clips[0] && L.clips[0].player && L.clips[0].player.config.hardwareAcceleration).filter(Boolean))].join('/');
+        const dec = 'naPlaca=' + (S.layers.map(L => L.clips[0] && L.clips[0].player).find(Boolean)?.constructor.naPlaca) + ' ' + [...new Set(S.layers.slice(0, ${n}).map(L => L.clips[0] && L.clips[0].player && (L.clips[0].player.config.hardwareAcceleration + (L.clips[0].player.caiuPlaca ? ' (placa falhou: ' + L.clips[0].player.erroPlaca + ')' : ''))).filter(Boolean))].join(' / ');
         return { paradas: paradas ? paradas + ' (' + d.join('; ') + ')' : 0, bg: bg.concat(['Lízu ' + dec]), nfx: S.layers.slice(0, ${n}).reduce((s, L) => s + (L.clips[0] ? L.clips[0].fx.length : 0), 0) };`);
       // VIGIA=s: depois da medida, segue olhando a cada 5 s (qps, cada Lízu: segundos sem quadro novo; <video> preso em seek;
       // tempo de resposta do processo principal) — para achar o congelamento visto em 2026-12-05
@@ -169,6 +171,9 @@ try {
             return p ? i + ' Lízu q' + p.frameIndex + ' ' + Math.round((now - p.lastOutAt) / 1000) + 's' + (p.pending != null ? ' pend' : '') + ' fila' + p.decoder.decodeQueueSize + ' infl' + p.inflight.size + (p.reverse ? ' ré' : '')
                      : i + ' vid t' + c.el.currentTime.toFixed(1) + (c.el.seeking ? ' SEEK' : '') + ' rs' + c.el.readyState; }).join(' · ');`);
         diz(`  vigia ${s + 5} s: ${v}`); }
+      // VIGIA também conta os engasgos de verdade no período: intervalos > 200 ms entre quadros do motor
+      if (+(process.env.VIGIA || 0)) { const r2 = await grava(+(process.env.VIGIA) * 1000, 24); const g = []; for (let i = 1; i < r2.reg.length; i++) { const d = r2.reg[i][0] - r2.reg[i - 1][0]; if (d > 200) g.push(Math.round(d)); }
+        diz(`  engasgos > 200 ms em ${process.env.VIGIA} s: ${g.length}${g.length ? ' (' + g.slice(0, 12).join(', ') + ' ms)' : ''}; quadros > 50 ms: ${r2.reg.filter((x, i) => i && x[0] - r2.reg[i - 1][0] > 50).length} de ${r2.reg.length}`); }
       const mB = memoria(), ok = qps >= 28 && maxI <= 66 && lentos <= qps * 30 * 0.02 && est.paradas === 0 && est.bg.every(b => b !== 'SEM máscara') && excecoes.length === e0 && !montou.length;
       anota(`${n} camadas indo e vindo, ${est.nfx} efeitos`, plano.map(x => `${x.nome} [${x.fx.join(', ')}]`).join(' + '), ok,
         `${r.reg.length} quadros em 30 s a ${qps} qps; maior intervalo ${maxI} ms; quadros > 50 ms: ${lentos}; camadas paradas ${est.paradas}; recorte: ${est.bg.join(', ')}; memória ${mA} → ${mB} MB; exceções ${excecoes.length - e0}${montou.length ? '; não montou: ' + montou.join(', ') : ''}`);
