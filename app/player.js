@@ -67,8 +67,9 @@ export class FramePlayer {
     if (box) { const ds = new MP4Box.DataStream(undefined, 0, (MP4Box.Endianness && MP4Box.Endianness.BIG_ENDIAN) ?? false); box.write(ds); description = new Uint8Array(ds.buffer, 8); }
     // no máximo PLACA_MAX vídeos decodificando na placa ao mesmo tempo, os outros no processador: com 2 do 4K na ré, 2 Background
     // Removal e as duas saídas, a placa engasgava e o programa parava (1 a 2 qps por vários segundos; 12-34)
-    // e só os maiores que Full HD: até 1080p o processador dá conta (ré e 2x com 0 repetidos), a placa fica para o 4K
-    const naPlaca = !window.__projSoftDecode && this.w * this.h > 2.2e6 && FramePlayer.naPlaca < (window.__projPlacaMax ?? PLACA_MAX);
+    // e só os que passam de Full HD a 30 qps em pixels por segundo: até isso o processador dá conta (ré e 2x com 0 repetidos);
+    // a placa fica para o 4K e para o 1080p60 (que no processador, a 2x, repetia 48 e pulava 57 em 5 s)
+    const naPlaca = !window.__projSoftDecode && this.w * this.h * Math.min(120, this.fps || 30) > 1920 * 1080 * 30 * 1.2 && FramePlayer.naPlaca < (window.__projPlacaMax ?? PLACA_MAX);
     if (naPlaca) { FramePlayer.naPlaca++; this.ocupaPlaca = true; }
     this.config = { codec: this.codec, codedWidth: this.w, codedHeight: this.h, hardwareAcceleration: naPlaca ? 'prefer-hardware' : 'prefer-software', optimizeForLatency: true };   // na placa é o padrão desde 2026-12-05 (app.js); um erro da placa passa só este vídeo para o processador (newDecoder)
     if (description) this.config.description = description;

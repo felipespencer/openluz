@@ -64,6 +64,7 @@ try {
   await ev(`return ${TAP};`);
   const info = await ev(`return await D.info();`);
   const mon = await ev(`return await D.displays();`), proj = mon.filter(d => !d.primary), nQuer = UMA ? 1 : 2;
+  diz('monitores: ' + mon.map(d => `${d.label} ${d.w}×${d.h}${d.primary ? ' (principal)' : ''}`).join(' | '));
   if (proj.length < nQuer) throw new Error(`preciso de ${nQuer} projetor(es); há ${proj.length}`);
   if (!UMA) { await click(`document.querySelector('#btnAO')`); await wait(800); await click(`document.querySelector('#aoAdd')`); await click(`document.querySelector('#aoAddMenu [data-add="screen"]')`); await wait(400); await click(`document.querySelector('#aoOk')`); await wait(800); }
   const nTelas = await ev(`return S.screens.length;`);
