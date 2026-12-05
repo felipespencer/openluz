@@ -193,16 +193,20 @@ try {
   }
 
   // ---- 3. muitas camadas de vídeo juntas (o número lido é o da camada de cima)
-  if (CENAS.includes('camadas')) for (const [n, mix] of [[4, ['pesado-h264-1080p30', 'pesado-h264-4k30', 'pesado-hevc-4k30', 'pesado-intra-1080p30.proj']], [8, null], [16, null]]) {
+  // uso real: 8 e 16 camadas de 1080p (comum, pesado, Lízu, VP9, 60 qps); limite da máquina: 4 e 8 com 4K a 100–150 Mb/s
+  const MIX1080 = ['pesado-h264-1080p30', 'h264-1080p30', 'intra-1080p30.proj', 'vp9-1080p30.webm', 'h264-1080p60', 'h264-gop1s-1080p30'];
+  const MIX4K = ['pesado-h264-1080p30', 'pesado-h264-4k30', 'pesado-hevc-4k30', 'pesado-intra-1080p30.proj', 'pesado-h264-1080p60', 'h264-1080p30'];
+  const RODADAS = process.env.MIX ? [[+(process.env.NCAM || 8), process.env.MIX.split(',')]] : [[8, MIX1080], [16, MIX1080], [4, MIX4K], [8, MIX4K]];
+  if (CENAS.includes('camadas')) for (const [n, base] of RODADAS) {
     await limpa(); while (await ev(`return S.layers.length;`) < n) { await ev(`document.querySelector('button[title^="Nova camada"]').click(); return 1;`); await wait(200); }
-    const lista = mix || Array.from({ length: n }, (_, i) => ['pesado-h264-1080p30', 'pesado-h264-4k30', 'pesado-hevc-4k30', 'pesado-intra-1080p30.proj', 'pesado-h264-1080p60', 'h264-1080p30'][i % 6]);
+    const lista = Array.from({ length: n }, (_, i) => base[i % base.length]);
     for (let i = n - 1; i >= 0; i--) await put(i, 0, lista[i]);
     await alvo(0, 0); const N = Math.round((await ev(`return ${clipe(0, 0)}.dur;`)) * 30);
     for (let i = n - 1; i >= 0; i--) await ev(`P.trigger(${i}, 0); S.layers[${i}].opacity = ${i === 0 ? 1 : 0.5}; return 1;`);
     await wait(3000); const r = await grava(15000); const a = analisa(r.reg, 1, { comLoop: true, N });
     const andando = await ev(`const vs = []; for (let i = 0; i < ${n}; i++) { const k = S.layers[i].clips[0]; const m = k && (k.player || k.el); vs.push(m ? m.currentTime : -1); } await new Promise(r => setTimeout(r, 1000)); let paradas = 0; for (let i = 0; i < ${n}; i++) { const k = S.layers[i].clips[0]; const m = k && (k.player || k.el); if (!m || Math.abs(m.currentTime - vs[i]) < 0.3) paradas++; } return paradas;`);
     const ok = a.qpsMotor >= 28 && a.maxInt <= 60 && a.inval <= 2 && andando === 0;
-    anota(`${n} camadas de vídeo`, lista.slice(0, 6).join(' + '), ok, `${txt(a)}; camadas paradas: ${andando}; memória ${memoria()} MB`);
+    anota(`${n} camadas de vídeo (${base === MIX4K ? 'com 4K pesado' : '1080p'})`, lista.slice(0, 6).join(' + '), ok, `${txt(a)}; camadas paradas: ${andando}; memória ${memoria()} MB`);
   }
 
   // ---- 4. áudio: sincronia (clique × flash), buraco/estalo no tom, volume e mudo
@@ -216,7 +220,9 @@ try {
       const cliques = []; let quieto = 0; for (const [t, rms] of r.aud) { if (rms > 0.05 && quieto > 20) cliques.push((t - m.ctx) * 1000 + m.perf); quieto = rms > 0.05 ? 0 : quieto + 1; }
       const pares = []; for (const fl of flashes) { const c = cliques.reduce((b, x) => Math.abs(x - fl) < Math.abs(b - fl) ? x : b, Infinity); if (Math.abs(c - fl) < 400) pares.push(Math.round(c - fl)); }
       const med = pares.length ? pares.slice().sort((a, b) => a - b)[pares.length >> 1] : NaN, ini = pares.slice(0, 5), fim = pares.slice(-5), media = (x) => x.reduce((a, b) => a + b, 0) / (x.length || 1);
-      const deriva = Math.round(media(fim) - media(ini)), ok = pares.length >= flashes.length * 0.9 && Math.abs(med) <= 40 && Math.abs(deriva) <= 20;
+      // referência: a imagem medida é a do desenho; até virar luz ela ainda passa pela janela de saída (1–2 batidas do monitor
+      // dela) e pelo projetor (~20–50 ms). Som até 90 ms depois do desenho chega junto com a luz; deriva no máximo 20 ms
+      const deriva = Math.round(media(fim) - media(ini)), ok = pares.length >= flashes.length * 0.9 && med >= -10 && med <= 90 && Math.abs(deriva) <= 20;
       anota('sincronia som × imagem', f, ok, `${pares.length} pares de ${flashes.length} flashes/${cliques.length} cliques; som − imagem: mediana ${med} ms, começo ${Math.round(media(ini))}, fim ${Math.round(media(fim))} (deriva ${deriva} ms)`, `som: instante em que sai da placa (getOutputTimestamp, latência ${Math.round((m.lat + m.base) * 1000)} ms já dentro); imagem: instante do desenho da composição, antes da janela de saída e do projetor`);
     }
     if (CENAS.includes('tom')) for (const [f, sp] of [['tom-h264-1080p30', 1], ['tom-mp3-h264-1080p30', 1], ['tom-h264-1080p30', 2]]) {

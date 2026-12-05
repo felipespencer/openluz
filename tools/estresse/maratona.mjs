@@ -42,8 +42,9 @@ try {
   for (let l = 0; l < GRADE.length; l++) for (let c = 0; c < 2; c++) { const p = arq(GRADE[l][c]); if (!p) throw new Error('falta ' + GRADE[l][c]); if (!await ev(`return await P.putPath(${l}, ${c}, ${JSON.stringify(p)}, ${JSON.stringify(path.basename(p))});`)) throw new Error('não abriu ' + p); }
   for (let l = GRADE.length - 1; l >= 0; l--) await ev(`P.trigger(${l}, 0); S.layers[${l}].opacity = ${l === 0 ? 1 : 0.5}; return 1;`);
   // leitor do número da camada de cima (só valida que a imagem anda) e intervalos entre quadros; som: RMS do master
-  await ev(`window.__iv = []; let ant = 0; const BITS = 12; let row = null; window.__lido = [];
+  await ev(`window.__iv = []; let ant = 0, nq = 0; const BITS = 12; let row = null; window.__lido = [];
     window.__tap = (eng, now) => { if (ant) window.__iv.push((now - ant) * 1000); ant = now; if (window.__iv.length > 20000) window.__iv.splice(0, 10000);
+      if (++nq % 10) return;   // a leitura (síncrona) só a cada 10 quadros: o intervalo entre quadros é medido em todos
       const gl = eng.gl, W = eng.W, H = eng.H; if (!row) row = new Uint8Array(W * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, H - 1 - Math.floor(H / 36), W, 1, gl.RGBA, gl.UNSIGNED_BYTE, row);
       let n = 0; for (let k = 0; k < BITS; k++) { const i = Math.floor((BITS - 1 - k + 0.5) * W / BITS) * 4; if (row[i] + row[i + 1] + row[i + 2] > 384) n |= 1 << k; } window.__lido.push(n); if (window.__lido.length > 4000) window.__lido.splice(0, 2000); };
     const A = P.audio; window.__an = A.analyser; return 1;`);
@@ -53,10 +54,10 @@ try {
   while (Date.now() - t0 < HORAS * 3600e3) {
     if (Date.now() >= proxTroca) { col ^= 1; for (let l = 0; l < GRADE.length; l++) await ev(`P.trigger(${l}, ${col}); return 1;`); proxTroca += 20000; }
     if (Date.now() >= proxLog) {
-      const r = await ev(`const iv = window.__iv.slice(-150), li = window.__lido.slice(-60); window.__iv = []; const an = window.__an; let rms = -1; if (an) { const b = new Float32Array(an.fftSize); an.getFloatTimeDomainData(b); rms = Math.sqrt(b.reduce((s, v) => s + v * v, 0) / b.length); }
+      const r = await ev(`const iv = window.__iv.slice(-9000), li = window.__lido.slice(-30); window.__iv = []; const an = window.__an; let rms = -1; if (an) { const b = new Float32Array(an.fftSize); an.getFloatTimeDomainData(b); rms = Math.sqrt(b.reduce((s, v) => s + v * v, 0) / b.length); }
         const mudou = new Set(li).size; return { qps: P.loopQps(), max: Math.round(Math.max(0, ...iv)), lentos: iv.filter(x => x > 50).length, mudou, rms: Math.round(rms * 1000) / 1000, saidas: S.screens.filter(s => s.win && !s.win.closed).length };`);
       const m = memoria(), min = Math.round((Date.now() - t0) / 60000); if (min >= 30 && mem30 == null) mem30 = m;
-      diz(`| ${new Date().toTimeString().slice(0, 5)} | ${min} | ${r.qps} | ${r.max} | ${r.lentos} | ${r.mudou > 20 ? 'sim' : 'NÃO (' + r.mudou + ')'} | ${r.rms} | ${m} | ${r.saidas} | ${exc.length} |`);
+      diz(`| ${new Date().toTimeString().slice(0, 5)} | ${min} | ${r.qps} | ${r.max} | ${r.lentos} | ${r.mudou > 10 ? 'sim' : 'NÃO (' + r.mudou + ')'} | ${r.rms} | ${m} | ${r.saidas} | ${exc.length} |`);
       proxLog += 5 * 60e3;
     }
     await wait(1000);

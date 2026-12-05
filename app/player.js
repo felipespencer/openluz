@@ -120,11 +120,27 @@ export class FramePlayer {
   want() {
     if (!this.ready || !this.samples.length) return;
     const idx = this.indexAt(this.time);
-    if (this.cache.has(idx)) { this.show(); return; }
+    if (this.cache.has(idx)) { this.show(); if (!this.paused || this.reverse) this.adianta(idx); return; }
     const now = performance.now();
     if (this.pending === idx && now - this.pendingAt < 400) return;   // já pedido há pouco; se não voltar em 400 ms, pede de novo
     this.pending = idx; this.pendingAt = now;
     this.decodeAt(idx).catch((e) => { console.warn('decode', e.message || e); if (this.pending === idx) this.pending = null; });
+  }
+  // tocando (ou na ré) com o quadro de agora já pronto: pede os próximos antes de precisar. Sem isso o lote seguinte só era
+  // pedido quando o quadro já faltava e chegava tarde (ré do Lízu: 5 a 17 quadros repetidos em 6 s; 12-34). Só arquivo todo intra
+  async adianta(idx) {
+    if (!this.allIntra || this.adiantando || !this.ready) return;
+    const S = this.samples, back = this.reverse || this.playbackRate < 0, list = [];
+    for (let k = 1; k <= 6; k++) { const i = back ? idx - k : idx + k; if (i >= 0 && i < S.length && !this.cache.has(i) && !this.inflight.has(i)) list.push(i); }
+    if (list.length < 3) return;
+    this.adiantando = true;
+    try {
+      const lo = Math.min(...list), hi = Math.max(...list);
+      await this.ensure(back ? Math.max(0, lo - PREFETCH) : lo, back ? hi : Math.min(S.length - 1, hi + PREFETCH));
+      if (!this.ready || this.decoder.state !== 'configured' || this.decoder.decodeQueueSize > 10) return;
+      for (const i of list) if (!this.cache.has(i) && !this.inflight.has(i)) this.feed(S[i]);
+      this.decoder.flush().catch(() => { });
+    } catch { } finally { this.adiantando = false; }
   }
   feed(s) { this.decoder.decode(new EncodedVideoChunk({ type: s.key ? 'key' : 'delta', timestamp: Math.round(s.i * 1e3), duration: Math.round(s.dur * 1e6), data: this.data.get(s.i) })); this.inflight.add(s.i); }
   async decodeAt(idx) {
@@ -134,13 +150,13 @@ export class FramePlayer {
     if (this.allIntra) {
       // cada quadro é chave: pede o quadro de agora e, tocando, um ou dois adiante; nunca deixa a fila crescer.
       // Se o decodificador está atrasado, este quadro é solto e o próximo pedido pega o quadro atual.
-      const ahead = this.paused ? 0 : 2, list = [];
+      const ahead = this.paused && !this.reverse ? 0 : 6, list = [];   // 2 adiante deixava a ré chegar atrasada às vezes (12-34)
       for (let k = 0; k <= ahead; k++) { const i = back ? idx - k : idx + k; if (i >= 0 && i < S.length && !this.cache.has(i) && !this.inflight.has(i)) list.push(i); }
       if (!list.length) return;
       const pre = back ? Math.max(0, idx - PREFETCH) : Math.min(S.length - 1, idx + PREFETCH);
       await this.ensure(Math.min(idx, pre), Math.max(idx, pre));
       if (this.pending !== idx || !this.ready || this.decoder.state !== 'configured') return;
-      if (this.decoder.decodeQueueSize > 6) return;
+      if (this.decoder.decodeQueueSize > 10) return;
       try { for (const i of list) if (!this.cache.has(i) && !this.inflight.has(i)) this.feed(S[i]); this.decoder.flush().catch(() => { }); }   // o flush faz a placa soltar o quadro em vez de segurá-lo
       catch (e) { console.warn('decode', e.message); this.newDecoder(); this.pending = null; }
       return;
