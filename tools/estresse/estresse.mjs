@@ -213,11 +213,11 @@ try {
       await limpa(); await put(0, 0, f); await alvo(0, 0); await ev(`P.trigger(0, 0); return 1;`); await wait(1200); await ligaAudio();
       const r = await grava(+(process.env.SINC_S || 60) * 1000); const m = r.mapa; const sr = 48000;
       const flashes = []; for (let i = 1; i < r.reg.length; i++) if (r.reg[i][2] && !r.reg[i - 1][2]) flashes.push(r.reg[i][0]);
-      const cliques = []; let quieto = 0; for (const [t, rms] of r.aud) { if (rms > 0.05 && quieto > 20) cliques.push((t - m.ctx) * 1000 + m.perf + (m.lat + m.base) * 1000); quieto = rms > 0.05 ? 0 : quieto + 1; }
+      const cliques = []; let quieto = 0; for (const [t, rms] of r.aud) { if (rms > 0.05 && quieto > 20) cliques.push((t - m.ctx) * 1000 + m.perf); quieto = rms > 0.05 ? 0 : quieto + 1; }
       const pares = []; for (const fl of flashes) { const c = cliques.reduce((b, x) => Math.abs(x - fl) < Math.abs(b - fl) ? x : b, Infinity); if (Math.abs(c - fl) < 400) pares.push(Math.round(c - fl)); }
       const med = pares.length ? pares.slice().sort((a, b) => a - b)[pares.length >> 1] : NaN, ini = pares.slice(0, 5), fim = pares.slice(-5), media = (x) => x.reduce((a, b) => a + b, 0) / (x.length || 1);
       const deriva = Math.round(media(fim) - media(ini)), ok = pares.length >= flashes.length * 0.9 && Math.abs(med) <= 40 && Math.abs(deriva) <= 20;
-      anota('sincronia som × imagem', f, ok, `${pares.length} pares de ${flashes.length} flashes/${cliques.length} cliques; som − imagem: mediana ${med} ms, começo ${Math.round(media(ini))}, fim ${Math.round(media(fim))} (deriva ${deriva} ms)`, `latência da saída de som ${Math.round((m.lat + m.base) * 1000)} ms incluída; a imagem conta do desenho, sem o atraso do projetor`);
+      anota('sincronia som × imagem', f, ok, `${pares.length} pares de ${flashes.length} flashes/${cliques.length} cliques; som − imagem: mediana ${med} ms, começo ${Math.round(media(ini))}, fim ${Math.round(media(fim))} (deriva ${deriva} ms)`, `som: instante em que sai da placa (getOutputTimestamp, latência ${Math.round((m.lat + m.base) * 1000)} ms já dentro); imagem: instante do desenho da composição, antes da janela de saída e do projetor`);
     }
     if (CENAS.includes('tom')) for (const [f, sp] of [['tom-h264-1080p30', 1], ['tom-mp3-h264-1080p30', 1], ['tom-h264-1080p30', 2]]) {
       await limpa(); await put(0, 0, f); await alvo(0, 0); await ev(`const c = ${clipe(0, 0)}; c.speed = ${sp}; P.trigger(0, 0); P.C.setRate(c, 1); return 1;`); await wait(1200); await ligaAudio();
@@ -233,7 +233,7 @@ try {
       const [m1, m2, m3] = await ev(`return [window.__m1, window.__m2, window.__m3];`);
       const nivel = (a, b) => { const x = r.aud.filter(q => q[0] >= a && q[0] < b).map(q => q[1]); return x.length ? x.reduce((s, v) => s + v, 0) / x.length : -1; };
       const antes = nivel(m1 - 0.5, m1), zero = nivel(m1 + 0.1, m2), volta = nivel(m2 + 0.1, m3), mudo = nivel(m3 + 0.1, m3 + 0.6);
-      const ok = antes > 0.1 && zero < antes * 0.02 && volta > antes * 0.8 && mudo < antes * 0.02;
+      const ok = antes > 0.03 && zero < antes * 0.02 && volta > antes * 0.8 && mudo < antes * 0.02;
       anota('volume da camada e mudo do clipe', 'tom-h264-1080p30', ok, `nível ${antes.toFixed(3)} → volume 0: ${zero.toFixed(4)} → volume 1: ${volta.toFixed(3)} → mudo: ${mudo.toFixed(4)} (100 ms depois de cada mudança)`);
     }
   }

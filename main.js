@@ -634,6 +634,16 @@ app.whenReady().then(async () => {
   ipcMain.handle('media:prepare', (e, src, fmt) => prepareMedia(String(src), fmt, (f) => { if (!e.sender.isDestroyed()) e.sender.send('media:progress', { src, f }); }));
   ipcMain.handle('media:read', (_e, p) => { const b = fs.readFileSync(String(p)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); });
   // um trecho do arquivo: o reprodutor próprio lê o cabeçalho em pedaços e depois só os quadros que vai mostrar
+  // som do clipe inteiro em PCM (float 32, 48 kHz, estéreo intercalado) para o loop sem buraco (audio.js, 12-34); null sem áudio
+  ipcMain.handle('media:audioPcm', (_e, src, maxS) => new Promise((resolve) => {
+    const args = ['-v', 'error', '-nostdin', '-i', String(src), '-vn', '-ac', '2', '-ar', '48000', '-t', String(Math.max(1, Math.min(600, Number(maxS) || 300))), '-f', 'f32le', 'pipe:1'];
+    let p; try { p = spawn(findFfmpeg(), args, { windowsHide: true }); } catch { return resolve(null); }
+    const parts = []; let n = 0;
+    p.stdout.on('data', (d) => { parts.push(d); n += d.length; });
+    p.stderr.on('data', () => { });
+    p.on('error', () => resolve(null));
+    p.on('close', () => { if (!n) return resolve(null); const b = Buffer.concat(parts, n); resolve(b.buffer.slice(b.byteOffset, b.byteOffset + n)); });
+  }));
   ipcMain.handle('media:readRange', (_e, p, off, len) => {
     off = Math.max(0, Number(off) || 0); len = Math.max(0, Math.min(64 * 1024 * 1024, Number(len) || 0));
     const fd = fs.openSync(String(p), 'r');

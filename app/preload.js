@@ -65,6 +65,7 @@ contextBridge.exposeInMainWorld('projDesktop', {
     onProgress: (fn) => ipcRenderer.on('media:progress', (_e, p) => fn(p)),
     read: (p) => ipcRenderer.invoke('media:read', p),
     readRange: (p, off, len) => ipcRenderer.invoke('media:readRange', p, off, len),
+    audioPcm: (p, maxS) => ipcRenderer.invoke('media:audioPcm', p, maxS),
   },
   capture: {
     sources: () => ipcRenderer.invoke('capture:sources'),

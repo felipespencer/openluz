@@ -128,7 +128,7 @@ const seg = new Segmenter(engine); let segErrShown = '';
 const temRecorte = () => { const tem = (fx) => (fx || []).some(f => f.id === 'backgroundremoval'); return tem(engine.compFx) || state.groups.some(g => tem(g.fx)) || state.layers.some(L => tem(L.fx) || L.clips.some(c => c && tem(c.fx))); };
 let segOlhado = 0;
 const segSobDemanda = (now) => { if (ALGODAO || seg.worker || now - segOlhado < 1) return; segOlhado = now; try { if (temRecorte()) seg.start(); } catch (e) { console.warn('recorte: não subiu', e); } };
-const audio = new AudioEngine(); C.setAudioEngine(audio); state.audioSettings = audio.settings; state.bpm.audio = audio.levels; state.bpm.audioBy = { comp: audio.compLevels, mic: audio.micLevels }; state.bpm.audioBand = (src, f0, f1) => audio.bandLevel(src, f0, f1);   // a FFT entra nas animações pelo relógio
+const audio = new AudioEngine(); audio.desktop = D; C.setAudioEngine(audio); state.audioSettings = audio.settings; state.bpm.audio = audio.levels; state.bpm.audioBy = { comp: audio.compLevels, mic: audio.micLevels }; state.bpm.audioBand = (src, f0, f1) => audio.bandLevel(src, f0, f1);   // a FFT entra nas animações pelo relógio
 const monCanvas = document.createElement('canvas'); monCanvas.width = COMP_W; monCanvas.height = COMP_H;
 $('outScr').appendChild(monCanvas);
 // Ajuda de primeira vez (13-02): convite na grade vazia e aviso de que falta clicar para pôr no ar. São elementos da janela de

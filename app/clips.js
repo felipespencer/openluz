@@ -303,11 +303,11 @@ export function cloneClip(c) {
   if (c.kind === 'lasermirror') { n.el = document.createElement('canvas'); n.el.width = n.el.height = 1080; }
   if (c.kind === 'model3d') { n.params = { ...c.params }; n.m3 = null; n.el = document.createElement('canvas'); n.el.width = M3.W; n.el.height = M3.H; M3.carregar(c.path).then(l => M3.montar(n, l)).catch(() => { }); }   // cada casa tem a sua cena
   if (c.kind === 'camera') { n.deviceId = c.deviceId; n.camLabel = c.camLabel; n.cam = c.cam ? JSON.parse(JSON.stringify(c.cam)) : null; n.camDef = c.camDef; if (n.el) n.el.addEventListener('resize', () => camLe(n)); n.espelho = !!c.espelho; n.corte = c.corte ? { ...c.corte } : null; n.face = c.face ? faceSerial(c.face) : faceDefaults(); n._crop = n._cropPx = n._fx = n._faces = n._seguido = n._faceRd = null; n._faceBusy = false; }   // a cópia segue o rosto sozinha
-  n.ap = { ...c.ap }; n.panim = JSON.parse(JSON.stringify(c.panim || {})); n.afx = (c.afx || []).map(f => ({ ...f, params: { ...f.params } })); n.srcNode = n.gainNode = n.panNode = null; n.afxNodes = [];
+  n.ap = { ...c.ap }; n.panim = JSON.parse(JSON.stringify(c.panim || {})); n.afx = (c.afx || []).map(f => ({ ...f, params: { ...f.params } })); n.srcNode = n.gainNode = n.panNode = null; n.afxNodes = []; n.elG = n.somMix = n.som = null; n._re = n._reSet = null; n._subiu = false;   // a cópia tem som e ré próprios
   return n;
 }
 // guarda onde parou: "Continue" (ao voltar) retoma daí
-export function stopClip(c) { if (c && c.kind === 'video') { const v = mediaOf(c); if (v) c.tr.last = v.currentTime; if (c.player) c.player.pause(); if (c.el) c.el.pause(); } }
+export function stopClip(c) { if (c && c.kind === 'video') { const v = mediaOf(c); if (v) c.tr.last = v.currentTime; if (c.player) c.player.pause(); if (c.el) c.el.pause(); if (audioEngine && c.som) audioEngine.somPara(c, true); } }
 // at: segundo de onde começar (o "ao voltar" Continue/Relative); sem ele, começa da entrada (ou da saída, tocando para trás)
 export function startClip(c, speedMul = 1, at = null) {
   if (c && c.kind === 'video' && mediaOf(c)) {
@@ -340,8 +340,13 @@ export function updateAudioFx(c, f) { if (audioEngine && c.srcNode) audioEngine.
 // o relógio de BPM (app.js) para o modo BPM Sync
 let clock = null;
 export const setBeatClock = (b) => { clock = b; };
-// laço: aplica entrada/saída, modo e direção a um clipe de vídeo no ar
+// laço: aplica entrada/saída, modo e direção a um clipe de vídeo no ar; depois, o som do loop sem buraco (audio.js)
 export function tickTransport(c, dt, speedMul = 1) {
+  const r = anda(c, dt, speedMul);
+  if (audioEngine && c.kind === 'video' && c.srcNode) audioEngine.somLoop(c, c.speed * speedMul);
+  return r;
+}
+function anda(c, dt, speedMul) {
   const el = mediaOf(c), t = c.tr; if (!el || c.kind !== 'video' || !c.dur) return false;
   if (c.player) c.player.advance(dt, t.playing && t.dir < 0);
   const inP = Math.max(0, Math.min(t.in, c.dur)), outP = Math.max(inP + 0.05, Math.min(t.out || c.dur, c.dur));

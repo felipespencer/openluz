@@ -43,6 +43,8 @@ export class AudioEngine {
     try {
       const ac = this.ensure();
       c.srcNode = ac.createMediaElementSource(el); c.gainNode = ac.createGain(); c.panNode = ac.createStereoPanner();
+      // entrada da cadeia: o som do <video> (elG) e o do loop sem buraco (bufG, ver somLoop) se somam em somMix
+      c.elG = ac.createGain(); c.somMix = ac.createGain(); c.elG.connect(c.somMix);
       c.gainNode.connect(c.panNode); c.panNode.connect(this.master);
       this.rebuild(c); this.apply(c);
     } catch (e) { this.err = e.message; }
@@ -58,9 +60,10 @@ export class AudioEngine {
   rebuild(c) {
     if (!c.srcNode) return; const ac = this.ctx;
     try { c.srcNode.disconnect(); } catch { }
+    if (c.somMix) { try { c.somMix.disconnect(); } catch { } c.srcNode.connect(c.elG); }
     for (const n of c.afxNodes || []) for (const x of n.all) { try { x.disconnect(); } catch { } }
     c.afxNodes = [];
-    let head = c.srcNode;
+    let head = c.somMix || c.srcNode;
     for (const f of c.afx || []) {
       if (f.bypass) continue;
       const node = this.makeNode(ac, f); if (!node) continue;
@@ -98,7 +101,76 @@ export class AudioEngine {
   }
   // mudou um parâmetro: só atualiza o nó
   updateFx(c, f) { const n = (c.afxNodes || []).find(x => x.fx === f); if (n) n.update(f.params); else this.rebuild(c); }
-  detach(c) { for (const k of ['srcNode', 'gainNode', 'panNode']) { if (c[k]) { try { c[k].disconnect(); } catch { } } } c.afxNodes = []; }
+  detach(c) { this.somPara(c, true); for (const k of ['srcNode', 'elG', 'somMix', 'gainNode', 'panNode']) { if (c[k]) { try { c[k].disconnect(); } catch { } } } c.afxNodes = []; }
+  // ---------- loop sem buraco (12-34) ----------
+  // O <video> perde ~25 ms de som a cada volta do loop (ele reinicia a decodificação). Clipe com som de até 5 min: o som é
+  // tirado do arquivo uma vez (ffmpeg, processo principal) num AudioBuffer. Tocando em loop para a frente (sem BPM), o som sai
+  // dele (loopStart/loopEnd = entrada/saída, emenda exata) e o <video> segue o som (±3 % de velocidade; pulo se passar de
+  // 0,25 s). Em qualquer outro caso (pausa, ré, vai e volta, BPM, esfregar), volta o som do próprio <video>; a troca é um
+  // cruzamento de 20 ms. O vídeo continua ligado ao grafo com ganho zero para o relógio dele seguir o do áudio.
+  somBuffer(c) {
+    const D = this.desktop; if (!D || !D.media || !D.media.audioPcm || !c.path || !(c.dur > 0) || c.dur > 300) return null;
+    const cache = this.somCache || (this.somCache = new Map()); let e = cache.get(c.path);
+    if (!e) {
+      e = { buf: null, falhou: false, usado: performance.now() }; cache.set(c.path, e);
+      D.media.audioPcm(c.path, Math.ceil(c.dur) + 1).then((ab) => {
+        if (!ab || !this.ctx) { e.falhou = true; return; }
+        const f = new Float32Array(ab), n = f.length >> 1; if (n < 4800) { e.falhou = true; return; }
+        const b = this.ctx.createBuffer(2, n, 48000), L = b.getChannelData(0), R = b.getChannelData(1);
+        for (let i = 0; i < n; i++) { L[i] = f[2 * i]; R[i] = f[2 * i + 1]; }
+        e.buf = b; e.bytes = n * 8; this.somPoda();
+      }).catch(() => { e.falhou = true; });
+    }
+    e.usado = performance.now(); return e.buf;
+  }
+  somPoda() {   // guarda no máximo ~1 GB de som decodificado; sai o que foi usado há mais tempo
+    let tot = 0; const xs = [...this.somCache.entries()].filter(([, e]) => e.buf).sort((a, b) => b[1].usado - a[1].usado);
+    for (const [k, e] of xs) { tot += e.bytes; if (tot > 1e9 && performance.now() - e.usado > 5000) this.somCache.delete(k); }
+  }
+  // chamado a cada quadro do laço pelo transporte (clips.js) para cada clipe de vídeo que ele anda; base = velocidade sem correção
+  somLoop(c, base) {
+    if (!c.srcNode || !c.somMix || !this.ctx) return;
+    const t = c.tr, el = c.el, m = c.player || c.el; if (!el || !m) return;
+    const d = c.dur || 0, lo = Math.max(0, Math.min(d, t.in || 0)), hi = Math.max(lo, Math.min(d, t.out || d));
+    const quer = t.playing && t.dir > 0 && t.mode === 'loop' && t.sync !== 'bpm' && hi - lo >= 0.25 && !c.frozenByRange && (!c.player || c.player.live);
+    if (!quer) { if (c.som) this.somPara(c); return; }
+    const buf = this.somBuffer(c); if (!buf) return;
+    const ac = this.ctx, agora = ac.currentTime, rate = Math.max(0.0625, Math.min(16, base)), L = hi - lo;
+    const posV = m.currentTime;
+    const wrap = (x) => lo + (((x - lo) % L) + L) % L;
+    if (!c.som) {
+      if (performance.now() - (c.startedAt || 0) * 1000 < 300 || el.seeking) return;   // espera o começo assentar
+      const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; s.loop = true; s.loopStart = lo; s.loopEnd = hi; s.playbackRate.value = rate;
+      s.connect(g); g.connect(c.somMix); const t0 = agora + 0.01, off = wrap(posV + 0.01 * rate);
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(1, t0 + 0.02);
+      c.elG.gain.cancelScheduledValues(agora); c.elG.gain.setValueAtTime(c.elG.gain.value, t0); c.elG.gain.linearRampToValueAtTime(0, t0 + 0.02);
+      s.start(t0, off);
+      c.som = { s, g, t0, off, rate, lo, hi, d0: null }; return;
+    }
+    const S = c.som;
+    // entrada/saída ou velocidade mudaram: o nó acompanha sem parar
+    if (S.lo !== lo || S.hi !== hi) { const p = this.somPos(S, agora); S.s.loopStart = lo; S.s.loopEnd = hi; S.off = p < lo || p >= hi ? lo : p; S.t0 = agora; S.lo = lo; S.hi = hi; if (p < lo || p >= hi) { this.somPara(c); return; } }
+    if (Math.abs(S.rate - rate) > 1e-4) { const p = this.somPos(S, agora); S.s.playbackRate.setValueAtTime(rate, agora); S.off = p; S.t0 = agora; S.rate = rate; }
+    // vídeo segue o som: o desvio de referência é o da primeira medida depois de ligar
+    const posA = this.somPos(S, agora); let dif = posV - posA; dif -= L * Math.round(dif / L);
+    if (S.d0 == null) { if (agora > S.t0 + 0.05) S.d0 = dif; return; }
+    let err = dif - S.d0; err -= L * Math.round(err / L);
+    if (Math.abs(err) > 0.25) {   // alguém esfregou ou pulou: o som vai para onde o vídeo está, com cruzamento
+      this.somPara(c); return;
+    }
+    const k = Math.abs(err) < 0.004 ? 0 : Math.max(-0.03, Math.min(0.03, -err * 0.6)), alvo = rate * (1 + k);
+    if (Math.abs(el.playbackRate - alvo) > 0.002) { try { el.playbackRate = alvo; } catch { } }
+  }
+  somPos(S, agora) { const L = S.hi - S.lo, x = S.off + Math.max(0, agora - S.t0) * S.rate; return x < S.hi ? x : S.lo + ((x - S.lo) % L); }
+  // volta para o som do próprio <video> (cruzamento de 20 ms); imediato = sem cruzar (o clipe está saindo)
+  somPara(c, imediato = false) {
+    const S = c.som; if (!S) return; c.som = null; const ac = this.ctx; if (!ac) return;
+    const a = ac.currentTime, f = imediato ? 0.005 : 0.02;
+    try { S.g.gain.cancelScheduledValues(a); S.g.gain.setValueAtTime(S.g.gain.value, a); S.g.gain.linearRampToValueAtTime(0, a + f); S.s.stop(a + f + 0.01); } catch { }
+    if (c.elG) { try { c.elG.gain.cancelScheduledValues(a); c.elG.gain.setValueAtTime(c.elG.gain.value, a); c.elG.gain.linearRampToValueAtTime(1, a + f); } catch { } }
+    S.s.onended = () => { try { S.s.disconnect(); S.g.disconnect(); } catch { } };
+    const el = c.el; if (el && c.kind === 'video') { const b = Math.max(0.0625, Math.min(16, S.rate)); try { if (Math.abs(el.playbackRate - b) > 0.001) el.playbackRate = b; } catch { } }
+  }
   // fonte da FFT: a composição (o master) ou o microfone/placa de som
   // liga o microfone / entrada de áudio para a FFT (uma vez); não muda a fonte geral
   async enableMic() {
