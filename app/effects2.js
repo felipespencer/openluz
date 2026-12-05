@@ -19,7 +19,9 @@ const gcOrdem = (C, R, order, wd, ht) => {
   const out = new Float32Array(100); L.forEach((x, k) => { out[k] = x.i; }); return out;
 };
 // CRT: px por unidade do tubo (igual no shader e no sigma do bloom)
-const crtEscala = (v, w, h) => { const cu = 3 * v.gapX + 2 * v.gapS + 1, ru = 2 * (v.hs + v.gapY); return v.disp >= 0.5 ? 1 : Math.min(w / (v.cols * cu), h / (v.rows * ru)); };
+// (medido em 1920×1080 no 02-11: Between Slots, Top/Bottom e Height Scale andam em inteiros, metade para cima; coluna = round(LR + 2·BS + 3), fileira = 2·HS + TB + 1)
+const crtR = x => Math.floor(x + 0.5);
+const crtEscala = (v, w, h) => { const cu = crtR(v.gapX) + 2 * crtR(v.gapS) + 3, ru = 2 * crtR(v.hs) + crtR(v.gapY) + 1; return v.disp >= 0.5 ? 1 : Math.min(w / (v.cols * cu), h / (v.rows * ru)); };
 export const MORE = [
   // Acuarela do Resolume 7.28: a imagem escorre aos poucos por um fluxo de ruído (com memória do quadro anterior) e a imagem nova volta a entrar por Gain.
   // Muda a cada quadro nos dois programas: a comparação é por estatística (tools/compare/sondas/acu.mjs), não por pixel.
@@ -43,7 +45,8 @@ export const MORE = [
       return clamp(mix(pv, src, ACU_R), 0.0, 1.0); }`.replaceAll('ACU_T', '0.28').replaceAll('ACU_K', '14.0').replaceAll('ACU_R', '0.06') },
   // CRT do Resolume 7.28, medido na bancada (tools/compare/sondas/crt_*.py). Unidade do tubo: coluna = 3 × Left/Right + 2 × Between Slots + 1; fileira = 2 × (Height Scale + Top/Bottom);
   // o tubo inteiro é encaixado na saída. Colunas pares e ímpares se deslocam ±¼ de fileira × Shift. Fósforo: triângulo na largura, entalhe entre fileiras,
-  // cor da célula × ganho (1,45 em Brightness 50), limitada a 1; Spread abre a altura do feixe. Bloom: máscara × cor da célula, desfocada por cosseno² de 3,5 × 3 unidades em 50%, ganho 4,85 em 100%.
+  // cor da célula × ganho (1,45 × ((Brightness−1)/49)^0,88), limitada a 1; Spread abre a altura do feixe; Power pela raiz; Tilt só escurece.
+  // Bloom: máscara × cor da célula desfocada (gaussiana), ganho 5,47 × (Amount−25)/75 saturando com Width. Valores inteiros nas medidas da grade (02-11).
   { id: 'crt', name: 'CRT', desc: 'Tubo de TV antiga: máscara de fósforo vermelho, verde e azul, brilho que vaza, curvatura e cantos escuros.',
     params: [P('cols', 'Colunas', 340, 1, 720, 1), P('rows', 'Fileiras', 115, 1, 240, 1), P('shiftc', 'Deslocamento', 100, 0, 100, 1, ' %'), P('vig', 'Vinheta', 0, 0, 100, 1, ' %'), P('fish', 'Olho de peixe', 0, 0, 100, 1, ' %'), P('spread', 'Espalhar', 50, 0, 100, 1, ' %'), P('bright', 'Brilho', 50, 1, 100, 1, ' %'),
       P('bloomA', 'Bloom: quantidade', 100, 0, 100, 1, ' %'), P('bloomW', 'Bloom: largura', 50, 0, 300, 1, ' %'), P('bloomH', 'Bloom: altura', 50, 0, 300, 1, ' %'),
@@ -53,31 +56,44 @@ export const MORE = [
       LIST('cR', 'Cor direita', ['R', 'G', 'B'], ['R', 'G', 'B'], 2), P('pR', 'Força direita', 1, 0, 1), P('tR', 'Inclinação direita', 0, -1, 1, 0.01, ' x'),
       P('hs', 'Escala da altura', 4, 1, 10, 0.01, ' x'), LIST('disp', 'Exibição', ['Encaixar na saída', 'Nativo'], ['Fit to Output', 'Native'], 0)],
     rparams: { Columns: 'cols', Rows: 'rows', Shift: 'shiftc', Vignette: 'vig', Fisheye: 'fish', Spread: 'spread', Brightness: 'bright', 'Bloom Amount': 'bloomA', 'Bloom Width': 'bloomW', 'Bloom Height': 'bloomH', 'Between Slots': 'gapS', 'Left/Right': 'gapX', 'Top/Bottom': 'gapY', 'Color Left': 'cL', 'Power Left': 'pL', 'Tilt Left': 'tL', 'Color Middle': 'cM', 'Power Middle': 'pM', 'Tilt Middle': 'tM', 'Color Right': 'cR', 'Power Right': 'pR', 'Tilt Right': 'tR', 'Height Scale': 'hs', 'Display Mode': 'disp' },
-    gauss: (v, w, h) => { const s = crtEscala(v, w, h); return v.bloomA > 0 ? [3.5 * s * (0.5 + 0.5 * v.bloomW / 50), 3 * s * (0.5 + 0.5 * v.bloomH / 50), true] : [0, 0]; },
+    // bloom medido (sondas/crt_bloom_fit5.py): gaussiana de sigma 1,81 × (Width/50)^0,95 unidades na largura e 0,8 + 0,031 × Height na altura
+    gauss: (v, w, h) => { const s = crtEscala(v, w, h); return v.bloomA > 25 && v.bloomW > 0 ? [s * 1.81 * Math.pow(v.bloomW / 50, 0.95), s * (0.8 + 0.031 * v.bloomH)] : [0, 0]; },
     stage: `vec4 fx(vec2 uv){
       vec2 p = (uv - 0.5) * 2.0; p *= 1.0 + fish * 0.0007 * (dot(p, p) - 1.0); vec2 q = p * 0.5 + 0.5;
-      float cu = 3.0 * gapX + 2.0 * gapS + 1.0, ru = 2.0 * (hs + gapY);
+      float bs = floor(gapS + 0.5), hr = floor(hs + 0.5), tb = floor(gapY + 0.5), lr = floor(gapX + 0.5);
+      float cu = lr + 2.0 * bs + 3.0, ru = 2.0 * hr + tb + 1.0;
       float s = disp >= 0.5 ? 1.0 : min(uRes.x / (cols * cu), uRes.y / (rows * ru));
       vec2 org = (uRes - vec2(cols * cu, rows * ru) * s) * 0.5;
       float X = (q.x * uRes.x - org.x) / s, Y = ((1.0 - q.y) * uRes.y - org.y) / s;
-      float gain = 1.45 * pow(bright / 50.0, 0.84), sigma = 1.6 / pow(max(1.0 - spread / 100.0, 0.001), 2.86);
+      // Brightness: zero de verdade em 1; Spread: sigma do feixe quase linear (1,75 + 0,136 × Spread unidades), liso em 100
+      float gain = 1.45 * pow(max(bright - 1.0, 0.0) / 49.0, 0.88), sigma = (1.75 + 0.136 * spread) / max(min(1.0, (100.0 - spread) / 25.0), 1e-4);
+      float xs = shiftc / 100.0 * ru * 0.5;                       // Shift anda em unidades inteiras: pares sobem floor(x/2), ímpares descem ceil(x/2)
       vec3 out3 = vec3(0.0); float c0 = floor(X / cu);
       for (float dc = -1.0; dc <= 1.0; dc += 1.0) { float col = c0 + dc; if (col < 0.0 || col >= cols) continue;
-        float odd = mod(col, 2.0), YY = Y + 0.5 + (odd < 0.5 ? 0.25 : -0.25) * ru * shiftc / 100.0, row = floor(YY / ru);
-        if (row < 0.0 || row >= rows) { if (shiftc <= 0.0) continue; row = clamp(row, 0.0, rows - 1.0); }
-        vec4 t = texture(uTex, vec2((col + 0.5) / cols, 1.0 - (row + 0.5) / rows));
-        float fy = fract(YY / ru), dy = (fy - 0.5) * ru, nt = gapY > 0.0 ? clamp((0.5 - abs(fy - 0.5)) * ru / gapY, 0.0, 1.0) : 1.0, A = exp(-dy * dy / (sigma * sigma));
-        for (int k = 0; k < 3; k++) {
-          float fk = float(k), ch = k == 0 ? cL : k == 1 ? cM : cR, pw = k == 0 ? pL : k == 1 ? pM : pR, tl = k == 0 ? tL : k == 1 ? tM : tR;
-          float cx = col * cu + 0.5 + fk * (gapX + gapS) + tl * dy, tent = 1.0 - abs(X - cx) / max(gapX, 0.89); if (tent <= 0.0) continue;
-          int ci = int(ch + 0.5); out3[ci] += tent * nt * pw * min(1.0, t[ci] * gain * A) * (uPass > 0.5 ? t[ci] : 1.0);
+        float odd = mod(col, 2.0), YY = Y + 0.5 + (odd < 0.5 ? floor(xs * 0.5) : -ceil(xs * 0.5)), r0 = floor(YY / ru);
+        for (float dr = -1.0; dr <= 1.0; dr += 1.0) { float row = r0 + dr; if (row < 0.0 || row >= rows) continue;   // fora da grade fica preto
+          vec4 t = texture(uTex, vec2((col + 0.5) / cols, 1.0 - (row + 0.5) / rows));
+          float dy = YY - (row + 0.5) * ru, nt = clamp(hr + 1.0 - abs(dy), 0.0, 1.0); if (nt <= 0.0) continue;   // platô de 2·HS, rampa de 1 unidade; vizinhas somam
+          float A = exp(-dy * dy / (sigma * sigma));
+          for (int k = 0; k < 3; k++) {
+            float fk = float(k), ch = k == 0 ? cL : k == 1 ? cM : cR, pw = k == 0 ? pL : k == 1 ? pM : pR, tl = k == 0 ? tL : k == 1 ? tM : tR;
+            // Power entra pela raiz e Tilt só escurece (1 − 0,158 × Tilt²), sem entortar a fenda: medido na rampa com Brightness 25
+            float cx = col * cu + max(lr - 1.0, 0.0) + 0.5 + fk * (1.0 + bs), tent = 1.0 - abs(X - cx); if (tent <= 0.0) continue;
+            int ci = int(ch + 0.5); out3[ci] += tent * nt * sqrt(max(pw, 0.0)) * (1.0 - 0.158 * tl * tl) * min(1.0, t[ci] * gain * A) * (uPass > 0.5 ? t[ci] : 1.0);
+          }
         }
       }
       return vec4(out3, 1.0); }`,
     glsl: `vec4 fx(vec2 uv){
-      vec3 c = texture(uMid, uv).rgb + 4.85 * bloomA / 100.0 * pow(bright / 50.0, 0.6) * pow(max(bloomW, 1.0) / 50.0, 0.29) * texture(uPrev, uv).rgb;
+      // ganho do bloom: nada até Amount 25, linear depois; satura com Width (0 = sem bloom)
+      float bg = 5.47 * max(bloomA - 25.0, 0.0) / 75.0 * (1.0 - exp(-bloomW / 39.5)) * pow(bright / 50.0, 0.6);
+      vec3 c = texture(uMid, uv).rgb + (bg > 0.0 ? bg * texture(uPrev, uv).rgb : vec3(0.0));
       float f = 16.0 * uv.x * uv.y * (1.0 - uv.x) * (1.0 - uv.y);
-      float vt = clamp((f - 0.08) / 0.62, 0.0, 1.0); c *= mix(1.0, 1.0 - pow(1.0 - vt, 2.2), vig / 100.0);
+      // Vignette (medida em 25/50/75/100): o valor muda a forma, não a força; limite((f − e0)/(e1 − e0))^p, tabela interpolada
+      float V = clamp(vig / 25.0, 0.0, 4.0);
+      vec3 q = V < 1.0 ? mix(vec3(0.0, 0.0, 0.36), vec3(0.027, 0.246, 0.359), V) : V < 2.0 ? mix(vec3(0.027, 0.246, 0.359), vec3(0.054, 0.448, 0.541), V - 1.0)
+             : V < 3.0 ? mix(vec3(0.054, 0.448, 0.541), vec3(0.088, 0.55, 0.597), V - 2.0) : mix(vec3(0.088, 0.55, 0.597), vec3(0.098, 0.582, 0.617), V - 3.0);
+      if (vig > 0.0) c *= pow(clamp((f - q.x) / max(q.y - q.x, 1e-4), 0.0, 1.0), q.z);
       return vec4(clamp(c, 0.0, 1.0), 1.0); }` },
   // Tilt Shift do Resolume 7.28, medido na bancada (tools/compare/sondas/tilt*.py; 1920×1080). r = distância vertical até Position.
   // A linha mistura a imagem nítida com a desfocada: m = limite(4 × Falloff² × r + 4 × Focus − 2). Desfoque gaussiano, sigma 8,73 px × Blur.

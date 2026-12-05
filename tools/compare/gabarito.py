@@ -32,6 +32,18 @@ def req(metodo, url, corpo=None):
     return json.loads(t) if t else None
 
 
+def poe_conferido(pid, val):
+    # o Resolume às vezes perde um PUT dado logo depois de outro (CRT, 2026-12-05): confere pelo GET e manda de novo
+    v = None
+    for _ in range(8):
+        req('PUT', f"/parameter/by-id/{pid}", {'value': val})
+        time.sleep(0.15)
+        v = (req('GET', f"/parameter/by-id/{pid}") or {}).get('value')
+        if v == val or (isinstance(val, (int, float)) and not isinstance(val, bool) and isinstance(v, (int, float)) and abs(v - val) < 1e-3):
+            return
+    raise RuntimeError(f'o Resolume não aceitou {val!r} no parâmetro {pid} (ficou {v!r})')
+
+
 def efeitos_camada():
     return req('GET', '/composition/layers/1')['video']['effects']
 
@@ -195,14 +207,14 @@ def um_efeito(sp, nome):
             continue
         for v in vs:
             try:
-                req('PUT', f"/parameter/by-id/{p['id']}", {'value': v})
+                poe_conferido(p['id'], v)
             except Exception as e:
                 casos.append({'valores': {k: v}, 'erro': str(e)[:200]})
                 continue
             img, _ = salva(rotulo(k, v), {k: v}, anima)
             casos[-1]['igual_ao_padrao'] = (not anima) and dif(img, padrao) < 0.3
         try:
-            req('PUT', f"/parameter/by-id/{p['id']}", {'value': p['value']})
+            poe_conferido(p['id'], p['value'])
         except Exception:
             pass
     # o padrão sobre uma foto de verdade
@@ -237,7 +249,7 @@ def reparar(sp):
                 abrir(FOTO)
                 time.sleep(0.8)
             for k, v in c['valores'].items():
-                req('PUT', f"/parameter/by-id/{posto['params'][k]['id']}", {'value': v})
+                poe_conferido(posto['params'][k]['id'], v)
             time.sleep(2.5)
             img, b, mexe = firme(sp, False)
             img.save(os.path.join(REF, pasta, c['arquivo']))
@@ -250,7 +262,7 @@ def reparar(sp):
                 c['igual_ao_padrao'] = (not mexe) and dif(img, padrao) < 0.3
             ainda += mexe
             for k in c['valores']:
-                req('PUT', f"/parameter/by-id/{posto['params'][k]['id']}", {'value': posto['params'][k]['value']})
+                poe_conferido(posto['params'][k]['id'], posto['params'][k]['value'])
             if c.get('clip'):
                 abrir(CARTA)
         json.dump(g, open(alvo, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

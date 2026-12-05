@@ -121,13 +121,13 @@ def um(sp, nome, casos_novos, refazer):
     def poe(valores):
         nonlocal ps
         for k, v in valores.items():
-            G.req('PUT', f"/parameter/by-id/{ps[k]['id']}", {'value': v})
+            G.poe_conferido(ps[k]['id'], v)
 
     def tira(valores):
         if nome in REPOR:
             return
         for k in valores:
-            G.req('PUT', f"/parameter/by-id/{ps[k]['id']}", {'value': ps[k]['value']})
+            G.poe_conferido(ps[k]['id'], ps[k]['value'])
 
     for c in casos_novos:
         c = dict(c)
