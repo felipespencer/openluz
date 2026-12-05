@@ -715,3 +715,13 @@ body.algodao #btnLaser{ opacity:.35; text-decoration:line-through; }
 .devTag{ margin-left:6px; padding:0 5px; border-radius:7px; background:#5a4a1c; color:#f3d27a; font-size:9px; font-weight:600; letter-spacing:.02em; vertical-align:middle; }
 /* Algodão-doce (18-04): o que não funciona no modo leve some */
 body.algodao #btnLaser, body.algodao #midiState, body.algodao #aoAutomape{ display:none !important; }
+/* 20-01: ampliar a Composição e a Prévia */
+.scr .ampliaBt{ position:absolute; right:4px; bottom:4px; z-index:5; width:24px; height:24px; padding:0; font-size:15px; line-height:22px; text-align:center; color:#fff; background:rgba(0,0,0,.6); border:1px solid rgba(255,255,255,.35); border-radius:3px; cursor:pointer; opacity:.55; transition:opacity .12s, border-color .12s; }
+.scr:hover .ampliaBt{ opacity:1; } .scr .ampliaBt:hover{ border-color:var(--sel); color:var(--sel); }
+.scr.ampliada .ampliaBt{ display:none; }
+.scr:not(.ampliada) .mont .mtela.q1 button{ right:30px; }
+.ampliaFundo{ position:fixed; inset:0; z-index:900; background:rgba(0,0,0,.72); display:flex; align-items:center; justify-content:center; }
+.ampliaMon{ position:relative; width:88vw; height:86vh; display:flex; flex-direction:column; background:var(--bg2, #1b1b1e); border:1px solid var(--line); padding:8px 10px 10px; box-shadow:0 10px 40px rgba(0,0,0,.6); }
+.ampliaMon .cap{ padding-right:34px; }
+.ampliaX{ position:absolute; top:4px; right:6px; width:26px; height:22px; padding:0; font-size:14px; line-height:20px; color:#fff; background:#2a2b30; border:1px solid #3a3b41; border-radius:3px; cursor:pointer; }
+.ampliaX:hover{ border-color:var(--sel); color:var(--sel); }

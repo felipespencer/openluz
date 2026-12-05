@@ -158,6 +158,29 @@ function pegarCor(onPick, desligar) {
   gota = onPick; gotaDesl = desligar || null; document.body.classList.add('gota'); toast('Conta-gotas: clique na cor na Prévia ou na Composição. Esc cancela.'); return true;
 }
 function fimGota() { gota = null; gotaDesl = null; document.body.classList.remove('gota'); }
+// 20-01: ⤢ no canto inferior direito da Composição e da Prévia amplia a imagem no meio do programa; ✕, Esc ou clique fora
+// voltam. A própria tela (o mesmo canvas, ao vivo) muda de lugar e volta: nada é desenhado a mais.
+let ampliado = null;
+function ampliar(id) {
+  if (ampliado) desampliar();
+  const scr = $(id), volta = scr.parentNode, fundo = el('div', 'ampliaFundo'), mon = el('div', 'mon ampliaMon'), cx = el('div', 'caixa');
+  const cap = el('div', 'cap'); cap.append(el('span', '', id === 'outScr' ? 'Composição' : 'Prévia'), el('span', '', 'Esc ou ✕ para voltar'));
+  const x = el('button', 'ampliaX', '✕'); x.type = 'button'; x.title = 'Fechar (Esc)'; x.onclick = desampliar;
+  fundo.addEventListener('pointerdown', (e) => { if (e.target === fundo) desampliar(); });
+  cx.appendChild(scr); mon.append(cap, cx, x); fundo.appendChild(mon); document.body.appendChild(fundo);
+  scr.classList.add('ampliada'); ampliado = { id, scr, volta, fundo };
+}
+function desampliar() { if (!ampliado) return; const a = ampliado; ampliado = null; a.scr.classList.remove('ampliada'); a.volta.appendChild(a.scr); a.fundo.remove(); }
+function botaoAmpliar(id) {
+  const scr = $(id); if (scr.querySelector(':scope > .ampliaBt')) return;
+  const b = el('button', 'ampliaBt'); b.type = 'button'; b.innerHTML = '⤢';
+  b.title = id === 'outScr' ? 'Ampliar a Composição (Esc volta)' : 'Ampliar a Prévia (Esc volta)'; b.dataset.help = 'Ampliar|Mostra a imagem grande no meio do programa. ✕ ou Esc volta.';
+  b.addEventListener('pointerdown', (e) => e.stopPropagation());
+  b.onclick = (e) => { e.stopPropagation(); if (ampliado && ampliado.id === id) desampliar(); else ampliar(id); };
+  scr.appendChild(b);
+}
+botaoAmpliar('outScr'); if (!ALGODAO) botaoAmpliar('prevScr');
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && ampliado && !gota) { e.preventDefault(); e.stopPropagation(); desampliar(); } }, true);
 for (const id of ['outScr', 'prevScr']) $(id).addEventListener('pointerdown', (e) => {
   if (!gota || e.button !== 0) return;
   const cv = $(id).querySelector($(id).classList.contains('montado') ? '.mont canvas' : 'canvas'); if (!cv) return;
@@ -1047,6 +1070,7 @@ function renderPreview() {
     else if (src && C.is3dName(previewName)) p.appendChild(el('div', 'vazio', '◆ modelo 3D: arraste para uma casa para ver'));
     else if (src && C.isVideoName(previewName)) { const v = el('video'); v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.src = src; p.appendChild(v); }
     else if (src) { const im = el('img'); im.draggable = false; im.src = src; p.appendChild(im); }
+    if (!ALGODAO) botaoAmpliar('prevScr');   // 20-01: a troca de clipe esvazia o quadro
   }
   $('prevName').textContent = clip ? (clip.kind === 'laser' ? 'laser · ' : clip.kind === 'source' ? 'fonte · ' : clip.w + '×' + clip.h + ' · ') + clip.name : previewPath ? 'arquivo · ' + previewName : '—';
 }

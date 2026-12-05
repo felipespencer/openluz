@@ -31,6 +31,7 @@ Progress:
 Current loop state:
 ```
 PLAN ──▶ APPLY ──▶ UNIFY
+  ✓        ✓        ✓     [20-01: FECHADO em 2026-12-04 ("ok", fora do PC) — ⤢ amplia Composição e Prévia; ampliar-check 14/14; 20-01-SUMMARY.md]
   ✓        ✓        ✓     [18-01: FECHADO em 2026-12-03 ("acho que tá legal") — Algodão-doce medido (≈770 MB com texto e câmera contra 1.348) e maquete aprovada; 18-01-SUMMARY.md]
   ✓        ○        ○     [13-06: FECHADO em 2026-12-03 ("s") — atualização automática, 11/11 de ponta a ponta; 13-06-SUMMARY.md]
   ✓        ✓        ✓     [12-33: FECHADO em 2026-12-03 ("continua") — Composição retinha, deformação só na Prévia (vazia = o ar); 12-33-SUMMARY.md]
@@ -179,10 +180,11 @@ PLAN ──▶ APPLY ──▶ UNIFY
 
 ## Session Continuity
 
-Last session: 2026-12-02
-Stopped at: 12-29, 12-30, 12-31, 17-02 e 17-03 fechados e commitados (2026-12-03)
-Next action: 18-02 e 18-03 FECHADOS em 2026-12-03 ("ok"); próximo: beta com o atalho do Algodão-doce quando o Felipe pedir; teste no PC de 4 GB do amigo
-Resume file: .paul/phases/18-algodao-doce/18-01-SUMMARY.md
+Last session: 2026-12-04
+Stopped at: 20-01 FECHADO em 2026-12-04 (Felipe fora do PC: "ok"; 20-01-SUMMARY.md) e commitado. APPLY: ampliar-check 14/14 (inclui conta-gotas e Algodão-doce), selftest 75/75, ui 18, undo 11, keymap, algodao-check 30/30. Antes: 19-01 (maquete da aba Democracia) aprovada e commitada (f82d5bc); 0.3.0-beta.17 (17ae11e)
+Next action: só itens que dependem do Felipe (ver 20-01 no programa, Riso 09-06, aba Claude, cabo 12-12, perguntas 14-01/15-01, beta do Algodão-doce, saldo da API); CRT 02-11 pausado
+Resume file: .paul/phases/20-ampliar/20-01-SUMMARY.md
+ARMADILHA: o Windows limpou %TEMP%\proj-test; o selftest precisa de va.mp4, vb.mp4 (ver o topo de tools/selftest-main.js) e anim.gif (ffmpeg testsrc 160x90, 10 qps, 2 s)
 Resume context: Resolume: API em 127.0.0.1:8080; Saída avançada Screen 1 = Spout "Arena - Screen 1". ARMADILHAS desta máquina: o Resolume congela de vez em quando (API responde, Spout some, monitor preto) — reiniciar só o Arena resolve (ele abre com o aviso "Wire integration is missing", é só Continue); clipe H.264 a 60 fps congela nele; a marca d'água do demo passa pela captura (compare.mjs já captura duas vezes); o Resolume rende a ~30 fps aqui. OpenLuz: `location.reload()` NÃO recarrega os módulos (cache do app://), é preciso reabrir o Electron; o diálogo "Projetores" abre ao iniciar (botão Pular). Clipes de teste em tools/compare/clips (rampa, alfa.png, quadA/B/C.png, andando.mp4 a 375 px/s).
 
 ---
