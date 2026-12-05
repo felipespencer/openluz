@@ -2286,6 +2286,7 @@ function frame() {
   { const s = previewCell(); for (const L of state.layers) { const c = liveClip(L); for (const m of [c, s && s.clip]) if (m && m.kind === 'lasermirror' && m.paintedAt !== now) { m.paintedAt = now; paintScan(m.el.getContext('2d'), 1080, 1080, laser.scanNow(now), false); m.rev++; } } }
   engine.selLayerId = (state.layers[state.selLayer] || {}).id ?? null; engine.selGroupId = state.selGroup ?? null;   // fontes de slice "Camada selecionada" e "Grupo selecionado"
   engine.render(state.layers, engine.neededLayers(state.screens), now);
+  if (window.__tap) try { window.__tap(engine, now); } catch { }   // só testes (tools/estresse): lê a composição deste quadro
   webcam.tick();
   // monitor e prévia são cópias de 1080p: com saídas abertas (e sem gravar), o monitor vai a cada 2 quadros e a prévia a cada 3
   const nOut = state.screens.filter(sc => sc.win && !sc.win.closed).length, gravando = recorder.state === 'recording';
