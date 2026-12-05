@@ -235,7 +235,27 @@ async function iaTrocarImagem(old, path) {
   markUndo(); putClip(li, col, n); if (noAr) trigger(li, col);
   render(); return n;
 }
-async function putPath(li, col, path, name) { try { putClip(li, col, await C.clipFromPath(path, name, D)); return true; } catch (e) { toast(e.message); return false; } }
+async function putPath(li, col, path, name) {
+  try { putClip(li, col, await C.clipFromPath(path, name, D)); return true; }
+  catch (e) {
+    // vídeo que o motor não lê (ProRes, DNxHD, HAP...): o Resolume toca; aqui ele é preparado (H.264 todo intra) e entra na
+    // mesma casa quando acabar (12-34). Antes só aparecia "Não consegui abrir"
+    const nm = name || String(path).split(/[\\/]/).pop();
+    if (D && C.isVideoName(nm) && !/\.proj\.(mp4|mov)$/i.test(nm) && !preparingNow.has(path)) { prepararNaCasa(li, col, path, nm); return false; }
+    toast(e.message); return false;
+  }
+}
+async function prepararNaCasa(li, col, path, nm) {
+  const L = state.layers[li];
+  toast(nm + ': este formato não toca direto (ProRes e parecidos). Preparando em H.264 todo intra; entra nesta casa quando acabar');
+  preparingNow.set(path, 0); render();
+  try {
+    const r = await D.media.prepare(path, 'h264'), arq = r.path.split(/[\\/]/).pop(), l2 = state.layers.indexOf(L);
+    if (l2 < 0 || L.clips[col]) toast('Preparado: ' + arq + ' (a casa foi ocupada nesse meio-tempo; o arquivo está ao lado do original)');
+    else { putClip(l2, col, await C.clipFromPath(r.path, undefined, D)); toast('Preparado: ' + arq + ' (' + (r.size / 1e6).toFixed(0) + ' MB)'); }
+  } catch (e) { toast('Não consegui abrir nem preparar ' + nm + ': ' + e.message); }
+  preparingNow.delete(path); render();
+}
 // preparar: converte o arquivo (H.264 todo intra ou DXV) e troca o clipe no lugar, mantendo os ajustes
 const preparingNow = new Map();
 if (D) D.media.onProgress(({ src, f }) => { preparingNow.set(src, f); if (panels) panels.render(); if (browser && browser.tab === 'files') browser.render(); });
