@@ -2247,6 +2247,24 @@ function loopErro(e, onde) {
   if (t - (loopErros.get(msg) ?? -1e9) > 10000) { loopErros.set(msg, t); logW('quadro', msg + (e && e.stack ? ' | ' + e.stack : '')); }
   if (t - (loopErro.aviso ?? -1e9) > 60000) { loopErro.aviso = t; toast('Um erro ao desenhar foi registrado; a imagem pode falhar. Veja OpenLuz → Abrir o registro.'); }
 }
+// o <video> que guia a fase do desenho: o da camada visível mais de cima que está tocando pelo <video> (clipe comum, ou o
+// preparado tocando a 1x para a frente, que usa o <video> escondido)
+function videoGuia() {
+  for (const L of state.layers) {
+    if ((L.opacity ?? 1) <= 0 || L.bypass) continue; const c = liveClip(L); if (!c || c.kind !== 'video') continue;
+    const v = c.player ? (c.player.live ? c.player.audio : null) : c.el;
+    if (v && !v.paused && v.requestVideoFrameCallback) return v;
+  }
+  return null;
+}
+// conta os quadros que o <video> apresenta e mede o ritmo deles (quadros por segundo, janela de 1 s)
+function vfcLiga(v) {
+  if (v._vfc) return; v._vfc = true; v._vfN = 0;
+  const cb = (t, m) => { v._vfN++; const f = m.presentedFrames;
+    if (v._vfT0 == null || t - v._vfT0 > 1000) { if (v._vfT0 != null && t - v._vfT0 < 3000) v._vfRate = (f - v._vfF0) * 1000 / (t - v._vfT0); v._vfT0 = t; v._vfF0 = f; }
+    v.requestVideoFrameCallback(cb); };
+  v.requestVideoFrameCallback(cb);
+}
 function loop() {
   try { frame(); } catch (e) { loopErro(e); }
   requestAnimationFrame(loop);
@@ -2274,9 +2292,26 @@ function frame() {
   tickXfade(now); tickTransBars(now);
   panels.tick();
   // taxa de quadros da composição: desenha só quando passou 1/fps
-  if (now - (loop.lastDraw || 0) < 1 / state.settings.fps - 0.0015) { tickAutopilot(now); return; }
-  // o relógio dos quadros anda em passos de 1/fps (e não para o instante do desenho): 25 qps num monitor de 60 Hz dava 20 (12-29)
-  { const p = 1 / state.settings.fps; loop.lastDraw = now - (loop.lastDraw || 0) > 2 * p ? now : (loop.lastDraw || 0) + p; } loop.frames = (loop.frames || 0) + 1;
+  // Trava de fase (12-34): o <video> troca de quadro no ritmo dele e o laço, num monitor de 144 Hz, desenhava a cada 4 ou 5 batidas;
+  // os dois padrões batiam e saía quadro repetido seguido de quadro pulado. Com um vídeo no ar num ritmo compatível com o da
+  // composição (o mesmo, ou 2, 3, 4 vezes), o desenho sai na batida em que esse vídeo mostra quadro novo
+  const per = 1 / state.settings.fps, desde = now - (loop.lastDraw || 0), guia = videoGuia();
+  let k = 0; if (guia) { vfcLiga(guia); const r = (guia._vfRate || 0) * per, n = Math.round(r); if (n >= 1 && n <= 2 && Math.abs(r / n - 1) < 0.08) k = n; }   // 3× ou mais: o vídeo já troca quase a cada batida do monitor e a trava só derrubava os qps
+  if (k) {
+    if (loop.vfEl !== guia) { loop.vfEl = guia; loop.vfN = guia._vfN; }
+    if (!((guia._vfN - loop.vfN >= k && desde >= per * 0.6) || desde >= per * 1.6)) { tickAutopilot(now); return; }
+    loop.vfN = guia._vfN; loop.lastDraw = now;
+  } else {
+    if (desde < per - 0.0015) { tickAutopilot(now); return; }
+    // o relógio dos quadros anda em passos de 1/fps (e não para o instante do desenho): 25 qps num monitor de 60 Hz dava 20 (12-29)
+    loop.lastDraw = desde > 2 * per ? now : (loop.lastDraw || 0) + per; loop.vfEl = null;
+  }
+  loop.frames = (loop.frames || 0) + 1;
+  // reprodutor próprio (ré, velocidade, Lízu fora do <video>): o quadro mostrado é o do instante da grade, não o do desenho
+  { const jit = Math.max(0, Math.min(per, now - loop.lastDraw));
+    for (const L of state.layers) { const c = liveClip(L), p = c && c.player; if (!p || !('ajuste' in p)) continue;
+      const anda = p.live || !c.tr.playing ? 0 : c.tr.dir < 0 ? -c.speed * layerSpeed(L) : p.playbackRate;
+      const a = jit * anda; if (a !== p.ajuste) { p.ajuste = a; p.show(); } } }
   loop.total = (loop.total || 0) + 1;
   if (now - (loop.fpsAt || 0) >= 1) { if (!$('fpsBox').hidden) $('fpsBox').textContent = loop.frames + ' fps · ' + state.layers.filter(L => L.on >= 0).length + ' no ar · ' + COLS + ' colunas'; loop.qps = loop.frames; loop.frames = 0; loop.fpsAt = now; qpsMedido(); }
   { const s = previewCell(), tn = now; for (const L of state.layers) C.tickText(liveClip(L), tn); if (s && s.clip) C.tickText(s.clip, tn); }

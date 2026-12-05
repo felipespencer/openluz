@@ -27,6 +27,7 @@ export class FramePlayer {
     this.data = new Map(); this.dataOrder = [];   // amostra → bytes comprimidos, só uma janela em volta do que toca
     this.inflight = new Set(); this.lastOutAt = 0; this.pendingAt = 0;   // o que já foi mandado decodificar e ainda não voltou
     this.live = false;   // true = o <video> escondido está mostrando (frente, 1x)
+    this.ajuste = 0;     // segundos de mídia entre a grade de quadros da composição e o instante real do desenho (app.js, 12-34)
   }
   // lê um trecho do arquivo: pelo processo principal (instalado) ou por Range na URL app://media
   async read(off, len) {
@@ -104,8 +105,11 @@ export class FramePlayer {
     this.show();
   }
   show() {
-    const idx = this.indexAt(this.time);
-    // mostra o quadro pedido; se ainda não chegou, o mais perto já decodificado (ré: o anterior)
+    // o quadro é o do instante da grade da composição (e não o do desenho, que cai na batida do monitor uns ms depois):
+    // sem isso, tocando por aqui (ré, velocidade, pausa) saía quadro repetido seguido de pulado (12-34)
+    const idx = this.indexAt(Math.max(0, Math.min(this.duration, this.time - this.ajuste)));
+    // mostra o quadro pedido; se ainda não chegou, o vizinho do lado já passado (para a frente, o anterior; na ré, o seguinte),
+    // para a imagem nunca voltar e avançar de novo (12-34); sem nenhum desses perto, o mais perto já decodificado
     let best = this.cache.has(idx) ? idx : -1;
     if (best < 0) { let bd = Infinity; for (const k of this.cache.keys()) { const d = Math.abs(k - idx); if (d < bd) { bd = d; best = k; } } if (bd > 6) best = -1; }
     if (best >= 0 && best !== this.frameIndex) { this.frame = this.cache.get(best); this.frameIndex = best; this.frameId++; }
