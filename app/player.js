@@ -69,7 +69,8 @@ export class FramePlayer {
     // Removal e as duas saídas, a placa engasgava e o programa parava (1 a 2 qps por vários segundos; 12-34)
     // e só os que passam de Full HD a 30 qps em pixels por segundo: até isso o processador dá conta (ré e 2x com 0 repetidos);
     // a placa fica para o 4K e para o 1080p60 (que no processador, a 2x, repetia 48 e pulava 57 em 5 s)
-    const naPlaca = !window.__projSoftDecode && this.w * this.h * Math.min(120, this.fps || 30) > 1920 * 1080 * 30 * 1.2 && FramePlayer.naPlaca < (window.__projPlacaMax ?? PLACA_MAX);
+    // 12-35: com o recorte de fundo ligado (FramePlayer.comIA) nenhum vai para a placa, como no Resolume 7.29
+    const naPlaca = !window.__projSoftDecode && !FramePlayer.comIA && this.w * this.h * Math.min(120, this.fps || 30) > 1920 * 1080 * 30 * 1.2 && FramePlayer.naPlaca < (window.__projPlacaMax ?? PLACA_MAX);
     if (naPlaca) { FramePlayer.naPlaca++; this.ocupaPlaca = true; }
     this.config = { codec: this.codec, codedWidth: this.w, codedHeight: this.h, hardwareAcceleration: naPlaca ? 'prefer-hardware' : 'prefer-software', optimizeForLatency: true };   // na placa é o padrão desde 2026-12-05 (app.js); um erro da placa passa só este vídeo para o processador (newDecoder)
     if (description) this.config.description = description;
@@ -92,6 +93,9 @@ export class FramePlayer {
   }
   newDecoder() {
     if (this.decoder) { try { this.decoder.close(); } catch { } }
+    // 12-35: vale também para a cópia de clipe (clips.js copia a config) e para a troca de quem já tocava na placa (setIA)
+    if (FramePlayer.comIA && this.config.hardwareAcceleration === 'prefer-hardware') { this.config.hardwareAcceleration = 'prefer-software'; this.soltaPlaca(); }
+    FramePlayer.vivos.add(this);
     this.decoder = new VideoDecoder({
       output: (vf) => this.onFrame(vf),
       error: (e) => { console.warn('VideoDecoder', e); this.decodedUpTo = -1; this.pending = null;
@@ -222,9 +226,19 @@ export class FramePlayer {
     try { c.getContext('2d').drawImage(f, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.75); } catch { return ''; }
   }
   soltaPlaca() { if (this.ocupaPlaca) { this.ocupaPlaca = false; FramePlayer.naPlaca = Math.max(0, FramePlayer.naPlaca - 1); } }
-  close() { this.soltaPlaca(); for (const f of this.cache.values()) f.close(); this.cache.clear(); this.data.clear(); this.dataOrder = []; this.ready = false; this.frame = null; if (this.decoder) { try { this.decoder.close(); } catch { } } if (this.audio) { this.audio.pause(); this.audio.src = ''; } }
+  close() { this.soltaPlaca(); FramePlayer.vivos.delete(this); for (const f of this.cache.values()) f.close(); this.cache.clear(); this.data.clear(); this.dataOrder = []; this.ready = false; this.frame = null; if (this.decoder) { try { this.decoder.close(); } catch { } } if (this.audio) { this.audio.pause(); this.audio.src = ''; } }
 }
 FramePlayer.naPlaca = 0;   // quantos decodificam na placa agora (PLACA_MAX)
+// 12-35: decodificação na placa junto com o recorte de fundo (DirectML na mesma placa) derrubava o processo de GPU do
+// Chromium (código 34, contexto perdido) em 5 de 8 rodadas da cena de efeitos, e mesmo sem cair parava camada; pelo
+// processador, 0 de 3 e sem camada parada. O Resolume 7.29 faz o mesmo: decodifica no processador e deixa a placa para a
+// composição e a IA. Enquanto houver recorte (app.js confere a cada segundo), todo Lízu decodifica no processador.
+FramePlayer.comIA = false;
+FramePlayer.vivos = new Set();   // reprodutores com decodificador aberto (para trocar de placa para processador na hora)
+FramePlayer.setIA = (on) => {
+  on = !!on; if (on === FramePlayer.comIA) return; FramePlayer.comIA = on;
+  if (on) for (const p of FramePlayer.vivos) if (p.decoder && p.config && p.config.hardwareAcceleration === 'prefer-hardware') queueMicrotask(() => { try { p.newDecoder(); p.want(); } catch { } });
+};
 const feedOne = (p, s) => p.feed(s);
 export const isPrepared = (name) => /\.proj\.(mp4|mov)$/i.test(name || '');
 

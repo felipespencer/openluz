@@ -28,6 +28,7 @@ import { initSplitters } from './splitters.js';
 import { paintScan } from './laser-model.js';
 import { ligaConector } from './mcp.js';
 import { ESTILOS_CARTAZ, caixasDoEstilo } from './cartaz.js';
+import { FramePlayer } from './player.js';
 import { listFonts } from './text.js';
 import { BPM, SNAPS, advance, tap, resync, setBpm, click, effBpm, applyAnims } from './beat.js';
 import { APC40 } from './apc40.js';
@@ -132,6 +133,9 @@ const seg = new Segmenter(engine); let segErrShown = '';
 const temRecorte = () => { const tem = (fx) => (fx || []).some(f => f.id === 'backgroundremoval'); return tem(engine.compFx) || state.groups.some(g => tem(g.fx)) || state.layers.some(L => tem(L.fx) || L.clips.some(c => c && tem(c.fx))); };
 let segOlhado = 0;
 const segSobDemanda = (now) => { if (ALGODAO || seg.worker || now - segOlhado < 1) return; segOlhado = now; try { if (temRecorte()) seg.start(); } catch (e) { console.warn('recorte: não subiu', e); } };
+// 12-35: com recorte em algum lugar, o Lízu decodifica no processador (player.js, FramePlayer.setIA); conferido a cada segundo
+let iaOlhado = 0;
+const iaTiraDaPlaca = (now) => { if (now - iaOlhado < 1) return; iaOlhado = now; try { FramePlayer.setIA(!ALGODAO && temRecorte()); } catch (e) { console.warn('recorte × placa', e); } };
 const audio = new AudioEngine(); audio.desktop = D; C.setAudioEngine(audio); state.audioSettings = audio.settings; state.bpm.audio = audio.levels; state.bpm.audioBy = { comp: audio.compLevels, mic: audio.micLevels }; state.bpm.audioBand = (src, f0, f1) => audio.bandLevel(src, f0, f1);   // a FFT entra nas animações pelo relógio
 const monCanvas = document.createElement('canvas'); monCanvas.width = COMP_W; monCanvas.height = COMP_H;
 $('outScr').appendChild(monCanvas);
@@ -2297,7 +2301,7 @@ function frame() {
   const now = performance.now() / 1000, dt = Math.min(0.1, now - (loop.last || now)); loop.last = now;
   advance(state.bpm, dt); tickBeat(); audio.tick(dt);
   if (state.bpm.micWanted && !audio.micAnalyser && !audio.micAsked) { audio.micAsked = true; audio.enableMic().then(ok => { if (!ok) toast(audio.err || 'Sem microfone'); }); }   // uma animação ouve o microfone (External FFT): liga uma vez
-  segSobDemanda(now); if (!ALGODAO) seg.tick(state.layers, liveClip, now); if (seg.err && seg.err !== segErrShown) { segErrShown = seg.err; toast(seg.err); }
+  segSobDemanda(now); iaTiraDaPlaca(now); if (!ALGODAO) seg.tick(state.layers, liveClip, now); if (seg.err && seg.err !== segErrShown) { segErrShown = seg.err; toast(seg.err); }
   if (now - (loop.apcAt || 0) > 0.2) { loop.apcAt = now; apc.refresh(); }
   for (const L of state.layers) if (L.prev && now - L.prev.t0 >= L.prev.dur) { if (L.clips[L.on] !== L.prev.clip) C.stopClip(L.prev.clip); L.prev = null; }
   // engrenagem do parâmetro: opacidade, velocidade, volume e Transform animados (camadas, clipes no ar e o clipe selecionado)
