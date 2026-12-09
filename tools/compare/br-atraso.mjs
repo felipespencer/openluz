@@ -55,13 +55,20 @@ const nosso = async (q) => {
 };
 
 const deles = async (q) => {
-  await R.abrir(CLIP); const fx = await R.efeito('Background Removal');
+  await R.abrir(CLIP);
+  // a composição do Resolume pode ser 4K e o clipe em "Original" fica num canto pequeno da saída: Fit, para medir com a imagem inteira
+  const rz = (await R.get('/composition/layers/1/clips/2')).video.resize; if (rz && rz.value !== 'Fit') await fetch(`http://127.0.0.1:8080/api/v1/parameter/by-id/${rz.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: 'Fit' }) });
+  const fx = await R.efeito('Background Removal');
   for (const [k, v] of Object.entries({ 'Refine Edge': 0.5, 'Soft Edge': 0.5, 'Fill Holes': 'true', 'Hard Mask': 'false', 'Filter Specks': 0.1, 'Temporal Smoothness': 0.1, Invert: 'false', Mode: 'Alpha', 'Model Quality': q })) await R.valor(k, v);
   if (!fx.bypassed?.id) throw new Error('efeito do Resolume sem o controle bypassed: ' + Object.keys(fx).join(','));
   await S(5000);
   for (let n = 0; n < ORDEM.length; n++) {
     const est = ORDEM[n];
-    await fetch(`http://127.0.0.1:8080/api/v1/parameter/by-id/${fx.bypassed.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: est === 'bypass' }) });
+    for (let k = 0; ; k++) {   // a API do Resolume às vezes derruba a conexão (ECONNRESET): tenta de novo
+      try { await fetch(`http://127.0.0.1:8080/api/v1/parameter/by-id/${fx.bypassed.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: est === 'bypass' }) }); break; }
+      catch (e) { if (k >= 4) throw e; await S(1000); }
+    }
+    const lido = (await R.layerEffects()).at(-1).bypassed?.value; if (lido !== (est === 'bypass')) throw new Error('bypass não mudou: ' + lido);
     await S(3000);
     const out = path.join(DIR, `${q}.resolume.${n}.${est}.npy`);
     console.log(q, 'Resolume', n, est, execFileSync('py', [path.join(HERE, 'capture-rgba.py'), out, String(SEG)], { env: { ...process.env, ABS: '1' } }).toString().trim());

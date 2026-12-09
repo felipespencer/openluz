@@ -7,15 +7,20 @@ Como foi medido (`tools/compare/br-atraso.mjs` e `br-atraso.py`):
 - As trocas de imagem entram numa reta `t = a + período·k + atraso·ligado`.
 - O período real do vídeo sai da própria reta (664 ms; o relógio do vídeo anda cerca de 0,4% diferente do relógio do PC). Sem esse ajuste, a deriva dava cerca de 60 ms entre as rajadas.
 
-| Qualidade | OpenLuz | Resíduo | Resolume |
+| Qualidade | Resolume 7.29 | OpenLuz | Diferença |
 |---|---|---|---|
-| Baixa | **47 ms** | 10 ms | não medido |
-| Média | **68 ms** | 12 ms | não medido |
-| Alta | **61 ms** | 10 ms | não medido |
+| Baixa | **14 ms** (resíduo 22) | 47 ms (resíduo 10) | +33 ms |
+| Média | **12 ms** (resíduo 22) | 68 ms (resíduo 12) | +56 ms |
+| Alta | **44 ms** (resíduo 31) | 61 ms (resíduo 10) | +17 ms |
 
-- O resíduo vem da amostragem a 30 qps (1 quadro = 33 ms). O atraso é de cerca de 1,5 a 2 quadros.
-- **Resolume não medido:** a Screen 1 dele está no Display 2 (projetor, tela cheia) desde 2026-12-07, e não no Spout que a bancada lê. Não mexi na saída dele sem ele.
-  - Para medir: pôr a Screen 1 em Device = Spout e rodar `node tools/compare/br-atraso.mjs` (sem SO=openluz) e depois `py tools/compare/br-atraso.py`.
+- **Resíduo:** vem da amostragem. Nosso a 30 qps (1 quadro = 33 ms); Resolume a cerca de 58 qps pelo Spout, com tremor de cerca de ±30 ms na apresentação.
+- **Leitura:** na Baixa e na Média, o Resolume quase não segura a imagem (menos de meio quadro), e o nosso segura cerca de 2 quadros. Na Alta, os dois seguram cerca de 1,5 quadro.
+  - O caminho do nosso é: leitura assíncrona da placa, worker, processo nativo, modelo, limpeza, volta e só então a imagem sai.
+  - Proposta para um plano seguinte: encurtar esse caminho, que é onde ficaram os 33–56 ms.
+- **Medição do Resolume (2026-12-09, com o ok do Felipe: "pode trocar pro spout e medir"):**
+  - Screen 1 trocada para Spout no AdvancedOutput.xml, com backup `AdvancedOutput.xml.bak-claude-12-37`.
+  - A fatia lia 3840×2160 numa composição de 1920×1080 (o clipe saía num quarto da imagem) e foi posta em 1920×1080 só para a medida.
+  - No fim o arquivo original voltou, byte a byte (Display 2, tela cheia).
 
 ## 2. Recortar só onde há pessoa (AC-2)
 Protótipo fora do programa: `tools/compare/br-pessoa.py`, com YOLOX-Nano (Apache 2.0) e o nosso PP-MattingV2 480×384. Os 18 quadros da bancada 12-36 foram comparados com o Resolume Medium.
@@ -57,7 +62,6 @@ Bancada v5 (só o nosso lado; fotos do Resolume da v4):
   - com 8 camadas, 29,2 / 29,4 / 29,4 qps; o maior intervalo, de 142 a 183 ms, já marcava "REPROVA" no 12-35 e no 12-36.
 
 ## Em aberto
-- O atraso total do Resolume (falta o Spout).
 - A cena de filme (0,56–0,70 contra o Resolume).
 - Uma caixa por pessoa, se aparecer um detector que não confunda objetos.
 - Ainda não visto com pessoa andando de longe: cada troca de caixa zera a suavidade no tempo; precisa do olho do Felipe num vídeo de plano aberto.

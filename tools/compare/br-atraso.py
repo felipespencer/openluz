@@ -14,10 +14,14 @@ dif = np.abs(src['A'] - src['B']).max(-1) > 0.15
 def trocas(arq):
     a = np.load(arq).astype(np.float32) / 255; ts = np.array(json.load(open(arq.replace('.npy', '.json'))))
     rgb = a[..., :3]; imB = []
+    # onde o clipe está na saída (a composição do Resolume pode ser 4K com o clipe num canto): a caixa do que acende em algum quadro
+    vivo = rgb.max(-1).max(0) > 0.04; ys, xs = np.where(vivo); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    rgb = rgb[:, y0:y1, x0:x1]; sA, sB = (np.asarray(Image.fromarray((src[k] * 255).astype(np.uint8)).resize((x1 - x0, y1 - y0), Image.BILINEAR)).astype(np.float32) / 255 for k in 'AB')
+    df = np.abs(sA - sB).max(-1) > 0.15
     for i in range(len(a)):
-        sel = dif & (rgb[i].max(-1) > 0.04)
+        sel = df & (rgb[i].max(-1) > 0.04)
         if not sel.any(): imB.append(None); continue
-        eA = np.abs(rgb[i] - src['A'])[sel].mean(); eB = np.abs(rgb[i] - src['B'])[sel].mean(); imB.append(eB < eA)
+        eA = np.abs(rgb[i] - sA)[sel].mean(); eB = np.abs(rgb[i] - sB)[sel].mean(); imB.append(eB < eA)
     t = [ts[j] for j in range(1, len(a)) if imB[j] is not None and imB[j - 1] is not None and imB[j] != imB[j - 1]]
     fps = len(ts) / ((ts[-1] - ts[0]) / 1000)
     return np.array(t), fps
