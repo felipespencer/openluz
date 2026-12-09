@@ -1,0 +1,5 @@
+YOLOX-Nano (Megvii-BaseDetection/YOLOX), modelo yolox_nano.onnx, sem alteracao.
+Origem: https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_nano.onnx
+Licenca Apache 2.0 (LICENSE.txt, do repositorio YOLOX).
+Entrada 'images' 1x3x416x416 BGR 0..255 (quadro encaixado com sobra 114); saida 'output' 1x3549x85 (grades 8/16/32, classe 0 = pessoa).
+Uso no OpenLuz (12-37): achar onde ha pessoa para o Background Removal recortar so ali (pessoa pequena no quadro).

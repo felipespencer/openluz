@@ -607,7 +607,16 @@ void main(){
           const wnt = f._segWant; f._segWant = null;
           // 12-36: o modelo vê só o retângulo onde o clipe está (sem as faixas pretas do encaixe), como o Resolume, que roda a IA no
           // quadro do clipe; e a imagem desta entrada fica guardada para sair junto com a máscara dela (abaixo)
-          try { const rect = this.segRect, rd = this.beginReadTex(src, wnt.W, wnt.H, rect); wnt.meta.rect = rect || { x: 0, y: 0, w: 1, h: 1 }; wnt.meta.img = this.segGuarda(f, src, w, h);
+          // 12-37: com pessoa pequena no quadro, o modelo vê só a caixa dela (meta.box, em fração do clipe, de cima para baixo; a textura tem
+          // o y de baixo para cima); a cada poucos pedidos o clipe inteiro vai junto para o detector (meta.det)
+          try { const clip = this.segRect || { x: 0, y: 0, w: 1, h: 1 }, b = wnt.meta.box;
+            const rect = b ? { x: clip.x + b[0] * clip.w, y: clip.y + (1 - b[3]) * clip.h, w: (b[2] - b[0]) * clip.w, h: (b[3] - b[1]) * clip.h } : this.segRect;
+            const rd = this.beginReadTex(src, wnt.W, wnt.H, rect); wnt.meta.rect = rect || { x: 0, y: 0, w: 1, h: 1 }; wnt.meta.clip = clip; wnt.meta.img = this.segGuarda(f, src, w, h);
+            if (wnt.meta.det) {   // o detector recebe o clipe já no tamanho dele (416 no lado maior), lido pela placa do quadro inteiro: reduzir
+              // depois, no processo, apagava a pessoa pequena (nota 0,18 contra 0,74 no tos64)
+              const cw = w * clip.w, ch = h * clip.h, k = 416 / Math.max(cw, ch), dW = Math.max(8, Math.round(cw * k)), dH = Math.max(8, Math.round(ch * k));
+              wnt.meta.detRd = this.beginReadTex(src, dW, dH, this.segRect, 'readFboDet'); wnt.meta.dW = dW; wnt.meta.dH = dH;
+            }
             (f._segReads || (f._segReads = [])).push({ rd, meta: wnt.meta }); if (this.segHook) this.segHook(f); } catch (err) { if (wnt.fail) wnt.fail(); }
           gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.BLEND);   // copyInto religa a mistura: sem isto o efeito desenhava POR CIMA do que sobrou no buffer, e onde a máscara é zero ficava o quadro velho
         }
@@ -896,9 +905,9 @@ void main(){
   // A máscara do recorte tem de nascer da MESMA imagem que o efeito vê (a entrada dele na cadeia, já encaixada na camada), e não
   // da textura crua do clipe: uma webcam 4:3 encaixada com barras numa composição 16:9 dava uma máscara esticada 33% na horizontal
   // (Felipe, 2026-10-30: "a imagem da câmera estava menor que a máscara"; era o "aberto" e os "ombros esticados" de todas as betas).
-  beginReadTex(tex, w, h, rect) {
+  beginReadTex(tex, w, h, rect, slot = 'readFbo') {   // slot: o detector de pessoa (12-37) lê noutro tamanho, em buffer próprio
     const gl = this.gl;
-    let f = this.readFbo; if (!f || f.w !== w || f.h !== h) { if (f) { gl.deleteFramebuffer(f.fb); gl.deleteTexture(f.t); } f = this.readFbo = this.fbo(w, h); }
+    let f = this[slot]; if (!f || f.w !== w || f.h !== h) { if (f) { gl.deleteFramebuffer(f.fb); gl.deleteTexture(f.t); } f = this[slot] = this.fbo(w, h); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, f.fb); this.copyInto(tex, w, h, true, rect);
     const pbo = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, w * h * 4, gl.STREAM_READ);
     gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);

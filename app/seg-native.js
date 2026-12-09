@@ -24,6 +24,9 @@ const MODELS = {
   ppmattingv2: { file: path.join(VENDOR, 'ppmattingv2', 'ppmattingv2-stdc1-human_480x384.onnx'), k: 1 / 127.5, b: -1 },
   modnet_hrnet_640: { file: path.join(VENDOR, 'modnet-hrnet', 'modnet-hrnet_w18-640.onnx'), k: 1 / 127.5, b: -1 },
   rvm: { file: path.join(VENDOR, 'rvm', 'rvm_mobilenetv3_fp32.onnx'), k: 1 / 255, b: 0 },
+  // 12-37: detector de pessoa (YOLOX-Nano, Apache 2.0, vendor/yolox) para a Média e a Alta recortarem só onde há pessoa:
+  // pessoa pequena no quadro (plano aberto) sumia no PP-MattingV2 de 480×384; na caixa dela o modelo a acha (bancada: tos64 0 → 0,71)
+  pessoa: { file: path.join(VENDOR, 'yolox', 'yolox_nano.onnx') },
 };
 const sess = {}; const loading = {}; const failed = {};
 // chave do modelo: o MODNet tem um grafo por tamanho; os outros são um só
@@ -101,6 +104,34 @@ async function run(msg) {
   postSend({ id, fx, prob, W, H, params, reset });
 }
 
+// ---------- onde há pessoa (12-37) ----------
+// O quadro inteiro do clipe (W×H, de cima para baixo) vai encaixado num 416×416 com sobra 114, em BGR 0..255, como o YOLOX espera.
+// Devolve as caixas de pessoa em fração do quadro [x0, y0, x1, y1], sem as repetidas e sem as que caem quase inteiras dentro de
+// outra (mão, rosto, um pedaço do corpo achado à parte).
+const DS = 416;
+async function detecta(rgba, W, H) {
+  const s = sess.pessoa, k = Math.min(DS / W, DS / H), nw = Math.round(W * k), nh = Math.round(H * k), n = DS * DS, t = new Float32Array(3 * n).fill(114);
+  for (let y = 0; y < nh; y++) {
+    const sy = Math.min(H - 1, Math.floor((y + 0.5) / k));
+    for (let x = 0; x < nw; x++) { const sx = Math.min(W - 1, Math.floor((x + 0.5) / k)), i = (sy * W + sx) * 4, o = y * DS + x; t[o] = rgba[i + 2]; t[n + o] = rgba[i + 1]; t[2 * n + o] = rgba[i]; }
+  }
+  const out = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', t, [1, 3, DS, DS]) }), d = out[s.outputNames[0]].data;
+  const cx = []; let a = 0; detecta.mx = 0;
+  for (const st of [8, 16, 32]) { const g = DS / st; for (let gy = 0; gy < g; gy++) for (let gx = 0; gx < g; gx++, a++) {
+    const o = a * 85, sc = d[o + 4] * d[o + 5]; if (sc > detecta.mx) detecta.mx = sc; if (sc < 0.3) continue;
+    const x = (d[o] + gx) * st, y = (d[o + 1] + gy) * st, w = Math.exp(d[o + 2]) * st, h = Math.exp(d[o + 3]) * st;
+    cx.push({ sc, b: [(x - w / 2) / k / W, (y - h / 2) / k / H, (x + w / 2) / k / W, (y + h / 2) / k / H] });
+  } }
+  cx.sort((p, q) => q.sc - p.sc);
+  const area = b => Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]), fica = [];
+  for (const c of cx) {
+    let ok = true;
+    for (const f of fica) { const i = area([Math.max(c.b[0], f[0]), Math.max(c.b[1], f[1]), Math.min(c.b[2], f[2]), Math.min(c.b[3], f[3])]); if (i / (area(c.b) + area(f) - i) > 0.45 || i / area(c.b) > 0.5) { ok = false; break; } }
+    if (ok) fica.push(c.b.map(v => Math.min(1, Math.max(0, v))));
+  }
+  return fica;
+}
+
 // ---------- limpeza da máscara ----------
 
 // ---------- ligação com a janela ----------
@@ -112,7 +143,7 @@ function send(m, transfer) { if (port) port.postMessage(m, transfer || []); }
 let warmed = false;
 async function warm() {
   if (warmed || !ort) return; warmed = true;
-  for (const [kind, n, nh] of [['fast', 192, 192], ['ppmattingv2', 480, 384]]) {
+  for (const [kind, n, nh] of [['fast', 192, 192], ['ppmattingv2', 480, 384], ['pessoa', DS, DS]]) {
     try {
       if (!sess[kind]) { if (failed[kind]) continue; await load(kind); if (!sess[kind]) continue; }
       while (busy) await new Promise(r => setTimeout(r, 50));
@@ -133,6 +164,10 @@ async function handle(msg) {
   try {
     if (!sess[key]) { if (failed[key]) { send({ type: 'skip', id: msg.id }); return; } await load(key); if (!sess[key]) { send({ type: 'skip', id: msg.id }); return; } }
     await run(msg);
+    if (msg.det) {   // a cada poucos pedidos a janela manda também o quadro inteiro do clipe: onde há pessoa
+      if (!sess.pessoa && !failed.pessoa) await load('pessoa');
+      if (sess.pessoa) send({ type: 'box', fx: msg.fx, boxes: await detecta(msg.det, msg.dW, msg.dH), mx: detecta.mx });   // mx: a maior nota (diagnóstico)
+    }
   } catch (e) { send({ type: 'err', id: msg.id, msg: 'Tirar o fundo: ' + (e.message || e) }); }
   finally { busy = false; if (queued) { const q = queued; queued = null; handle(q); } }
 }

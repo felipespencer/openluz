@@ -30,6 +30,7 @@ export class Segmenter {
       if (m.type === 'ready') { this.ready = true; this.gpu = this.gpu && m.gpu; this.adapter = m.adapter; return; }
       if (m.type === 'native') { if (!m.ok) this.saiuPor = 'nativo recusou: ' + (m.err || '?'); this.native = !!m.ok; this.ep = m.ep; if (!m.ok && m.err) this.err = 'Modelo nativo indisponível (' + m.err + '); usando WebGPU'; return; }
       if (m.type === 'wt') { this.tWorker = (this.tWorker || 0) + (m.ms - (this.tWorker || 0)) * 0.2; return; }   // tempo do worker (medição)
+      if (m.type === 'box') { this.detMx = m.mx; this.detN = (m.boxes || []).length; const f = this.byFx && this.byFx.get(m.fx); if (f) this.caixa(f, m.boxes); return; }   // 12-37: onde há pessoa
       if (m.type === 'warm') { (this.warm || (this.warm = [])).push({ kind: m.kind, n: m.n, ms: m.ms }); return; }   // aquecimento do nativo: só registro
       if (m.type === 'err') { this.err = m.msg; if (m.fatal) this.fatal = true; if (/Média\/Alta/.test(m.msg)) this.noPrecise = true; }
       const f = m.id != null ? this.pending.get(m.id) : null;
@@ -74,14 +75,18 @@ export class Segmenter {
     const src = this.frameOf(c); if (!src) return false;
     const q = Math.max(1, Math.min(2, this.quality(f)));
     const [W, H] = this.dims(kind, q);
-    if (!f._segId) f._segId = this.nextId++;   // id do efeito (memória da suavidade no tempo no processo nativo)
-    const reset = f._maskSrc !== c; f._maskSrc = c; f._segClip = c; f._segKind = kind;
+    if (!f._segId) { f._segId = this.nextId++; (this.byFx || (this.byFx = new Map())).set(f._segId, f); }   // id do efeito (memória da suavidade no tempo no processo nativo)
+    if (f._maskSrc !== c || kind !== 'ppmattingv2') { f._box = null; f._semPessoa = 0; }   // outro clipe, ou a Baixa: sem caixa
+    const reset = f._maskSrc !== c || !!f._boxReset; f._boxReset = false; f._maskSrc = c; f._segClip = c; f._segKind = kind;
+    // 12-37: Média e Alta recortam só na caixa onde há pessoa (f._box, em fração do clipe, de cima para baixo); a cada 4 pedidos vai
+    // também o clipe inteiro para o detector refazer a caixa
+    const det = kind === 'ppmattingv2' && ((f._segN = (f._segN || 0) + 1) % 4 === 1), box = kind === 'ppmattingv2' ? f._box : null;
     f._segBusy = true;
     const tb0 = performance.now();
     // nativo: o quadro reduzido é pedido à placa (leitura assíncrona) e vai ao processo quando ela terminar (pollReads);
     // WebGPU (reserva): bitmap para o worker
     if (this.native) {   // o motor lê o quadro na cadeia de efeitos (a entrada deste efeito), no próximo render; pollReads manda ao processo
-      f._segWant = { W, H, meta: { W, H, kind, q, reset }, fail: () => { f._segBusy = (f._segInflight || 0) > 0; } };
+      f._segWant = { W, H, meta: { W, H, kind, q, reset, det, box }, fail: () => { f._segBusy = (f._segInflight || 0) > 0; } };
       return true;
     }
     let bitmap; try { bitmap = await createImageBitmap(src, { resizeWidth: W, resizeHeight: H, resizeQuality: 'medium' }); } catch (e) { f._segBusy = false; return false; }
@@ -95,8 +100,11 @@ export class Segmenter {
     this.pending.set(id, f); f._segSent = performance.now(); f._segInflight = (f._segInflight || 0) + 1;
     (this.metas || (this.metas = new Map())).set(id, { rect: m.rect, img: m.img });   // 12-36: onde o clipe está e a imagem que o modelo viu
     const rr = m.rect || { w: 1, h: 1 }, asp = (this.engine.canvas.width * rr.w) / (this.engine.canvas.height * rr.h);
-    this.worker.postMessage({ type: 'run', id, fx: f._segId, bitmap, rgba, W: m.W, H: m.H, kind: m.kind, q: m.q, ratio: this.rvm.ratio, reset: m.reset, native: this.native,
-      params: { alta: m.q >= 2, tsmooth: Math.min(0.98, Math.max(0, p.tsmooth ?? 0)), fill: p.fill >= 0.5, specks: Math.max(0, p.specks || 0), hard: p.hard >= 0.5, soft: Math.max(0, p.soft || 0), refine: Math.max(0, p.refine || 0), aspect: asp } }, rgba ? [rgba.buffer] : [bitmap]);
+    if (m.clip) f._clipAsp = (this.engine.canvas.width * m.clip.w) / (this.engine.canvas.height * m.clip.h);   // proporção do clipe na tela (para a caixa)
+    const det = m.detBuf || null;
+    this.worker.postMessage({ type: 'run', id, fx: f._segId, bitmap, rgba, W: m.W, H: m.H, kind: m.kind, q: m.q, ratio: this.rvm.ratio, reset: m.reset, native: this.native, det, dW: m.dW, dH: m.dH,
+      // alt/area: o pedaço do clipe que a máscara cobre (a caixa da pessoa): borda e pontinhos seguem medidos no clipe, como sem a caixa
+      params: { alta: m.q >= 2, tsmooth: Math.min(0.98, Math.max(0, p.tsmooth ?? 0)), fill: p.fill >= 0.5, specks: Math.max(0, p.specks || 0), hard: p.hard >= 0.5, soft: Math.max(0, p.soft || 0), refine: Math.max(0, p.refine || 0), aspect: asp, alt: m.clip ? (rr.h || 1) / m.clip.h : 1, area: m.clip ? ((rr.w || 1) * (rr.h || 1)) / (m.clip.w * m.clip.h) : 1 } }, [...(rgba ? [rgba.buffer] : [bitmap]), ...(det ? [det.buffer] : [])]);
   }
   // leituras da placa à espera (em ordem, por efeito): quando a placa terminou a mais antiga, os pixels vão ao processo;
   // leitura que não termina em 1 s é descartada
@@ -105,7 +113,14 @@ export class Segmenter {
     for (const f of this.reads) {
       const q = f._segReads || [];
       while (q.length) {
-        const { rd, meta } = q[0]; let rgba = null; try { rgba = this.engine.pollReadClipFrame(rd); } catch (e) { rgba = null; }
+        const { rd, meta } = q[0]; let rgba = null;
+        if (meta.detRd && !meta.detBuf) {   // 12-37: o clipe inteiro para o detector, lido junto; espera os dois
+          let b = null; try { b = this.engine.pollReadClipFrame(meta.detRd); } catch (e) { b = null; }
+          if (b) { meta.detBuf = b; meta.detRd = null; }
+          else if (performance.now() - rd.t0 > 1000) { this.engine.cancelReadClipFrame(meta.detRd); meta.detRd = null; }
+          else break;
+        }
+        try { rgba = this.engine.pollReadClipFrame(rd); } catch (e) { rgba = null; }
         if (rgba) { q.shift(); this.tBitmap = (this.tBitmap || 0) + (performance.now() - rd.t0 - (this.tBitmap || 0)) * 0.2; this.send(f, meta, null, rgba); continue; }
         if (performance.now() - rd.t0 > 1000) { q.shift(); this.engine.cancelReadClipFrame(rd); continue; }
         break;   // a placa ainda não acabou esta; as seguintes vêm depois dela
@@ -113,6 +128,32 @@ export class Segmenter {
       if (!q.length) { this.reads.delete(f); f._segBusy = (f._segInflight || 0) > 0; }
     }
     if (this.reads.size) this.pollSoon();
+  }
+  // 12-37: caixa onde o modelo vai olhar. Junta as pessoas achadas, amplia 1,3× e leva à proporção 480:384 (na proporção do clipe na
+  // tela); se não couber no clipe, é o clipe inteiro (o caminho de sempre: só muda quando a pessoa é pequena no quadro). Para não
+  // tremer, a caixa só muda quando a nova sai da atual ou fica bem menor; sem pessoa em duas leituras seguidas, volta ao clipe inteiro.
+  // Trocar de caixa zera a memória da suavidade (a máscara anterior estava noutro enquadramento).
+  caixa(f, boxes) {
+    const A = f._clipAsp || 16 / 9, MG = 1.3, PR = 480 / 384;
+    let alvo = null;
+    if (boxes && boxes.length) {
+      let x0 = 1, y0 = 1, x1 = 0, y1 = 0; for (const b of boxes) { x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]); x1 = Math.max(x1, b[2]); y1 = Math.max(y1, b[3]); }
+      let cx = (x0 + x1) / 2 * A, cy = (y0 + y1) / 2, w = (x1 - x0) * A * MG, h = (y1 - y0) * MG;
+      if (w / h < PR) w = h * PR; else h = w / PR;
+      if (w < A * 0.98 && h < 0.98) {
+        const X0 = Math.min(Math.max(cx - w / 2, 0), A - w), Y0 = Math.min(Math.max(cy - h / 2, 0), 1 - h);
+        alvo = [X0 / A, Y0, (X0 + w) / A, Y0 + h];
+      }
+      f._semPessoa = 0;
+    } else if ((f._semPessoa = (f._semPessoa || 0) + 1) < 2) return;   // uma leitura sem ninguém ainda não desfaz a caixa
+    const cur = f._box;
+    if (!alvo && !cur) return;
+    if (alvo && cur) {
+      const dentro = alvo[0] >= cur[0] && alvo[1] >= cur[1] && alvo[2] <= cur[2] && alvo[3] <= cur[3];
+      const ar = b => (b[2] - b[0]) * (b[3] - b[1]);
+      if (dentro && ar(alvo) > 0.5 * ar(cur)) return;
+    }
+    f._box = alvo; f._boxReset = true;
   }
   pollSoon() { if (this.pollT == null) this.pollT = setTimeout(() => this.pollReads(), 2); }
   upload(f, mask, W, H) {

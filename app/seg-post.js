@@ -112,15 +112,15 @@ function post(e, prob, W, H, p) {
     if (W >= 400) {   // grande: decisões (buraco / pontinho) na metade da resolução, aplicadas na máscara inteira
       const w = W >> 1, h = H >> 1, s = down2(m, W, H), before = s.slice();
       if (p.fill) fillHoles(s, w, h);                                                            // 3
-      if (p.specks > 0) filterSpecks(s, w, h, p.specks);                                         // 4
+      if (p.specks > 0) filterSpecks(s, w, h, p.specks / (p.area || 1));                                         // 4
       for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) { const j = yy * w + xx, a = s[j] >= 0.5, b = before[j] >= 0.5; if (a === b) continue; const v = a ? 1 : 0, i = 2 * yy * W + 2 * xx; m[i] = v; m[i + 1] = v; m[i + W] = v; m[i + W + 1] = v; }
-    } else { if (p.fill) fillHoles(m, W, H); if (p.specks > 0) filterSpecks(m, W, H, p.specks); }
+    } else { if (p.fill) fillHoles(m, W, H); if (p.specks > 0) filterSpecks(m, W, H, p.specks / (p.area || 1)); }   // area: a caixa da pessoa em fração do clipe (12-37)
   }
   // 5 e 6. 12-36, medido no Resolume 7.29 (tools/compare/br-lado.mjs, 3 fotos por valor): a borda dele é larga mesmo com Soft Edge 0
   // (a largura vai de 52 a 57 px de 0 a 1) e o Hard Mask a estreita para 22 px. Aqui: um desfoque base de sigma 16,9 px (6,5 com a
   // máscara dura) mais 1,7 px × Soft Edge. Refine Edge segue a erosão de 12,1 px × valor² (a curva de área bateu com a do 7.29).
   // Em pixels de uma saída de 1080 de altura; a máscara cobre o retângulo do clipe (aspect = proporção dele na tela).
-  const ky = H / 1080, kx = W / (1080 * (p.aspect || 16 / 9));
+  const al = p.alt || 1, ky = H / (1080 * al), kx = W / (1080 * (p.aspect || 16 / 9) * al);   // 12-37: alt = altura da caixa da pessoa em fração do clipe (1 sem caixa)
   // a Baixa (192², máscara grossa) já chega mais larga: base menor (no Resolume a borda dela mede 83 px contra 62 da Média)
   const sg = (p.hard ? 6.5 : W < 300 ? 12 : 16.9) + 1.7 * p.soft, d = p.refine * p.refine * 12.1;
   if (sg > 0) {
