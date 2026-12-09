@@ -201,28 +201,25 @@ export const MORE = [
         acc = s4 + acc * (1.0 - s4.a);
       }
       return acc; }` },
-  { id: 'backgroundremoval', name: 'Background Removal', desc: 'Tira o fundo e deixa só a pessoa, para webcam ou qualquer clipe: os mesmos controles, presets e modelos do Resolume 7.28. Qualidade Baixa: PP-HumanSeg 192; Média: PP-MattingV2 512; Alta: MODNet-HRNet 640 (os dois últimos rodam na placa de vídeo pelo DirectML). Dica: ponha antes do Transform.', mask: true,
+  { id: 'backgroundremoval', name: 'Background Removal', desc: 'Tira o fundo e deixa só a pessoa, para webcam ou qualquer clipe: os mesmos controles, presets e modelos do Resolume. Qualidade Baixa: PP-HumanSeg 192; Média: PP-MattingV2 480×384; Alta: o mesmo modelo, mais estável no tempo (rodam na placa de vídeo pelo DirectML). Dica: ponha antes do Transform.', mask: true,
     params: [P('refine', 'Refinar borda', 0.5, 0, 1), P('soft', 'Borda suave', 0.5, 0, 1), P('fill', 'Fechar buracos', 1, 0, 1, 1), P('hard', 'Máscara dura', 0, 0, 1, 1), P('specks', 'Filtrar pontinhos', 0.1, 0, 1), P('tsmooth', 'Suavidade no tempo', 0.1, 0, 1), LIST('mode', 'Modo', ['Alfa', 'Máscara'], ['Alpha', 'Mask']), P('invert', 'Inverter', 0, 0, 1, 1), LIST('quality', 'Qualidade do modelo', ['Baixa', 'Média', 'Alta'], ['Low', 'Medium', 'High'], 1)],
     rparams: { 'Refine Edge': 'refine', 'Soft Edge': 'soft', 'Fill Holes': 'fill', 'Hard Mask': 'hard', 'Filter Specks': 'specks', 'Temporal Smoothness': 'tsmooth', Mode: 'mode', Invert: 'invert', 'Model Quality': 'quality' },
-    // os 7 presets do Resolume (valores lidos pela API dele)
+    // os 7 presets do Resolume 7.29 (valores lidos pela API dele: tools/compare/sondas/br_presets.py; o 7.29 passou 3 para Medium e o Webcam para Specks 0,5)
     presets: [
       { name: 'Light-Weight', params: { refine: 0.411, soft: 1, fill: 1, hard: 0, specks: 1, tsmooth: 0, mode: 0, invert: 0, quality: 0 } },
-      { name: 'Low-Light', params: { refine: 0.1, soft: 0.6, fill: 0, hard: 0, specks: 0.4, tsmooth: 0.8, mode: 0, invert: 0, quality: 0 } },
+      { name: 'Low-Light', params: { refine: 0.1, soft: 0.6, fill: 0, hard: 0, specks: 0.4, tsmooth: 0.8, mode: 0, invert: 0, quality: 1 } },
       { name: 'Moving Subject', params: { refine: 0.3, soft: 0.8, fill: 1, hard: 0, specks: 0.1, tsmooth: 0.5, mode: 0, invert: 0, quality: 1 } },
-      { name: 'Multiple Subjects', params: { refine: 0.5, soft: 0.2, fill: 1, hard: 0, specks: 0.05, tsmooth: 0.7, mode: 0, invert: 0, quality: 0 } },
-      { name: 'Music Video', params: { refine: 0.502, soft: 1, fill: 1, hard: 0, specks: 0, tsmooth: 0.4, mode: 0, invert: 0, quality: 0 } },
+      { name: 'Multiple Subjects', params: { refine: 0.5, soft: 0.2, fill: 1, hard: 0, specks: 0.05, tsmooth: 0.7, mode: 0, invert: 0, quality: 1 } },
+      { name: 'Music Video', params: { refine: 0.502, soft: 1, fill: 1, hard: 0, specks: 0, tsmooth: 0.4, mode: 0, invert: 0, quality: 1 } },
       { name: 'Static Subject', params: { refine: 0.2, soft: 0.5, fill: 1, hard: 0, specks: 0.2, tsmooth: 0.8, mode: 0, invert: 0, quality: 1 } },
-      { name: 'Webcam', params: { refine: 0.5, soft: 0.8, fill: 0, hard: 0, specks: 0.6, tsmooth: 0.95, mode: 0, invert: 0, quality: 1 } },
+      { name: 'Webcam', params: { refine: 0.5, soft: 0.8, fill: 0, hard: 0, specks: 0.5, tsmooth: 0.95, mode: 0, invert: 0, quality: 1 } },
     ],
-    // A máscara chega pequena (192×192, 640×384 ou 896×512), já limpa pelo worker. Aqui ela é esticada com refino guiado
-    // pela imagem (upsampling bilateral conjunto, como o do Resolume): cada pixel junta a máscara dos vizinhos pesando pela
-    // semelhança de cor, e o contorno gruda na borda real da pessoa.
-    glsl: `vec4 fx(vec2 uv){ vec4 c = tex(uv); vec3 c0 = un(c);
-      vec2 mt = 0.75 / vec2(textureSize(uPrev, 0)); float acc = 0.0, ws = 0.0;
-      for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) { vec2 o = vec2(float(i), float(j)) * mt; vec2 p = clamp(uv + o, 0.0, 1.0);
-        vec3 ci = un(tex(p)); float dc = length(ci - c0) * 24.0; float w = exp(-dc * dc - float(i * i + j * j) * 0.12);
-        acc += w * texture(uPrev, p).r; ws += w; }
-      float m = acc / max(ws, 1e-5);
+    // A máscara chega no tamanho do modelo, já limpa e desfocada pelo processo nativo (seg-post.js), e cobre só o retângulo do clipe
+    // (uMR, em uv da tela: o modelo vê o clipe sem as faixas pretas do encaixe). Aqui só é esticada, lisa. 12-36: o refino bilateral
+    // que grudava a máscara na cor da imagem saía serrilhado e furado; a borda do Resolume 7.29 é larga e lisa (bancada br-lado.mjs).
+    glsl: `uniform vec4 uMR;
+    vec4 fx(vec2 uv){ vec4 c = tex(uv); vec2 q = (uv - uMR.xy) / uMR.zw;
+      float m = (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) ? 0.0 : texture(uPrev, q).r;
       if (invert > 0.5) m = 1.0 - m;
       if (mode > 0.5) return vec4(vec3(m), 1.0);
       return c * m; }` },

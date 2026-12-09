@@ -61,7 +61,9 @@ function fillHoles(m, W, H) {   // inunda o fundo (< 0,5) a partir das bordas; o
   }
   for (let i = 0; i < n; i++) if (m[i] < 0.5 && !seen[i]) m[i] = 1;
 }
-function filterSpecks(m, W, H, minSize) {   // regiões de pessoa com área menor que minSize × a maior somem
+// 12-36: só manchinhas soltas somem: no Resolume 7.29, Filter Specks de 0 a 1 não mexeu em nada nas 3 fotos da bancada (braços e mãos
+// soltos ficaram); a regra antiga (menor que valor × a maior região) apagava pedaços do corpo. Agora: área menor que valor × 0,5% da imagem.
+function filterSpecks(m, W, H, minSize) {
   const n = W * H; const q = S.q && S.q.length >= n ? S.q : (S.q = new Int32Array(n)); const lab = S.lab32 && S.lab32.length >= n ? S.lab32 : (S.lab32 = new Int32Array(n));
   lab.fill(0, 0, n); const areas = [0]; let L = 0;
   for (let s0 = 0; s0 < n; s0++) {
@@ -78,13 +80,14 @@ function filterSpecks(m, W, H, minSize) {   // regiões de pessoa com área meno
   }
   if (L < 2) return;
   let biggest = 0; for (let k = 1; k <= L; k++) if (areas[k] > biggest) biggest = areas[k];
-  const limit = minSize * biggest;
+  const limit = Math.min(minSize * 0.005 * n, 0.5 * biggest);
   for (let i = 0; i < n; i++) if (lab[i] && areas[lab[i]] < limit) m[i] = 0;
 }
 // A mediana de 3 quadros tira o pisca da borda, mas a máscara chega um quadro depois: só a partir daqui (no padrão, 0,1, o que pesa é o atraso)
 const MEDIAN_FROM = 0.3;
 function post(e, prob, W, H, p) {
   const n = W * H;
+  if (p.alta && p.tsmooth < 0.9) p = { ...p, tsmooth: 0.9, semMediana: p.tsmooth < MEDIAN_FROM };   // 12-36: Alta = mesmo modelo da Média com mais suavidade no tempo (no 7.29 ela treme a metade); sem a mediana, que custaria um quadro de atraso
   if (p.hard) for (let i = 0; i < n; i++) prob[i] = prob[i] >= 0.5 ? 1 : 0;                      // 1
   // 2. suavidade no tempo, como o Resolume descreve: mediana de 3 quadros com portão de movimento (tira o pisca de um quadro só,
   //    mas um pixel que mudou muito passa direto) e depois um passa-baixa adaptativo (1€): tremida pequena é amortecida,
@@ -92,10 +95,10 @@ function post(e, prob, W, H, p) {
   let m;
   if (p.tsmooth <= 0) { e.acc = null; e.p1 = null; e.p2 = null; m = prob; }   // sem suavidade: a máscara do modelo passa direto
   else {
-    let acc = e.acc; const med = p.tsmooth >= MEDIAN_FROM;
+    let acc = e.acc; const med = p.tsmooth >= MEDIAN_FROM && !p.semMediana;
     if (!acc || acc.length !== n) { acc = e.acc = prob.slice(); e.p1 = null; e.p2 = null; }
     else {
-      const kmin = 1 - p.tsmooth, beta = 3.0, p1 = med ? e.p1 : null, p2 = med ? e.p2 : null, usa = p1 && p2;
+      const kmin = 1 - p.tsmooth, beta = p.alta ? 0.8 : 3.0, p1 = med ? e.p1 : null, p2 = med ? e.p2 : null, usa = p1 && p2;
       for (let i = 0; i < n; i++) {
         let x = prob[i];
         if (usa) { const a = p1[i], b = p2[i]; x = Math.max(Math.min(x, a), Math.min(Math.max(x, a), b)); }
@@ -113,17 +116,20 @@ function post(e, prob, W, H, p) {
       for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) { const j = yy * w + xx, a = s[j] >= 0.5, b = before[j] >= 0.5; if (a === b) continue; const v = a ? 1 : 0, i = 2 * yy * W + 2 * xx; m[i] = v; m[i + 1] = v; m[i + W] = v; m[i + W + 1] = v; }
     } else { if (p.fill) fillHoles(m, W, H); if (p.specks > 0) filterSpecks(m, W, H, p.specks); }
   }
-  // 5 e 6, medidos na bancada contra o Resolume 7.28 (tools/compare/br-arena.mjs, varrendo cada controle): Soft Edge é um desfoque de
-  // sigma 3,6 px × valor e Refine Edge é uma erosão de 12,1 px × valor², em pixels de uma saída de 1080 de altura
+  // 5 e 6. 12-36, medido no Resolume 7.29 (tools/compare/br-lado.mjs, 3 fotos por valor): a borda dele é larga mesmo com Soft Edge 0
+  // (a largura vai de 52 a 57 px de 0 a 1) e o Hard Mask a estreita para 22 px. Aqui: um desfoque base de sigma 16,9 px (6,5 com a
+  // máscara dura) mais 1,7 px × Soft Edge. Refine Edge segue a erosão de 12,1 px × valor² (a curva de área bateu com a do 7.29).
+  // Em pixels de uma saída de 1080 de altura; a máscara cobre o retângulo do clipe (aspect = proporção dele na tela).
   const ky = H / 1080, kx = W / (1080 * (p.aspect || 16 / 9));
-  const sg = p.soft * 3.6, d = p.refine * p.refine * 12.1;
+  // a Baixa (192², máscara grossa) já chega mais larga: base menor (no Resolume a borda dela mede 83 px contra 62 da Média)
+  const sg = (p.hard ? 6.5 : W < 300 ? 12 : 16.9) + 1.7 * p.soft, d = p.refine * p.refine * 12.1;
   if (sg > 0) {
-    if (W >= 400) {   // grande: desfoque na metade da resolução (4× mais rápido) e só a MUDANÇA volta para a máscara inteira; o 1,3 compensa o que a redução já tinha alisado (medido na bancada)
-      const w = W >> 1, h = H >> 1, s0 = down2(m, W, H), s1 = s0.slice();
-      eachAxis(s1, w, h, gaussRows, 1.3 * sg * kx / 2, 1.3 * sg * ky / 2);
-      for (let i = 0; i < s1.length; i++) s1[i] -= s0[i];
-      addUp2(s1, w, h, m, W, H);
-    } else eachAxis(m, W, H, gaussRows, 1.4 * sg * kx, 1.4 * sg * ky);   // 1,4: a máscara pequena passa depois pelo refino guiado, que reafia a borda (medido na bancada)
+    if (W >= 400) {   // grande: desfoque na metade da resolução (4× mais rápido) e a máscara inteira volta esticada dela (12-36: antes só a MUDANÇA
+      // voltava, e o degrau do modelo ficava no meio da borda larga, um miolo duro com franja; o desfoque agora é grande, a metade basta)
+      const w = W >> 1, h = H >> 1, s1 = down2(m, W, H);
+      eachAxis(s1, w, h, gaussRows, sg * kx / 2, sg * ky / 2);
+      m.fill(0); addUp2(s1, w, h, m, W, H);
+    } else eachAxis(m, W, H, gaussRows, sg * kx, sg * ky);
   }
   if (d > 0) { buffers(n, W, H); erodeAxis(m, W, H, d * kx, min1X); erodeAxis(m, W, H, d * ky, min1Y); }
   const mask = new Uint8Array(n); for (let i = 0; i < n; i++) { const v = m[i]; mask[i] = v <= 0 ? 0 : v >= 1 ? 255 : v * 255 + 0.5; }

@@ -1,0 +1,57 @@
+// 12-36: tremor e atraso do Background Removal nos dois programas (Resolume 7.29 × OpenLuz), com o mesmo vídeo.
+// tremor.mp4 (a mesma foto com ruído de sensor) em modo Mask; troca.mp4 (braços abaixados/levantados a cada 20 quadros)
+// em modo Alpha (o canal A é a máscara, a cor diz qual quadro está na tela). Grava rajadas RGBA 192×108 em
+// saida/br36/tempo/<teste>-<Q>.<resolume|openluz>.npy (+ .json com os ms). Análise: br-tempo.py.
+// Uso: node tools/compare/br-tempo.mjs [Low|Medium|High ...]   (padrão: Medium)
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as R from './resolume.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = path.join(HERE, 'saida', 'br36', 'tempo');
+const S = ms => new Promise(r => setTimeout(r, ms));
+const QS = process.argv.slice(2).length ? process.argv.slice(2) : ['Medium'], QI = { Low: 0, Medium: 1, High: 2 };
+const SEG = 6;
+const TESTES = [{ nome: 'tremor', modo: 'Mask' }, { nome: 'troca', modo: 'Alpha' }];
+
+const pages = await (await fetch('http://127.0.0.1:9333/json')).json();
+const ws = new WebSocket(pages.find(p => p.type === 'page' && p.url.includes('index.html')).webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
+let id = 0; const waits = new Map();
+ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && waits.has(d.id)) { waits.get(d.id)(d); waits.delete(d.id); } };
+const ev = async (expr) => { const i = ++id; const r = await new Promise(res => { waits.set(i, res); ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression: `(async()=>{${expr}})()`, awaitPromise: true, returnByValue: true } })); });
+  if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text); return r.result.result.value; };
+
+const nosso = async (clip, modo, q, out) => {
+  await ev(`const P = window.projecionista, S = ms => new Promise(r => setTimeout(r, ms)), L = P.state.layers[0]; const abs = ${JSON.stringify(clip.replace(/\\/g, '/'))};
+    const ok = await P.putPath(0, 1, abs, abs.split('/').pop()); if (!ok) throw new Error('clipe não entrou'); P.trigger(0, 1);
+    const def = P.EFFECTS.find(e => e.id === 'backgroundremoval'); L.fx = [{ id: def.id, params: { refine: 0.5, soft: 0.5, fill: 1, hard: 0, specks: 0.1, tsmooth: 0.1, mode: ${modo === 'Mask' ? 1 : 0}, invert: 0, quality: ${QI[q]} }, bypass: false, anim: {} }];
+    await S(5000); return 1;`);
+  // rajada: a cada quadro novo do motor, guarda a composição em 192×108 RGBA
+  const r = await ev(`const P = window.projecionista, cv = P.engine.canvas, c = document.createElement('canvas'); c.width = 192; c.height = 108;
+    const x = c.getContext('2d', { willReadFrequently: true }); const out = [], ts = []; const t0 = performance.now(); let f0 = P.frames();
+    while (performance.now() - t0 < ${SEG * 1000}) { await new Promise(r => requestAnimationFrame(r)); const f = P.frames(); if (f === f0) continue; f0 = f;
+      const tq = Math.round((performance.now() - t0) * 10) / 10; let bm; try { bm = await createImageBitmap(cv, { resizeWidth: 192, resizeHeight: 108, resizeQuality: 'low' }); } catch { continue; }
+      x.clearRect(0, 0, 192, 108); x.drawImage(bm, 0, 0); bm.close(); out.push(x.getImageData(0, 0, 192, 108).data); ts.push(tq); }
+    const all = new Uint8Array(out.length * 192 * 108 * 4); out.forEach((d, i) => all.set(d, i * 192 * 108 * 4));
+    let s = ''; for (let i = 0; i < all.length; i += 32768) s += String.fromCharCode.apply(null, all.subarray(i, i + 32768));
+    return { b64: btoa(s), ts, n: out.length };`);
+  fs.writeFileSync(out + '.raw', Buffer.from(r.b64, 'base64')); fs.writeFileSync(out.replace('.npy', '.json'), JSON.stringify(r.ts));
+  execFileSync('py', ['-c', `import numpy as n,sys;a=n.fromfile(sys.argv[1],n.uint8).reshape(-1,108,192,4);n.save(sys.argv[2],a)`, out + '.raw', out]); fs.rmSync(out + '.raw');
+  return r.n;
+};
+
+const deles = async (clip, modo, q, out) => {
+  await R.abrir(clip); await R.efeito('Background Removal');
+  for (const [k, v] of Object.entries({ 'Refine Edge': 0.5, 'Soft Edge': 0.5, 'Fill Holes': 'true', 'Hard Mask': 'false', 'Filter Specks': 0.1, 'Temporal Smoothness': 0.1, Invert: 'false', Mode: modo, 'Model Quality': q })) await R.valor(k, v);
+  await S(6000);
+  return execFileSync('py', [path.join(HERE, 'capture-rgba.py'), out, String(SEG)]).toString().trim();
+};
+
+const SO = process.env.SO;   // SO=openluz: só o nosso
+for (const q of QS) for (const t of TESTES) {
+  const clip = path.join(DIR, t.nome + '.mp4');
+  if (SO !== 'openluz') console.log(t.nome, q, 'Resolume', await deles(clip, t.modo, q, path.join(DIR, `${t.nome}-${q}.resolume.npy`)));
+  console.log(t.nome, q, 'OpenLuz', await nosso(clip, t.modo, q, path.join(DIR, `${t.nome}-${q}.openluz.npy`)));
+}
+ws.close(); process.exit(0);

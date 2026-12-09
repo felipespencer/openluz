@@ -98,8 +98,8 @@ void main(){
   o = vec4(clamp(c.rgb, 0.0, 1.0) * uOp, 1.0);
 }`;
 const FS_COPY = `#version 300 es
-precision highp float; in vec2 v; out vec4 o; uniform sampler2D uTex; uniform int uOpaque;
-void main(){ vec4 c = texture(uTex, v); o = uOpaque != 0 ? vec4(c.rgb, 1.0) : c; }`;
+precision highp float; in vec2 v; out vec4 o; uniform sampler2D uTex; uniform int uOpaque; uniform vec4 uRect;
+void main(){ vec4 c = texture(uTex, uRect.xy + v * uRect.zw); o = uOpaque != 0 ? vec4(c.rgb, 1.0) : c; }`;
 // vídeo transparente do Lízu (17-03): cor na metade de cima e alfa (cinza) na de baixo de um H.264; junta em RGBA de alfa reto.
 // A textura sobe com FLIP_Y (v = 1 é o alto da imagem); as amostras ficam meio pixel longe da emenda das metades.
 const FS_ALFA = `#version 300 es
@@ -130,7 +130,7 @@ export class Engine {
     this.progLayer = this.program(VS_LAYER, FS_LAYER, ['uScale', 'uPos', 'uRot', 'uAspect', 'uOp', 'uPre', 'uTex', 'uSrc']);
     this.progSlice = this.program(VS_SLICE, FS_SLICE, ['uScreen', 'uIn', 'uRot', 'uFlip', 'uSrc', 'uTex', 'uBC', 'uRGB', 'uUseSoft', 'uSoftP', 'uGamma', 'uNG', 'uGA', 'uGB', 'uInSize', 'uUseMask', 'uMask', 'uKey', 'uBlack']);
     this.progScreen = this.program(VS_QUAD, FS_SCREEN, ['uTex', 'uMask', 'uUseMask', 'uBC', 'uRGB', 'uOp']);
-    this.progCopy = this.program(VS_QUAD, FS_COPY, ['uTex', 'uOpaque']);
+    this.progCopy = this.program(VS_QUAD, FS_COPY, ['uTex', 'uOpaque', 'uRect']);
     this.progMix = this.program(VS_QUAD, FS_MIX, ['uA', 'uB', 'uK', 'uTrans', 'uMode', 'uColor', 'uSmooth', 'uExpo', 'uTime', 'uRes', 'uSeed']);
     this.quad = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
@@ -605,7 +605,10 @@ void main(){
         if (def.mask && f._maskTex) prev = f._maskTex;   // Background Removal: a máscara da segmentação
         if (def.mask && f._segWant) {   // o recorte pediu um quadro: sai daqui, da entrada deste efeito, no tamanho do modelo
           const wnt = f._segWant; f._segWant = null;
-          try { const rd = this.beginReadTex(src, wnt.W, wnt.H); (f._segReads || (f._segReads = [])).push({ rd, meta: wnt.meta }); if (this.segHook) this.segHook(f); } catch (err) { if (wnt.fail) wnt.fail(); }
+          // 12-36: o modelo vê só o retângulo onde o clipe está (sem as faixas pretas do encaixe), como o Resolume, que roda a IA no
+          // quadro do clipe; e a imagem desta entrada fica guardada para sair junto com a máscara dela (abaixo)
+          try { const rect = this.segRect, rd = this.beginReadTex(src, wnt.W, wnt.H, rect); wnt.meta.rect = rect || { x: 0, y: 0, w: 1, h: 1 }; wnt.meta.img = this.segGuarda(f, src, w, h);
+            (f._segReads || (f._segReads = [])).push({ rd, meta: wnt.meta }); if (this.segHook) this.segHook(f); } catch (err) { if (wnt.fail) wnt.fail(); }
           gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.BLEND);   // copyInto religa a mistura: sem isto o efeito desenhava POR CIMA do que sobrou no buffer, e onde a máscara é zero ficava o quadro velho
         }
         dst = this.scratch[1 + (i & 1)];
@@ -624,7 +627,15 @@ void main(){
       if (def.lut) { const T = this.lutTex(f); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_3D, T ? T.t : this.lutVazio()); gl.uniform1i(pr.u.uLut, 6); gl.uniform1f(pr.u.uLutN, T ? T.n : 0); }
       if (def.hist) { const H = hist || this.histVazio(); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, H.arr); gl.uniform1i(pr.u.uHist, 5); gl.uniform1f(pr.u.uHistI, H.i); gl.uniform1f(pr.u.uHistN, hist ? H.cnt : 0); gl.uniform1f(pr.u.uHistL, H.n); }
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, prev); gl.uniform1i(pr.u.uPrev, 1);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src); gl.uniform1i(pr.u.uTex, 0);
+      let fonte = src;
+      if (def.mask) {   // 12-36: a imagem sai junto com a máscara dela (o Resolume atrasa a imagem para casar com a IA); máscara parada há mais de 0,4 s → imagem ao vivo
+        const mi = f._maskImg, novo = mi && mi.w === w && mi.h === h && mi.gen === (f._segRing && f._segRing.gen) && performance.now() - (f._maskImgT || 0) < 400;
+        if (novo) fonte = mi.t;
+        const r = f._maskRect || { x: 0, y: 0, w: 1, h: 1 };
+        if (!('uMR' in (pr.ux = pr.ux || {}))) pr.ux.uMR = gl.getUniformLocation(pr.p, 'uMR');
+        if (pr.ux.uMR) gl.uniform4f(pr.ux.uMR, r.x, r.y, r.w, r.h);
+      }
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fonte); gl.uniform1i(pr.u.uTex, 0);
       gl.uniform2f(pr.u.uRes, w, h); gl.uniform1f(pr.u.uTime, this.time);
       gl.uniform1f(pr.u.uFxOp, f.opacity ?? 1);
       for (const p of def.params) this.setParam(pr, p, this.paramValue(f, p));
@@ -683,7 +694,7 @@ void main(){
     const tex = this.texFor(c);
     gl.bindFramebuffer(gl.FRAMEBUFFER, s.fb); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     this.drawClipQuad(tex, c, c.transform, c.opacity ?? 1, W, H, 'normal');
-    const out = this.applyChain(s.t, W, H, chain, c.id);
+    this.segRect = this.clipRect(c, W, H); const out = this.applyChain(s.t, W, H, chain, c.id); this.segRect = null;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo.fb); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     this.drawClipQuad(out, null, L.transform || IDENT_TR(), 1, W, H, 'normal');
     return fbo.t;
@@ -752,7 +763,7 @@ void main(){
           const s = this.scratch[0];
           gl.bindFramebuffer(gl.FRAMEBUFFER, s.fb); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
           this.drawClipQuad(tex, c, c.transform, 1, W, H, 'normal');
-          tex = this.applyChain(s.t, W, H, chain, c.id);
+          this.segRect = this.clipRect(c, W, H); tex = this.applyChain(s.t, W, H, chain, c.id); this.segRect = null;
           gl.bindFramebuffer(gl.FRAMEBUFFER, target.fb); gl.viewport(0, 0, W, H);
           this.drawClipQuad(tex, null, tr, op * (c.opacity ?? 1), W, H, 'normal');
         } else this.drawClipQuad(tex, c, { ...tr }, op * (c.opacity ?? 1), W, H, 'normal');
@@ -885,10 +896,10 @@ void main(){
   // A máscara do recorte tem de nascer da MESMA imagem que o efeito vê (a entrada dele na cadeia, já encaixada na camada), e não
   // da textura crua do clipe: uma webcam 4:3 encaixada com barras numa composição 16:9 dava uma máscara esticada 33% na horizontal
   // (Felipe, 2026-10-30: "a imagem da câmera estava menor que a máscara"; era o "aberto" e os "ombros esticados" de todas as betas).
-  beginReadTex(tex, w, h) {
+  beginReadTex(tex, w, h, rect) {
     const gl = this.gl;
     let f = this.readFbo; if (!f || f.w !== w || f.h !== h) { if (f) { gl.deleteFramebuffer(f.fb); gl.deleteTexture(f.t); } f = this.readFbo = this.fbo(w, h); }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, f.fb); this.copyInto(tex, w, h, true);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f.fb); this.copyInto(tex, w, h, true, rect);
     const pbo = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, w * h * 4, gl.STREAM_READ);
     gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -940,13 +951,30 @@ void main(){ vec2 f = floor(gl_FragCoord.xy); float x = f.x * 4.0;
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, r.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, buf); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(r.pbo); r.pbo = null;
     return buf;
   }
+  // 12-36: anel de cópias da entrada do recorte (uma por quadro mandado ao modelo); a máscara que volta aponta para a sua
+  segGuarda(f, src, w, h) {
+    const gl = this.gl, N = 6; let r = f._segRing;
+    if (!r || r.w !== w || r.h !== h) { if (r) for (const q of r.slots) { gl.deleteFramebuffer(q.fb); gl.deleteTexture(q.t); } r = f._segRing = { w, h, slots: Array.from({ length: N }, () => this.fbo(w, h)), i: 0, gen: (r ? r.gen : 0) + 1 }; }
+    const q = r.slots[r.i]; r.i = (r.i + 1) % N;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, q.fb); this.copyInto(src, w, h, false); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return { t: q.t, w, h, gen: r.gen };
+  }
+  // retângulo (uv da composição) onde o clipe c cai, para o recorte ler só o clipe; null = a tela toda (girado, ou cobrindo tudo)
+  clipRect(c, W, H) {
+    if (!c) return null; const t = c.transform || IDENT_TR(); if (t.rot) return null;
+    const [sx, sy] = this.fitScale(c, W, H), hx = Math.abs(sx * t.scale * (t.sx ?? 1)) / 2, hy = Math.abs(sy * t.scale * (t.sy ?? 1)) / 2;
+    const cx = 0.5 + t.x / 2, cy = 0.5 + t.y / 2, x0 = Math.max(0, cx - hx), x1 = Math.min(1, cx + hx), y0 = Math.max(0, cy - hy), y1 = Math.min(1, cy + hy);
+    if (x1 - x0 < 0.02 || y1 - y0 < 0.02) return null;
+    if (x0 < 0.002 && y0 < 0.002 && x1 > 0.998 && y1 > 0.998) return null;
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
   beginReadClipFrame(c, w, h) { const e = this.tex.get(c.id); return this.beginReadTex(e ? (e.out ? e.out.t : e.t) : this.texFor(c), w, h); }
   cancelReadClipFrame(r) { const gl = this.gl; if (!r) return; if (r.sync) gl.deleteSync(r.sync); if (r.pbo) gl.deleteBuffer(r.pbo); r.sync = null; r.pbo = null; }
-  copyInto(tex, w, h, opaque) {
-    const gl = this.gl;
+  copyInto(tex, w, h, opaque, rect) {   // rect: { x, y, w, h } em uv da textura de origem (só esse pedaço é copiado, esticado em w×h)
+    const gl = this.gl, r = rect || { x: 0, y: 0, w: 1, h: 1 };
     gl.viewport(0, 0, w, h); gl.disable(gl.BLEND);
     gl.useProgram(this.progCopy.p); gl.bindVertexArray(this.quadVao);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(this.progCopy.u.uTex, 0); gl.uniform1i(this.progCopy.u.uOpaque, opaque ? 1 : 0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(this.progCopy.u.uTex, 0); gl.uniform1i(this.progCopy.u.uOpaque, opaque ? 1 : 0); gl.uniform4f(this.progCopy.u.uRect, r.x, r.y, r.w, r.h);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.enable(gl.BLEND);
   }

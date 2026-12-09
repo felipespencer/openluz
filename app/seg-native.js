@@ -1,8 +1,8 @@
 // Processo nativo do Background Removal (utilityProcess do Electron): roda os modelos no onnxruntime-node com
 // DirectML, direto na placa de vídeo, como o Resolume faz. Fala com a janela por uma MessagePort.
 //   Qualidade Baixa — PP-HumanSeg (PaddleSeg, Apache 2.0, vendor/pphumanseg): 192×192, fundo/pessoa.
-//   Média — MODNet-HRNet_W18 (PaddleSeg, Apache 2.0, vendor/modnet-hrnet) em 480×480; Alta — o mesmo em 640×640. Na bancada
-//   (quadros parados da gravação do Felipe) foi o que mais bateu com o Medium e o High do Resolume 7.28; o PP-MattingV2 batia pior.
+//   Média e Alta — PP-MattingV2 (PaddleSeg, Apache 2.0, vendor/ppmattingv2) em 480×384, o tamanho do Medium do Resolume (12-36);
+//   a Alta difere só na suavidade no tempo (seg-post). O MODNet-HRNet 640 (vendor/modnet-hrnet) ficou sem uso.
 //   (RVM, vendor/rvm, fica para a reserva pela WebGPU na janela.)
 // Recebe o quadro já no tamanho do modelo como RGBA (Uint8), devolve a máscara 0..255 já limpa, na ordem do
 // efeito do Resolume 7.28: máscara dura, suavidade no tempo (com portão de movimento), fechar buracos
@@ -20,7 +20,8 @@ const MODELS = {
   // Média = PP-MattingV2 512² (grafo de entrada fixa). Bancada de 2026-10-30 com 8 quadros da webcam do Felipe (braços levantados,
   // mãos perto da borda) contra o Medium do Resolume: PP-MattingV2 8,6/255, MODNet 480 14,4 (perde os braços), RVM 11,3.
   // A bancada anterior, num quadro parado só com ombros, tinha apontado o MODNet; era um caso só.
-  ppmattingv2: { file: path.join(VENDOR, 'ppmattingv2', 'ppmattingv2-stdc1-human_512.onnx'), k: 1 / 127.5, b: -1 },
+  // 12-36: 480×384 (largura × altura), o tamanho do Medium do Resolume; o 512² esmagava o quadro 16:9 num quadrado e perdia braços
+  ppmattingv2: { file: path.join(VENDOR, 'ppmattingv2', 'ppmattingv2-stdc1-human_480x384.onnx'), k: 1 / 127.5, b: -1 },
   modnet_hrnet_640: { file: path.join(VENDOR, 'modnet-hrnet', 'modnet-hrnet_w18-640.onnx'), k: 1 / 127.5, b: -1 },
   rvm: { file: path.join(VENDOR, 'rvm', 'rvm_mobilenetv3_fp32.onnx'), k: 1 / 255, b: 0 },
 };
@@ -33,16 +34,25 @@ const st = new Map();   // por efeito: { rec (memória do RVM) }; a memória da 
 // atrasava a submissão do modelo). A janela mantém até dois pedidos em voo por efeito; aqui um espera na fila enquanto o modelo roda.
 const { Worker } = require('worker_threads');
 let postW = null; const inflight = new Map();   // id do pedido → { T, kind } à espera da limpeza
+// 12-36: a limpeza também tem fila de um: com ela ocupada, só o quadro mais novo espera e o anterior é descartado. Sem isso, quando a
+// limpeza passava do intervalo entre quadros (45 ms com o PC ocupado), a fila crescia, os pedidos passavam de 3 s e a janela
+// desistia do processo nativo (caía para a WebGPU no meio da apresentação).
+let postBusy = false, postNext = null;
+function postSend(m) {
+  if (postBusy) { if (postNext) { if (postNext.reset) m.reset = true; inflight.delete(postNext.id); send({ type: 'skip', id: postNext.id }); } postNext = m; return; }
+  postBusy = true; postWorker().postMessage(m, [m.prob.buffer]);
+}
 function postWorker() {
   if (postW) return postW;
   postW = new Worker(path.join(__dirname, 'seg-post.js'));
   postW.on('message', (r) => {
+    postBusy = false; if (postNext) { const q = postNext; postNext = null; postSend(q); }
     const w = inflight.get(r.id); inflight.delete(r.id);
     if (!r.mask) { send({ type: 'skip', id: r.id }); return; }
     const et = w ? { ...w.T, post: r.ms } : { post: r.ms };
     send({ type: 'mask', id: r.id, mask: r.mask, W: r.W, H: r.H, ms: (w ? w.T.prep + w.T.modelo_espera : 0) + r.ms, kind: w ? w.kind : undefined, etapas: et });   // por cópia: a porta do Electron não transfere ArrayBuffer
   });
-  postW.on('error', (e) => { send({ type: 'err', msg: 'Limpeza da máscara: ' + (e.message || e) }); });
+  postW.on('error', (e) => { postBusy = false; send({ type: 'err', msg: 'Limpeza da máscara: ' + (e.message || e) }); });
   return postW;
 }
 let ep = 'dml';
@@ -88,7 +98,7 @@ async function run(msg) {
     else for (let i = 0; i < n; i++) prob[i] = Math.min(1, Math.max(0, data[i]));
   } else { const data = out[s.outputNames[0]].data; prob = new Float32Array(n); for (let i = 0; i < n; i++) prob[i] = Math.min(1, Math.max(0, data[i])); }
   inflight.set(id, { T: { prep: T.prep - T.t0, modelo_espera: T.model - T.prep }, kind });
-  postWorker().postMessage({ id, fx, prob, W, H, params, reset }, [prob.buffer]);
+  postSend({ id, fx, prob, W, H, params, reset });
 }
 
 // ---------- limpeza da máscara ----------
@@ -102,12 +112,12 @@ function send(m, transfer) { if (port) port.postMessage(m, transfer || []); }
 let warmed = false;
 async function warm() {
   if (warmed || !ort) return; warmed = true;
-  for (const [kind, n] of [['fast', 192], ['ppmattingv2', 512], ['modnet_hrnet_640', 640]]) {
+  for (const [kind, n, nh] of [['fast', 192, 192], ['ppmattingv2', 480, 384]]) {
     try {
       if (!sess[kind]) { if (failed[kind]) continue; await load(kind); if (!sess[kind]) continue; }
       while (busy) await new Promise(r => setTimeout(r, 50));
       busy = true; const t0 = performance.now();
-      try { const s = sess[kind]; await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', new Float32Array(3 * n * n), [1, 3, n, n]) }); send({ type: 'warm', kind, n, ms: Math.round(performance.now() - t0) }); }
+      try { const s = sess[kind]; await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', new Float32Array(3 * n * nh), [1, 3, nh, n]) }); send({ type: 'warm', kind, n, ms: Math.round(performance.now() - t0) }); }
       finally { busy = false; }
     } catch (e) { send({ type: 'err', msg: 'Aquecimento do recorte (' + kind + ' ' + n + '): ' + (e.message || e) }); }
   }

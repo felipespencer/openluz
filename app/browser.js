@@ -20,6 +20,8 @@ export class Browser {
     this.init();
   }
   async init() {
+    // câmera ligada ou tirada com a aba Fontes aberta: a lista se refaz sozinha
+    try { navigator.mediaDevices.addEventListener('devicechange', () => { if (this.tab === 'src') this.render(); }); } catch { }
     const D = this.c.desktop;
     if (D) {
       try { this.roots = await D.fs.roots(); } catch { }
@@ -236,7 +238,8 @@ export class Browser {
     if (!foraAlgo('Texto com IA') && this.match('Texto com IA')) mk('Texto com IA', 'Escreva do jeito que sair e a IA (Gemini, Groq, Ollama ou Claude) monta o cartaz em três versões; anima na batida, escreve a partir de um pedido e separa texto longo em clipes.', { text: 'ia' });
     if (!foraAlgo('Laser') && this.match('Laser')) mk('Laser (espelho)', 'O que o LaserCube está desenhando aparece na projeção, no mesmo lugar.', { lasermirror: true });
     list.appendChild(el('div', 'grp', 'DISPOSITIVOS DE CAPTURA'));
-    try { if (!this.cameras.length) this.cameras = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch { }
+    // lida de novo a cada vez: uma câmera ligada com o programa aberto aparece sem reabrir (antes, a lista ficava a da primeira vez)
+    try { this.cameras = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch { }
     if (!this.cameras.length) list.appendChild(el('div', 'vazio', 'Nenhuma câmera encontrada.'));
     this.cameras.forEach((cam, i) => { const name = cam.label || ('Câmera ' + (i + 1)); if (this.match(name)) mk(name, 'Câmera ligada ao computador.', { camera: { id: cam.deviceId, label: name } }); });
     list.appendChild(el('div', 'grp', 'CAPTURA DE TELA, JANELA E PÁGINA WEB'));
