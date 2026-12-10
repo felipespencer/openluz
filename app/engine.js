@@ -611,7 +611,7 @@ void main(){
           // o y de baixo para cima); a cada poucos pedidos o clipe inteiro vai junto para o detector (meta.det)
           try { const clip = this.segRect || { x: 0, y: 0, w: 1, h: 1 }, b = wnt.meta.box;
             const rect = b ? { x: clip.x + b[0] * clip.w, y: clip.y + (1 - b[3]) * clip.h, w: (b[2] - b[0]) * clip.w, h: (b[3] - b[1]) * clip.h } : this.segRect;
-            const rd = this.beginReadTex(src, wnt.W, wnt.H, rect); wnt.meta.rect = rect || { x: 0, y: 0, w: 1, h: 1 }; wnt.meta.clip = clip; wnt.meta.img = this.segGuarda(f, src, w, h);
+            const rd = this.beginReadTex(src, wnt.W, wnt.H, rect); wnt.meta.rect = rect || { x: 0, y: 0, w: 1, h: 1 }; wnt.meta.clip = clip; wnt.meta.img = this.segGuarda(f, src, w, h); if (wnt.meta.ts) wnt.meta.ts.le = (performance.timeOrigin + performance.now());
             if (wnt.meta.det) {   // o detector recebe o clipe já no tamanho dele (416 no lado maior), lido pela placa do quadro inteiro: reduzir
               // depois, no processo, apagava a pessoa pequena (nota 0,18 contra 0,74 no tos64)
               const cw = w * clip.w, ch = h * clip.h, k = 416 / Math.max(cw, ch), dW = Math.max(8, Math.round(cw * k)), dH = Math.max(8, Math.round(ch * k));
@@ -640,6 +640,7 @@ void main(){
       if (def.mask) {   // 12-36: a imagem sai junto com a máscara dela (o Resolume atrasa a imagem para casar com a IA); máscara parada há mais de 0,4 s → imagem ao vivo
         const mi = f._maskImg, novo = mi && mi.w === w && mi.h === h && mi.gen === (f._segRing && f._segRing.gen) && performance.now() - (f._maskImgT || 0) < 400;
         if (novo) fonte = mi.t;
+        if (f._maskTs) { f._maskTs.tela = (performance.timeOrigin + performance.now()); f._maskTs.novo = !!novo; if (this.segMedidas) this.segMedidas.push(f._maskTs); f._maskTs = null; }   // 12-38: a máscara entrou num quadro
         const r = f._maskRect || { x: 0, y: 0, w: 1, h: 1 };
         if (!('uMR' in (pr.ux = pr.ux || {}))) pr.ux.uMR = gl.getUniformLocation(pr.p, 'uMR');
         if (pr.ux.uMR) gl.uniform4f(pr.ux.uMR, r.x, r.y, r.w, r.h);

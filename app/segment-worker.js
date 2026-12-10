@@ -227,16 +227,16 @@ onmessage = async (ev) => {
   const msg = ev.data;
   if (msg.type === 'port') {   // porta para o processo nativo (onnxruntime-node + DirectML): as respostas dele vão direto para a janela
     nativePort = ev.ports[0];
-    nativePort.onmessage = (e2) => { const r = e2.data; if (!r) return; if (r.type === 'ready') { nativeOk = !!r.ok; postMessage({ type: 'native', ok: nativeOk, ep: r.ep, err: r.err }); return; } postMessage(r, r.mask ? [r.mask.buffer] : []); };
+    nativePort.onmessage = (e2) => { const r = e2.data; if (!r) return; if (r.type === 'ready') { nativeOk = !!r.ok; postMessage({ type: 'native', ok: nativeOk, ep: r.ep, err: r.err }); return; } if (r.ts) r.ts.wVolta = (performance.timeOrigin + performance.now()); postMessage(r, r.mask ? [r.mask.buffer] : []); };
     nativePort.postMessage({ type: 'hello' }); return;
   }
   if (msg.type === 'nativoSaiu') { nativePort = null; nativeOk = false; return; }   // o processo nativo morreu: até a porta nova chegar, tudo roda aqui
   if (msg.type === 'run' && msg.native && nativePort && nativeOk) {   // nativo: só os pixels RGBA, já no tamanho do modelo
-    const { bitmap, W, H } = msg; const tw0 = performance.now(); let rgba;
+    const { bitmap, W, H } = msg; const tw0 = performance.now(); let rgba; if (msg.ts) msg.ts.worker = (performance.timeOrigin + performance.now());
     if (msg.rgba) rgba = msg.rgba;   // já veio pronto da placa
     else { if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } c2d.drawImage(bitmap, 0, 0, W, H); bitmap.close(); rgba = c2d.getImageData(0, 0, W, H).data; }
     postMessage({ type: 'wt', ms: performance.now() - tw0 });
-    nativePort.postMessage({ type: 'run', id: msg.id, fx: msg.fx, rgba: new Uint8Array(rgba.buffer), W, H, kind: msg.kind, ratio: msg.ratio, params: msg.params, reset: msg.reset, det: msg.det ? new Uint8Array(msg.det.buffer) : undefined, dW: msg.dW, dH: msg.dH }); return;   // por cópia: a porta do Electron não transfere ArrayBuffer
+    nativePort.postMessage({ type: 'run', id: msg.id, fx: msg.fx, rgba: new Uint8Array(rgba.buffer), W, H, kind: msg.kind, ratio: msg.ratio, params: msg.params, reset: msg.reset, det: msg.det ? new Uint8Array(msg.det.buffer) : undefined, dW: msg.dW, dH: msg.dH, ts: msg.ts }); return;   // por cópia: a porta do Electron não transfere ArrayBuffer
   }
   if (msg.type === 'drop' && nativePort) nativePort.postMessage(msg);
   if (msg.type === 'hello') { let adapter = null; try { const a = GPU && await navigator.gpu.requestAdapter(); adapter = a ? (a.info ? a.info.vendor + '/' + a.info.architecture : 'sem info') : 'nenhum'; } catch (e) { adapter = 'erro ' + e.message; } postMessage({ type: 'ready', gpu: GPU, adapter }); return; }

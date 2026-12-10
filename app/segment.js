@@ -39,6 +39,7 @@ export class Segmenter {
         // o próximo quadro é pedido pelo tick (até dois pedidos em voo por efeito: o modelo do N+1 roda enquanto a limpeza do N acontece)
         // (antes havia um redisparo aqui; o modelo pode ter mudado desde que ligou, o tick já escolhe o certo)
       }
+      if (m.type === 'mask' && f && m.ts) { m.ts.janela = (performance.timeOrigin + performance.now()); f._maskTs = m.ts; }
       if (m.type === 'mask' && f) { const mt = this.metas && this.metas.get(m.id); if (mt) this.metas.delete(m.id); if (mt) { f._maskRect = mt.rect || null; f._maskImg = mt.img || null; f._maskImgT = performance.now(); } this.natFails = 0; this.tRound = (this.tRound || 0) + (performance.now() - f._segSent - (this.tRound || 0)) * 0.2; this.etapas = m.etapas; this.upload(f, m.mask, m.W, m.H); this.ms += (m.ms - this.ms) * 0.2; this.runs++; if (m.kind === 'precise' || !this.noPrecise) this.err = ''; }
     };
     this.worker.onerror = (e) => { this.err = 'Tirar o fundo (worker): ' + (e.message || e); for (const f of this.pending.values()) { f._segBusy = false; f._segInflight = 0; } this.pending.clear(); };
@@ -86,7 +87,7 @@ export class Segmenter {
     // nativo: o quadro reduzido é pedido à placa (leitura assíncrona) e vai ao processo quando ela terminar (pollReads);
     // WebGPU (reserva): bitmap para o worker
     if (this.native) {   // o motor lê o quadro na cadeia de efeitos (a entrada deste efeito), no próximo render; pollReads manda ao processo
-      f._segWant = { W, H, meta: { W, H, kind, q, reset, det, box }, fail: () => { f._segBusy = (f._segInflight || 0) > 0; } };
+      f._segWant = { W, H, meta: { W, H, kind, q, reset, det, box, ts: this.engine.segMedidas ? { pede: (performance.timeOrigin + performance.now()) } : undefined }, fail: () => { f._segBusy = (f._segInflight || 0) > 0; } };
       return true;
     }
     let bitmap; try { bitmap = await createImageBitmap(src, { resizeWidth: W, resizeHeight: H, resizeQuality: 'medium' }); } catch (e) { f._segBusy = false; return false; }
@@ -101,8 +102,8 @@ export class Segmenter {
     (this.metas || (this.metas = new Map())).set(id, { rect: m.rect, img: m.img });   // 12-36: onde o clipe está e a imagem que o modelo viu
     const rr = m.rect || { w: 1, h: 1 }, asp = (this.engine.canvas.width * rr.w) / (this.engine.canvas.height * rr.h);
     if (m.clip) f._clipAsp = (this.engine.canvas.width * m.clip.w) / (this.engine.canvas.height * m.clip.h);   // proporção do clipe na tela (para a caixa)
-    const det = m.detBuf || null;
-    this.worker.postMessage({ type: 'run', id, fx: f._segId, bitmap, rgba, W: m.W, H: m.H, kind: m.kind, q: m.q, ratio: this.rvm.ratio, reset: m.reset, native: this.native, det, dW: m.dW, dH: m.dH,
+    const det = m.detBuf || null; if (m.ts) m.ts.envia = (performance.timeOrigin + performance.now());   // 12-38: carimbos de tempo por etapa (só com engine.segMedidas, um vetor que a medição liga)
+    this.worker.postMessage({ type: 'run', id, fx: f._segId, bitmap, rgba, W: m.W, H: m.H, kind: m.kind, q: m.q, ratio: this.rvm.ratio, reset: m.reset, native: this.native, det, dW: m.dW, dH: m.dH, ts: m.ts,
       // alt/area: o pedaço do clipe que a máscara cobre (a caixa da pessoa): borda e pontinhos seguem medidos no clipe, como sem a caixa
       params: { alta: m.q >= 2, tsmooth: Math.min(0.98, Math.max(0, p.tsmooth ?? 0)), fill: p.fill >= 0.5, specks: Math.max(0, p.specks || 0), hard: p.hard >= 0.5, soft: Math.max(0, p.soft || 0), refine: Math.max(0, p.refine || 0), aspect: asp, alt: m.clip ? (rr.h || 1) / m.clip.h : 1, area: m.clip ? ((rr.w || 1) * (rr.h || 1)) / (m.clip.w * m.clip.h) : 1 } }, [...(rgba ? [rgba.buffer] : [bitmap]), ...(det ? [det.buffer] : [])]);
   }
@@ -114,6 +115,7 @@ export class Segmenter {
       const q = f._segReads || [];
       while (q.length) {
         const { rd, meta } = q[0]; let rgba = null;
+        if (meta.ts && !meta.ts.poll) meta.ts.poll = (performance.timeOrigin + performance.now());   // 12-38: primeira vez que a janela olhou a leitura
         if (meta.detRd && !meta.detBuf) {   // 12-37: o clipe inteiro para o detector, lido junto; espera os dois
           let b = null; try { b = this.engine.pollReadClipFrame(meta.detRd); } catch (e) { b = null; }
           if (b) { meta.detBuf = b; meta.detRd = null; }
@@ -121,7 +123,7 @@ export class Segmenter {
           else break;
         }
         try { rgba = this.engine.pollReadClipFrame(rd); } catch (e) { rgba = null; }
-        if (rgba) { q.shift(); this.tBitmap = (this.tBitmap || 0) + (performance.now() - rd.t0 - (this.tBitmap || 0)) * 0.2; this.send(f, meta, null, rgba); continue; }
+        if (rgba) { if (meta.ts) meta.ts.placa = (performance.timeOrigin + performance.now()); q.shift(); this.tBitmap = (this.tBitmap || 0) + (performance.now() - rd.t0 - (this.tBitmap || 0)) * 0.2; this.send(f, meta, null, rgba); continue; }
         if (performance.now() - rd.t0 > 1000) { q.shift(); this.engine.cancelReadClipFrame(rd); continue; }
         break;   // a placa ainda não acabou esta; as seguintes vêm depois dela
       }

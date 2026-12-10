@@ -43,7 +43,7 @@ let postW = null; const inflight = new Map();   // id do pedido → { T, kind } 
 let postBusy = false, postNext = null;
 function postSend(m) {
   if (postBusy) { if (postNext) { if (postNext.reset) m.reset = true; inflight.delete(postNext.id); send({ type: 'skip', id: postNext.id }); } postNext = m; return; }
-  postBusy = true; postWorker().postMessage(m, [m.prob.buffer]);
+  postBusy = true; const w0 = inflight.get(m.id); if (w0 && w0.ts) w0.ts.limpaIni = (performance.timeOrigin + performance.now()); postWorker().postMessage(m, [m.prob.buffer]);
 }
 function postWorker() {
   if (postW) return postW;
@@ -52,8 +52,8 @@ function postWorker() {
     postBusy = false; if (postNext) { const q = postNext; postNext = null; postSend(q); }
     const w = inflight.get(r.id); inflight.delete(r.id);
     if (!r.mask) { send({ type: 'skip', id: r.id }); return; }
-    const et = w ? { ...w.T, post: r.ms } : { post: r.ms };
-    send({ type: 'mask', id: r.id, mask: r.mask, W: r.W, H: r.H, ms: (w ? w.T.prep + w.T.modelo_espera : 0) + r.ms, kind: w ? w.kind : undefined, etapas: et });   // por cópia: a porta do Electron não transfere ArrayBuffer
+    const et = w ? { ...w.T, post: r.ms } : { post: r.ms }; const ts = w && w.ts; if (ts) ts.limpaFim = (performance.timeOrigin + performance.now());
+    send({ type: 'mask', id: r.id, mask: r.mask, W: r.W, H: r.H, ms: (w ? w.T.prep + w.T.modelo_espera : 0) + r.ms, kind: w ? w.kind : undefined, etapas: et, ts });   // por cópia: a porta do Electron não transfere ArrayBuffer
   });
   postW.on('error', (e) => { postBusy = false; send({ type: 'err', msg: 'Limpeza da máscara: ' + (e.message || e) }); });
   return postW;
@@ -82,7 +82,7 @@ async function run(msg) {
   const { id, fx, rgba, W, H, kind, ratio, params, reset } = msg;
   let e = st.get(fx); if (!e) { e = { rec: null }; st.set(fx, e); }
   if (reset) e.rec = null;
-  const key = modelKey(kind, W), M = MODELS[key], s = sess[key]; const T = { t0: performance.now() };
+  const key = modelKey(kind, W), M = MODELS[key], s = sess[key]; const T = { t0: performance.now() }; if (msg.ts) msg.ts.modeloIni = (performance.timeOrigin + performance.now());
   const src = tensor(rgba, W, H, M.k, M.b); T.prep = performance.now();
   let outP;
   if (kind === 'rvm') {
@@ -100,7 +100,8 @@ async function run(msg) {
       for (let i = 0; i < n; i++) prob[i] = probs ? data[n + i] : 1 / (1 + Math.exp(data[i] - data[n + i])); }
     else for (let i = 0; i < n; i++) prob[i] = Math.min(1, Math.max(0, data[i]));
   } else { const data = out[s.outputNames[0]].data; prob = new Float32Array(n); for (let i = 0; i < n; i++) prob[i] = Math.min(1, Math.max(0, data[i])); }
-  inflight.set(id, { T: { prep: T.prep - T.t0, modelo_espera: T.model - T.prep }, kind });
+  if (msg.ts) msg.ts.modeloFim = (performance.timeOrigin + performance.now());
+  inflight.set(id, { T: { prep: T.prep - T.t0, modelo_espera: T.model - T.prep }, kind, ts: msg.ts });
   postSend({ id, fx, prob, W, H, params, reset });
 }
 
@@ -157,6 +158,7 @@ async function handle(msg) {
   if (msg.type === 'hello') { send({ type: 'ready', ok: !!ort, ep, err: ortErr }); setTimeout(warm, 300); return; }
   if (msg.type === 'drop') { st.delete(msg.id); if (postW) postW.postMessage({ drop: msg.id }); return; }
   if (msg.type !== 'run' || !ort) return;
+  if (msg.ts && !msg.ts.nativo) msg.ts.nativo = (performance.timeOrigin + performance.now());
   const key = modelKey(msg.kind, msg.W);
   if (!MODELS[key]) { send({ type: 'skip', id: msg.id }); return; }
   if (busy) { if (queued) send({ type: 'skip', id: queued.id }); queued = msg; return; }   // o modelo está ocupado: este espera (só o mais novo)
