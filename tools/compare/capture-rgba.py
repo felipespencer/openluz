@@ -8,7 +8,8 @@ from PIL import Image
 
 GL_RGBA = 0x1908
 NOME = 'Arena - Screen 1'
-ABS = os.environ.get('ABS') == '1'   # 12-37: instantes absolutos (ms desde 1970), para comparar rajadas diferentes
+ABS = os.environ.get('ABS') == '1'
+TW, TH = (int(v) for v in os.environ.get('TAM', '192x108').split('x'))   # 12-39: TAM=384x216 para ver detalhe (padrão 192×108)   # 12-37: instantes absolutos (ms desde 1970), para comparar rajadas diferentes
 
 def rajada(segundos, nome=NOME):
     with SpoutGL.SpoutReceiver() as r:
@@ -24,7 +25,7 @@ def rajada(segundos, nome=NOME):
                 if t0 is None: t0 = time.time()
                 if time.time() - t0 > segundos: break
                 img = np.frombuffer(buf, np.uint8).reshape(r.getSenderHeight(), r.getSenderWidth(), 4)
-                quadros.append(np.asarray(Image.fromarray(np.ascontiguousarray(img)).resize((192, 108), Image.BILINEAR), dtype=np.uint8))
+                quadros.append(np.asarray(Image.fromarray(np.ascontiguousarray(img)).resize((TW, TH), Image.BILINEAR), dtype=np.uint8))
                 ts.append(round((time.time() if ABS else time.time() - t0) * 1000, 1))
             r.waitFrameSync(nome, 100)
         return np.stack(quadros), ts
