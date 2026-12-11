@@ -167,8 +167,10 @@ try {
     }
     if (CENAS.includes('re')) {
       await ev(`P.trigger(0, 0); return 1;`); await wait(500); await ev(`P.C.seekClip(${clipe(0, 0)}, 15); P.C.playClip(${clipe(0, 0)}, -1, 1); return 1;`); await wait(800);
-      const r = await grava(6000); const a = analisa(r.reg, fpsC / 30, { dir: -1 }); const ok = a.inval <= 1 && a.volta === 0 && a.pulo <= 2 && a.maxInt <= 50 && a.rep <= 3;
-      anota('de trás para frente 6 s', f, ok, txt(a)); await ev(`P.C.playClip(${clipe(0, 0)}, 1, 1); return 1;`);
+      const fase = [];   // diagnóstico (12-34): onde o relógio do reprodutor cai dentro do quadro (0 = na divisa) a cada desenho
+      const r = await grava(6000, async () => { for (let i = 0; i < 40; i++) { fase.push(await ev(`const p = ${clipe(0, 0)}.player; return p ? +(((p.time - p.ajuste) * p.fps) % 1).toFixed(2) : null;`)); await wait(97); } });
+      const a = analisa(r.reg, fpsC / 30, { dir: -1 }); const ok = a.inval <= 1 && a.volta === 0 && a.pulo <= 2 && a.maxInt <= 50 && a.rep <= 3;
+      anota('de trás para frente 6 s', f, ok, txt(a), fase[0] != null ? 'fase ' + fase.slice(0, 20).join(' ') : ''); await ev(`P.C.playClip(${clipe(0, 0)}, 1, 1); return 1;`);
     }
     if (CENAS.includes('vaievolta')) {
       await ev(`const c = ${clipe(0, 0)}; c.tr.mode = 'bounce'; P.trigger(0, 0); return 1;`); await wait(400); await ev(`P.C.seekClip(${clipe(0, 0)}, ${clipe(0, 0)}.dur - 1.5); return 1;`); await wait(100);

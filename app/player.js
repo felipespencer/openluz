@@ -126,6 +126,10 @@ export class FramePlayer {
     this.decoder.configure(this.config); this.decodedUpTo = -1; this.inflight.clear(); this.lastOutAt = performance.now();
   }
   indexAt(t) {   // amostra cujo tempo contém t
+    // relógio bem na divisa entre dois quadros (depois de um pulo para um segundo redondo, andando de quadro em quadro): o erro de
+    // arredondamento decidia ora um, ora o outro, e a ré do Lízu saía repetido-pulado-repetido (35 + 34 em 6 s; 12-34). Meio
+    // milissegundo a mais faz a divisa cair sempre no quadro que começa ali
+    t += 5e-4;
     const s = this.samples; let lo = 0, hi = s.length - 1;
     while (lo < hi) { const m = (lo + hi + 1) >> 1; if (s[m].t <= t) lo = m; else hi = m - 1; }
     return lo;
