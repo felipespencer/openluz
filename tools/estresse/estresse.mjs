@@ -140,7 +140,7 @@ try {
       const ok = a.inval <= 1 && a.volta === 0 && a.maxInt <= 50 && a.qpsMotor >= 29 && Math.abs(a.andou - a.esperado) <= Math.max(3, a.esperado * 0.01) && (fpsC <= qm ? a.rep <= 2 && a.pulo === 0 : a.pulo <= 2);
       anota('toca 12 s', f, ok, txt(a), `${k.w}×${k.h} ${fpsC} qps; abriu em ${p.ms} ms${p.aviso ? ' (' + p.aviso + ')' : ''}`);
     }
-    if (CENAS.includes('loop')) {
+    if (CENAS.includes('loop')) for (let volta = 0; volta < +(process.env.VOLTAS || 1); volta++) {   // VOLTAS=20: a emenda medida 20 vezes (12-34)
       await ev(`P.C.seekClip(${clipe(0, 0)}, ${clipe(0, 0)}.dur - 1.5); return 1;`); await wait(200);
       const r = await grava(3500); const v = r.reg.filter(x => x[1] >= 0);
       let i0 = -1; for (let i = 1; i < v.length; i++) if (v[i][1] < v[i - 1][1] - N / 2) { i0 = i; break; }
@@ -148,7 +148,8 @@ try {
       else { const ult = v[i0 - 1][1], pri = v[i0][1], tGap = v[i0][0] - v[i0 - 1][0]; const ilegiveis = r.reg.filter(x => x[0] > v[i0 - 1][0] && x[0] < v[i0][0]).length;
         let rep = 0; for (let i = Math.max(1, i0 - 5); i < Math.min(v.length, i0 + 6); i++) if (i !== i0 && v[i][1] === v[i - 1][1]) rep++;
         const perdidos = (N - 1 - ult) + pri; const ok = perdidos <= Math.ceil(fpsC / 30) + 1 && rep <= 1 && ilegiveis === 0 && tGap <= 50;
-        anota('emenda do loop', f, ok, `último antes ${ult} de ${N - 1}, primeiro depois ${pri}; ${perdidos} quadro(s) perdido(s), ${rep} repetido(s) em volta, ${ilegiveis} ilegível(is), ${Math.round(tGap)} ms na emenda`); }
+        const gem = await ev(`return ${clipe(0, 0)}._gemeoUlt || ''; `);
+        anota('emenda do loop', f, ok, (gem ? `[${gem}] ` : '') + `último antes ${ult} de ${N - 1}, primeiro depois ${pri}; ${perdidos} quadro(s) perdido(s), ${rep} repetido(s) em volta, ${ilegiveis} ilegível(is), ${Math.round(tGap)} ms na emenda`); }
     }
   }
 

@@ -17,6 +17,7 @@ import * as MP4Box from './vendor/mp4box.all.mjs';
 const CACHE = 45;        // quadros decodificados guardados (1,5 s a 30 fps); cada um é um quadro inteiro na placa
 const DATA_CACHE = 240;  // amostras comprimidas guardadas (8 s a 30 fps); o resto fica no disco
 const PREFETCH = 24;     // amostras lidas adiantado na direção em que toca
+const PONTE = 0.25;      // segundos que a volta do loop do Lízu tocando pelo <video> sai dos quadros já decodificados (12-34)
 const PLACA_MAX = 2;     // vídeos do Lízu decodificando na placa ao mesmo tempo (o resto vai no processador; 12-34)
 
 export class FramePlayer {
@@ -29,6 +30,7 @@ export class FramePlayer {
     this.data = new Map(); this.dataOrder = [];   // amostra → bytes comprimidos, só uma janela em volta do que toca
     this.inflight = new Set(); this.lastOutAt = 0; this.pendingAt = 0;   // o que já foi mandado decodificar e ainda não voltou
     this.live = false;   // true = o <video> escondido está mostrando (frente, 1x)
+    this.ponte = null;   // volta do loop tocando pelo <video>: os primeiros quadros saem do WebCodecs enquanto o <video> busca o começo (12-34)
     this.ajuste = 0;     // segundos de mídia entre a grade de quadros da composição e o instante real do desenho (app.js, 12-34)
   }
   // lê um trecho do arquivo: pelo processo principal (instalado) ou por Range na URL app://media
@@ -37,7 +39,26 @@ export class FramePlayer {
     const r = await fetch(this.url, { headers: { Range: 'bytes=' + off + '-' + (off + len - 1) } }); return r.arrayBuffer();
   }
   get currentTime() { return this.time; }
-  set currentTime(t) { this.time = Math.max(0, Math.min(this.duration, t)); this.ended = false; if (this.live && this.audio) { try { this.audio.currentTime = this.time; } catch { } } else this.want(); }   // tocando pelo <video>, o pulo vai para ele
+  set currentTime(t) {
+    t = Math.max(0, Math.min(this.duration, t)); const volta = this.live && this.allIntra && t < this.time - 0.5 && this.cache.has(this.indexAt(t));
+    this.time = t; this.ended = false;
+    if (this.live && this.audio) {   // tocando pelo <video>, o pulo vai para ele
+      // volta do loop: o <video> leva alguns quadros para buscar o começo e perdia 2 a 12 deles (12-34). Ele busca um pouco à
+      // frente (PONTE s) e espera parado; até o relógio chegar lá, a imagem sai dos quadros do começo já decodificados (preparaVolta)
+      if (volta) { const alvo = Math.min(this.duration, t + PONTE); try { this.audio.pause(); this.audio.currentTime = alvo; } catch { } this.ponte = { at: performance.now(), alvo }; this.show(); }
+      else { try { this.audio.currentTime = this.time; } catch { } }
+    } else this.want();
+  }
+  // perto do fim de um loop tocando pelo <video>: decodifica os primeiros quadros de onde ele vai voltar (só arquivo todo intra)
+  async preparaVolta(t0) {
+    if (!this.allIntra || !this.ready || this.preparando || this.decoder.state !== 'configured') return;
+    const a = this.indexAt(t0), b = Math.min(this.samples.length - 1, this.indexAt(t0 + PONTE + 0.15)), list = [];
+    for (let i = a; i <= b; i++) if (!this.cache.has(i) && !this.inflight.has(i)) list.push(i);
+    if (!list.length) return;
+    this.preparando = true;
+    try { await this.ensure(a, b); if (this.ready && this.decoder.state === 'configured') { for (const i of list) this.feed(this.samples[i]); this.decoder.flush().catch(() => { }); } }
+    catch { } finally { this.preparando = false; }
+  }
   play() { this.paused = false; this.ended = false; this.want(); return Promise.resolve(); }
   pause() { this.paused = true; if (this.audio) this.audio.pause(); }
 
@@ -202,6 +223,15 @@ export class FramePlayer {
   advance(dt, reverse) {
     this.reverse = reverse;
     const a = this.audio;
+    if (this.ponte) {
+      // o relógio chegou onde o <video> espera parado e ele já tem o quadro: solta o <video> (ou passou 1,5 s, ou alguém parou/inverteu)
+      this.time = Math.min(this.duration, this.time + dt * this.playbackRate);
+      const pronto = a && !a.seeking && a.readyState >= 2, chegou = pronto && this.time >= this.ponte.alvo - 0.5 / (this.fps || 30);
+      if (chegou || this.paused || reverse || !a || performance.now() - this.ponte.at > 1500) {
+        this.ponte = null;
+        if (a && !this.paused && !reverse) { if (!chegou) { try { a.currentTime = this.time; } catch { } } a.play().catch(() => { }); }
+      } else { this.want(); return; }
+    }
     const live = !!a && a.readyState >= 2 && !this.paused && !reverse && Math.abs(this.playbackRate - 1) < 0.02;
     if (live) {
       // o <video> toca sozinho e dita o tempo; o WebCodecs descansa

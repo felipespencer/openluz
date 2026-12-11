@@ -303,11 +303,11 @@ export function cloneClip(c) {
   if (c.kind === 'lasermirror') { n.el = document.createElement('canvas'); n.el.width = n.el.height = 1080; }
   if (c.kind === 'model3d') { n.params = { ...c.params }; n.m3 = null; n.el = document.createElement('canvas'); n.el.width = M3.W; n.el.height = M3.H; M3.carregar(c.path).then(l => M3.montar(n, l)).catch(() => { }); }   // cada casa tem a sua cena
   if (c.kind === 'camera') { n.deviceId = c.deviceId; n.camLabel = c.camLabel; n.cam = c.cam ? JSON.parse(JSON.stringify(c.cam)) : null; n.camDef = c.camDef; if (n.el) n.el.addEventListener('resize', () => camLe(n)); n.espelho = !!c.espelho; n.corte = c.corte ? { ...c.corte } : null; n.face = c.face ? faceSerial(c.face) : faceDefaults(); n._crop = n._cropPx = n._fx = n._faces = n._seguido = n._faceRd = null; n._faceBusy = false; }   // a cópia segue o rosto sozinha
-  n.ap = { ...c.ap }; n.panim = JSON.parse(JSON.stringify(c.panim || {})); n.afx = (c.afx || []).map(f => ({ ...f, params: { ...f.params } })); n.srcNode = n.gainNode = n.panNode = null; n.afxNodes = []; n.elG = n.somMix = n.som = null; n._re = n._reSet = null; n._subiu = false;   // a cópia tem som e ré próprios
+  n.ap = { ...c.ap }; n.panim = JSON.parse(JSON.stringify(c.panim || {})); n.afx = (c.afx || []).map(f => ({ ...f, params: { ...f.params } })); n.srcNode = n.gainNode = n.panNode = null; n.afxNodes = []; n.elG = n.somMix = n.som = null; n._re = n._reSet = null; n._subiu = false; n._gemeo = n._gemeoAtivo = null;   // a cópia tem som e ré próprios
   return n;
 }
 // guarda onde parou: "Continue" (ao voltar) retoma daí
-export function stopClip(c) { if (c && c.kind === 'video') { const v = mediaOf(c); if (v) c.tr.last = v.currentTime; if (c.player) c.player.pause(); if (c.el) c.el.pause(); if (audioEngine && c.som) audioEngine.somPara(c, true); } }
+export function stopClip(c) { if (c && c.kind === 'video') { soltaGemeo(c); const v = mediaOf(c); if (v) c.tr.last = v.currentTime; if (c.player) c.player.pause(); if (c.el) c.el.pause(); if (audioEngine && c.som) audioEngine.somPara(c, true); } }
 // at: segundo de onde começar (o "ao voltar" Continue/Relative); sem ele, começa da entrada (ou da saída, tocando para trás)
 export function startClip(c, speedMul = 1, at = null) {
   if (c && c.kind === 'video' && mediaOf(c)) {
@@ -355,8 +355,27 @@ function anda(c, dt, speedMul) {
   if ((t.out || c.dur) - t.in <= 0.002) { c.frozenByRange = true; if (!el.paused) el.pause(); if (Math.abs(el.currentTime - inP) > 0.02) seekClip(c, inP); return false; }
   // IN e OUT abriram de novo: se o clipe estava tocando, ele volta a andar sozinho
   if (c.frozenByRange) { c.frozenByRange = false; if (t.playing && t.dir > 0 && el.paused) el.play().catch(() => { }); }
-  // loop do clipe inteiro para a frente: o próprio <video> dá a volta (o pulo em outP − 0,02 cortava o último quadro; 12-34)
-  const nativo = !c.player && t.playing && t.mode === 'loop' && t.dir > 0 && t.sync !== 'bpm' && inP <= 0.001 && (t.out || c.dur) >= c.dur - 0.001;
+  // volta do loop do <video> comum: a busca do começo perdia 2 a 5 quadros (60 qps, 4K pesado; 12-34). No último 1,5 s um segundo
+  // <video> (o gêmeo) abre parado na entrada; na volta ele toca e é ele que o motor mostra, enquanto o <video> do clipe busca
+  // GEMEO s adiante e espera parado; quando o gêmeo chega lá, o do clipe segue e o gêmeo é fechado
+  const comGemeo = !c.player && t.playing && t.mode === 'loop' && t.dir > 0 && t.sync !== 'bpm' && !window.__semGemeo;
+  if (c._gemeo && c._gemeo.fase === 'ponte') {
+    const g = c._gemeo.g, chegou = !el.seeking && el.readyState >= 2 && g.currentTime >= el.currentTime - 0.008;
+    if (!comGemeo || chegou || performance.now() - c._gemeo.at > 1500) {
+      if (!chegou) { try { el.currentTime = Math.min(outP, g.currentTime); } catch { } }
+      if (t.playing) el.play().catch(() => { });
+      soltaGemeo(c);
+    }
+    return false;
+  }
+  if (comGemeo && !c._gemeo && outP - el.currentTime < 1.5 && outP - inP > 2 && c.url) {
+    const g = document.createElement('video'); g.muted = true; g.playsInline = true; g.preload = 'auto'; g.src = c.url;
+    g.addEventListener('loadedmetadata', () => { try { g.currentTime = inP; } catch { } }, { once: true });
+    c._gemeo = { g, fase: 'pronto', inP };
+  } else if (c._gemeo && (!comGemeo || outP - el.currentTime > 2)) soltaGemeo(c);
+  // loop do clipe inteiro para a frente: o próprio <video> dá a volta (o pulo em outP − 0,02 cortava o último quadro; 12-34);
+  // com o gêmeo, quem dá a volta é ele
+  const nativo = !c.player && !comGemeo && t.playing && t.mode === 'loop' && t.dir > 0 && t.sync !== 'bpm' && inP <= 0.001 && (t.out || c.dur) >= c.dur - 0.001;
   if (el.loop !== nativo) el.loop = nativo;
   if (!t.playing) return false;
   if (t.sync === 'bpm' && clock && t.dir > 0) {
@@ -373,6 +392,8 @@ function anda(c, dt, speedMul) {
     return false;
   }
   let pos = el.currentTime, ended = false;
+  // Lízu em loop pelo <video>: no último 0,7 s os primeiros quadros já ficam decodificados para a volta (player.js, ponte; 12-34)
+  if (c.player && t.dir > 0 && t.mode === 'loop' && c.player.live && pos > outP - 0.7) c.player.preparaVolta(inP);
   if (t.dir < 0 && c.player) { pos -= dt * c.speed * speedMul; try { el.currentTime = Math.max(inP, pos); } catch { } }
   else if (t.dir < 0) {
     // ré no <video>: um pulo por quadro cancelava o anterior antes de ele aparecer, e o pulo novo saía logo antes do desenho, com o
@@ -396,7 +417,15 @@ function anda(c, dt, speedMul) {
   } else c._fimP = null;
   if (travouNoFim && nativo) { seekClip(c, inP); return false; }
   const fimP = Math.min(outP, c._fimReal || Infinity);
-  if (t.dir > 0 && (!nativo || travouNoFim) && (pos >= outP - 0.02 || el.ended || travouNoFim)) {
+  // com o gêmeo o fim é o "ended" de verdade (o último quadro fica na tela até lá)
+  const noFim = comGemeo && c._gemeo ? (pos >= outP - 0.004 || el.ended) : (pos >= outP - 0.02 || el.ended);
+  if (t.dir > 0 && (!nativo || travouNoFim) && (noFim || travouNoFim)) {
+    const G = c._gemeo, g = G && G.g;
+    if (t.mode === 'loop' && comGemeo && g && G.fase === 'pronto' && G.inP === inP && g.readyState >= 2 && !g.seeking && Math.abs(g.currentTime - inP) < 0.02) {
+      g.playbackRate = el.playbackRate; g.play().catch(() => { }); c._gemeoAtivo = g; G.fase = 'ponte'; G.at = performance.now();
+      el.pause(); seekClip(c, inP + GEMEO); c._gemeoUlt = 'usado'; return false;
+    }
+    if (t.mode === 'loop' && comGemeo) c._gemeoUlt = !g ? 'sem gêmeo' : `não pronto (fase ${G.fase}, rs ${g.readyState}, buscando ${g.seeking}, em ${g.currentTime.toFixed(3)} / ${inP})`;   // o teste lê (12-34)
     if (t.mode === 'loop') seekClip(c, inP);
     else if (t.mode === 'bounce') { t.dir = -1; el.pause(); seekClip(c, fimP - 0.02); }
     else if (t.mode === 'random') seekClip(c, inP + Math.random() * (fimP - inP) * 0.9);
@@ -410,6 +439,8 @@ function anda(c, dt, speedMul) {
   }
   return ended;
 }
+const GEMEO = 0.3;   // segundos que o gêmeo mostra depois da volta do loop
+function soltaGemeo(c) { const G = c._gemeo; if (!G) return; c._gemeo = null; c._gemeoAtivo = null; try { G.g.pause(); G.g.removeAttribute('src'); G.g.load(); } catch { } }
 export function releaseClip(c) { if (!c) return; stopClip(c); if (c.kind === 'camera' && c.stream) { /* o stream é compartilhado pelas cópias; fica aberto */ } }
 // o que vai para o arquivo da composição
 export function serializeClip(c) {

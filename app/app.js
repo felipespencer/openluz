@@ -2338,7 +2338,7 @@ function frame() {
   // reprodutor próprio (ré, velocidade, Lízu fora do <video>): o quadro mostrado é o do instante da grade, não o do desenho
   { const jit = Math.max(0, Math.min(per, now - loop.lastDraw));
     for (const L of state.layers) { const c = liveClip(L), p = c && c.player; if (!p || !('ajuste' in p)) continue;
-      const anda = p.live || !c.tr.playing ? 0 : c.tr.dir < 0 ? -c.speed * layerSpeed(L) : p.playbackRate;
+      const anda = (p.live && !p.ponte) || !c.tr.playing ? 0 : c.tr.dir < 0 ? -c.speed * layerSpeed(L) : p.playbackRate;
       const a = jit * anda; if (a !== p.ajuste) { p.ajuste = a; p.show(); } } }
   loop.total = (loop.total || 0) + 1;
   if (now - (loop.fpsAt || 0) >= 1) { if (!$('fpsBox').hidden) $('fpsBox').textContent = loop.frames + ' fps · ' + state.layers.filter(L => L.on >= 0).length + ' no ar · ' + COLS + ' colunas'; loop.qps = loop.frames; loop.frames = 0; loop.fpsAt = now; qpsMedido(); }

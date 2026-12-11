@@ -136,7 +136,7 @@ export class AudioEngine {
     if (!quer) { if (c.som) this.somPara(c); return; }
     const buf = this.somBuffer(c); if (!buf) return;
     const ac = this.ctx, agora = ac.currentTime, rate = Math.max(0.0625, Math.min(16, base)), L = hi - lo;
-    const posV = m.currentTime;
+    const posV = c._gemeoAtivo ? c._gemeoAtivo.currentTime : m.currentTime;   // na volta do loop quem anda é o gêmeo (clips.js)
     const wrap = (x) => lo + (((x - lo) % L) + L) % L;
     if (!c.som) {
       if (performance.now() - (c.startedAt || 0) * 1000 < 300 || el.seeking) return;   // espera o começo assentar

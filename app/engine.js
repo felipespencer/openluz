@@ -229,10 +229,11 @@ export class Engine {
     if (clip.alfaEmpilhado && clip.player) return this.texAlfa(clip, e);
     if (clip.player) {   // reprodutor próprio: tocando a 1x é o <video> escondido; parado, esfregando ou na ré é o quadro do WebCodecs
       const p = clip.player;
-      if (p.live && p.audio && p.audio.readyState >= 2) { try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, p.audio); e.rev = -1; } catch { } }
+      if (p.live && !p.ponte && p.audio && p.audio.readyState >= 2) { try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, p.audio); e.rev = -1; } catch { } }
       else if (p.frame && e.rev !== p.frameId) { try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, p.frame); e.rev = p.frameId; } catch { } }
     } else if (clip.kind === 'video' || clip.kind === 'camera' || clip.kind === 'capture') {
-      if (el.readyState >= 2) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el); clip._subiu = true; }   // _subiu: a ré (clips.js) espera o quadro do pulo subir antes do próximo pulo
+      const fonte = clip._gemeoAtivo || el;   // volta do loop: o gêmeo mostra o começo enquanto o <video> busca (clips.js, 12-34)
+      if (fonte.readyState >= 2) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, fonte); clip._subiu = true; }   // _subiu: a ré (clips.js) espera o quadro do pulo subir antes do próximo pulo
     } else if (clip.kind === 'text' || clip.kind === 'lasermirror' || clip.kind === 'model3d') {
       if (e.rev !== clip.rev) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el); e.rev = clip.rev; }
     } else if (!e.done && el.complete && el.naturalWidth) {
@@ -246,7 +247,7 @@ export class Engine {
   texAlfa(clip, e) {
     const gl = this.gl, p = clip.player;
     if (!e.raw) e.raw = this.newTex(); else { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, e.raw); }
-    const live = p.live && p.audio && p.audio.readyState >= 2, src = live ? p.audio : p.frame, chave = live ? 'a' + p.audio.currentTime : p.frameId;
+    const live = p.live && !p.ponte && p.audio && p.audio.readyState >= 2, src = live ? p.audio : p.frame, chave = live ? 'a' + p.audio.currentTime : p.frameId;
     if (src && chave !== e.chave) {
       let ok = true; try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); } catch { ok = false; }
       if (ok) {
