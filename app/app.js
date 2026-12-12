@@ -24,6 +24,7 @@ import { EditorTexto } from './text-editor.js';
 import { Automape } from './automape.js';
 import { WebcamOut } from './webcam.js';
 import { tickFace, marcaNaPrevia, desenharMarca, nativoSaiu as rostoSaiu } from './face.js';
+import { tickAdesivos } from './adesivos.js';
 import { initSplitters } from './splitters.js';
 import { paintScan } from './laser-model.js';
 import { ligaConector } from './mcp.js';
@@ -2345,6 +2346,7 @@ function frame() {
   { const s = previewCell(), tn = now; for (const L of state.layers) C.tickText(liveClip(L), tn); if (s && s.clip) C.tickText(s.clip, tn); }
   { const s = previewCell(); for (const L of state.layers) C.tick3d(liveClip(L), now); if (s && s.clip) C.tick3d(s.clip, now); }
   if (!ALGODAO) { const s = previewCell(), vis = new Set(state.layers.map(L => liveClip(L)).filter(Boolean)); if (s && s.clip) vis.add(s.clip); for (const c of vis) tickFace(c, now, engine, state.bpm, engine.W / engine.H); }   // Seguir rosto: pede quadros ao detector e anda o recorte   // modelo 3D: a cena anda e é desenhada uma vez por quadro   // Text Animator: valores animados chegando a cada pedaço com atraso
+  if (!ALGODAO) tickAdesivos(engine);   // Adesivos (21-02): pede quadros ao detector e monta os PNGs nos pontos
   // espelho do laser: o desenho do LaserCube vai para a projeção
   { const s = previewCell(); for (const L of state.layers) { const c = liveClip(L); for (const m of [c, s && s.clip]) if (m && m.kind === 'lasermirror' && m.paintedAt !== now) { m.paintedAt = now; paintScan(m.el.getContext('2d'), 1080, 1080, laser.scanNow(now), false); m.rev++; } } }
   engine.selLayerId = (state.layers[state.selLayer] || {}).id ?? null; engine.selGroupId = state.selGroup ?? null;   // fontes de slice "Camada selecionada" e "Grupo selecionado"

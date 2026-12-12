@@ -19,6 +19,7 @@ import { PRESETS, versaoDoPreset } from './text-presets.js';
 import { ehCartaz, textoDe, FUNDOS } from './cartaz.js';
 import { BUILTIN_NAMES, putLutText } from './lut.js';
 import { PARAMS_FACE, faceDefaults, stats as faceStats } from './face.js';
+import { LUGARES, NOME_LUGAR, EXEMPLOS, doExemplo, novoAdesivo, urlDe, imagemDe, stats as adStats } from './adesivos.js';
 
 const $ = (id) => document.getElementById(id);
 const fmtT = (s) => { s = Math.max(0, s || 0); return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); };
@@ -234,6 +235,73 @@ export class Panels {
     }));
     if (f._lutErr) P.appendChild(el('div', 'pnote', 'Não deu para usar o arquivo: ' + f._lutErr));
   }
+  // efeito Adesivos (21-02, maquete adesivos-camera-mockup.html): lista arrastável dos PNGs (o de cima fica na frente),
+  // Exemplos e + PNG, e os controles do selecionado. f._adSel: o selecionado (não é guardado).
+  adesivosRow(P, f, def) {
+    const lista = f.adesivos || (f.adesivos = []);
+    if (!lista.some(a => a.id === f._adSel)) f._adSel = lista[0] ? lista[0].id : null;
+    const H = (t) => def.name + ' · ' + t;
+    const cab = el('div', 'adcab'); cab.appendChild(el('span', 'adtit', 'Adesivos'));
+    const bEx = el('button', 'mini', 'Exemplos ▾'); bEx.type = 'button'; bEx.dataset.help = H('Exemplos|Adesivos prontos do OpenLuz. Cada um já vem preso num lugar; dá para trocar depois.');
+    const bPng = el('button', 'mini', '+ PNG'); bPng.type = 'button'; bPng.dataset.help = H('+ PNG|Põe um PNG (ou WebP, GIF parado) do disco. O fundo transparente do arquivo fica transparente na imagem.');
+    cab.append(bEx, bPng); P.appendChild(cab);
+    const poe = (a) => { lista.unshift(a); f._adSel = a.id; this.render(); };
+    bEx.onclick = (e) => {
+      e.stopPropagation(); document.querySelectorAll('.admenu').forEach(m => m.remove());
+      const m = el('div', 'admenu'), r = bEx.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = (r.bottom + 2) + 'px';
+      for (const x of EXEMPLOS) { const b = el('button', ''); b.type = 'button'; b.dataset.ex = x.arq; const im = el('img'); im.src = urlDe('exemplo:' + x.arq); im.alt = ''; b.append(im, el('span', '', x.nome), el('small', '', NOME_LUGAR[x.preso])); b.onclick = () => { m.remove(); poe(doExemplo(x)); }; m.appendChild(b); }
+      document.body.appendChild(m);
+      const fora = (ev) => { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener('pointerdown', fora, true); } }; document.addEventListener('pointerdown', fora, true);
+    };
+    bPng.onclick = () => {
+      const inp = el('input'); inp.type = 'file'; inp.accept = 'image/png,image/webp,image/gif'; inp.style.display = 'none'; document.body.appendChild(inp);
+      inp.onchange = () => {
+        const file = inp.files && inp.files[0]; inp.remove(); if (!file) return;
+        const caminho = window.projDesktop && window.projDesktop.pathOf ? window.projDesktop.pathOf(file) : '';
+        if (!caminho) { this.ctx.toast && this.ctx.toast('Não deu para achar o arquivo no disco.'); return; }
+        poe(novoAdesivo({ nome: file.name.replace(/\.[^.]+$/, ''), arq: caminho, preso: 'cara' }));
+      };
+      inp.click();
+    };
+    const ul = el('ul', 'adlista'); P.appendChild(ul);
+    if (!lista.length) ul.appendChild(el('li', 'advazio', 'Nenhum adesivo. Use Exemplos ou + PNG.'));
+    for (const a of lista) {
+      const li = el('li', a.id === f._adSel ? 'sel' : ''); li.dataset.id = a.id;
+      const r = imagemDe(a.arq); if (r.ok === false) { li.classList.add('falta'); li.title = 'Arquivo não encontrado: ' + a.arq; }
+      const im = el('img'); im.src = urlDe(a.arq); im.alt = '';
+      li.append(el('span', 'pega', '⋮⋮'), im, el('span', 'nome', a.nome), el('span', 'preso', NOME_LUGAR[a.preso] || a.preso), el('span', 'olho' + (a.visivel === false ? ' off' : ''), '👁'), el('span', 'tira', '✕'));
+      li.querySelector('.pega').title = 'Arraste para mudar a ordem: o de cima fica na frente'; li.querySelector('.olho').title = 'Mostrar / esconder'; li.querySelector('.tira').title = 'Tirar';
+      ul.appendChild(li);
+    }
+    P.appendChild(el('div', 'adnota', 'Arraste pela ⋮⋮ para mudar a ordem: o de cima fica na frente.'));
+    let arr = null;
+    const alvo = (y) => { const lis = [...ul.querySelectorAll('li[data-id]')]; for (let i = 0; i < lis.length; i++) { const r = lis[i].getBoundingClientRect(); if (y < r.top + r.height / 2) return i; } return lis.length; };
+    ul.onpointerdown = (e) => {
+      const li = e.target.closest('li[data-id]'); if (!li) return; const id = li.dataset.id, a = lista.find(x => x.id === id);
+      if (e.target.classList.contains('olho')) { a.visivel = a.visivel === false; this.render(); return; }
+      if (e.target.classList.contains('tira')) { lista.splice(lista.indexOf(a), 1); this.render(); return; }
+      if (e.target.classList.contains('pega')) { arr = id; ul.setPointerCapture(e.pointerId); li.classList.add('arrastando'); e.preventDefault(); return; }
+      f._adSel = id; this.render();
+    };
+    ul.onpointermove = (e) => { if (!arr) return; const k = alvo(e.clientY), lis = [...ul.querySelectorAll('li[data-id]')]; lis.forEach((li, i) => { li.classList.toggle('acima', i === k); li.classList.toggle('abaixo', k === lis.length && i === lis.length - 1); }); };
+    ul.onpointerup = (e) => {
+      if (!arr) return; let k = alvo(e.clientY); const de = lista.findIndex(x => x.id === arr); arr = null;
+      const [a] = lista.splice(de, 1); if (k > de) k--; lista.splice(k, 0, a); f._adSel = a.id; this.render();
+    };
+    const a = lista.find(x => x.id === f._adSel); if (!a) return;
+    const seg = this.pseg('Preso em', H('Preso em|Onde o adesivo fica preso. Olho e mão esquerdo/direito: veja o controle Esquerdo/direito abaixo.'), LUGARES, a.preso, v => { a.preso = v; });
+    seg.querySelector('.seg').classList.add('quebra'); P.appendChild(seg);
+    const num = (rot, ajuda, k, o, ler = v => v, gravar = v => v) => P.appendChild(this.pnum(rot, H(rot + '|' + ajuda), ler(a[k] ?? o.reset), { dec: 2, bar: true, ...o }, v => { a[k] = gravar(v); }));
+    num('Tamanho', 'Tamanho do adesivo, em relação ao lugar onde está preso (1 = do tamanho da cara, dos olhos, da mão…).', 'tam', { min: 0.2, max: 4, step: 0.01, unit: '×', reset: 1 });
+    num('Para o lado', 'Desloca o adesivo para o lado, em larguras do lugar onde está preso.', 'dx', { min: -1.5, max: 1.5, step: 0.01, reset: 0 });
+    num('Para cima', 'Sobe ou desce o adesivo, em larguras do lugar onde está preso.', 'dy', { min: -1.5, max: 1.5, step: 0.01, reset: 0 });
+    num('Giro', 'Gira o adesivo, além do giro da cabeça ou da mão.', 'giro', { min: -180, max: 180, step: 1, dec: 0, unit: '°', reset: 0 });
+    num('Opacidade', 'Quanto o adesivo aparece.', 'opa', { min: 0, max: 100, step: 1, dec: 0, unit: ' %', reset: 100 }, v => Math.round((v ?? 1) * 100), v => v / 100);
+    P.appendChild(this.pseg('Gira junto', H('Gira junto|Sim: o adesivo inclina com a cabeça ou a mão. Não: fica sempre em pé.'), [[1, 'Sim'], [0, 'Não, fica em pé']], a.gira === 0 || a.gira === '0' ? 0 : 1, v => { a.gira = v; }));
+    const sp = this.pseg('Se perder o ponto', H('Se perder o ponto|Quando o rosto ou a mão sai da imagem: o adesivo some devagar, some na hora, ou fica parado onde estava.'), [[0, 'Some devagar'], [1, 'Some na hora'], [2, 'Fica parado']], a.perde | 0, v => { a.perde = v; });
+    sp.querySelector('.seg').classList.add('quebra'); P.appendChild(sp);
+    const inf = f._adInfo; P.appendChild(el('div', 'adnota', adStats.err ? 'Detector: ' + adStats.err : inf ? 'Achados agora: ' + inf.rostos + (inf.rostos === 1 ? ' rosto' : ' rostos') + ' · ' + inf.maos + (inf.maos === 1 ? ' mão' : ' mãos') + (adStats.ms ? ' · ' + adStats.ms.toFixed(0) + ' ms' : '') : 'Procurando rosto e mãos…'));
+  }
   // cadeia de efeitos: cabeçalho por efeito (nome, desvio, ✕) e os parâmetros; zona para soltar
   fxRows(P, owner, label) {
     const list = owner.fx || (owner.fx = []);
@@ -250,6 +318,7 @@ export class Panels {
       P.appendChild(this.pnum('Opacidade', def.name + ' · Opacidade|Quanto do efeito entra: 0 % é a imagem sem o efeito.', Math.round((f.opacity ?? 1) * 100), { min: 0, max: 100, step: 1, unit: ' %', bar: true, reset: 100 }, v => { f.opacity = v / 100; }));
       if (def.presets) P.appendChild(this.pselect('Preset', def.name + ' · Preset|Conjuntos de valores prontos, os mesmos do Resolume. Escolher um troca todos os controles abaixo.', [['', '—'], ...def.presets.map(x => [x.name, x.name])], f.preset || '', v => { const pr = def.presets.find(x => x.name === v); if (pr) { for (const p of def.params) f.params[p.key] = pr.params[p.key] ?? p.def; } f.preset = v; this.render(); }));
       if (def.lut) this.lutRow(P, f, def);
+      if (def.adesivos) this.adesivosRow(P, f, def);
       for (const p of def.params) { this.paramRows(P, f, p, def.name + ' · ' + p.label + '|' + def.desc); if (def.id === 'chromakey' && p.key === 'keyhue') P.appendChild(this.gotaRow('a matiz da chave', v => { f.params.keyhue = matizHex(v); this.render(); }, () => { const b = f.bypass; f.bypass = true; return () => { f.bypass = b; }; })); }
     });
     const dz = el('div', 'dropzone', list.length ? 'Solte outro efeito aqui' : 'Solte um efeito aqui'); dz.dataset.help = 'Soltar efeito|Arraste do painel Efeitos.';

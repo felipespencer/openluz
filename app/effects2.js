@@ -223,6 +223,12 @@ export const MORE = [
       if (invert > 0.5) m = 1.0 - m;
       if (mode > 0.5) return vec4(vec3(m), 1.0);
       return c * m; }` },
+  // Adesivos (plano 21-02, pedido do Felipe em 2026-12-11; maquete adesivos-camera-mockup.html): PNGs presos na cara, nos olhos,
+  // na boca, no nariz ou nas mãos de quem aparece na imagem. A lista fica em f.adesivos (adesivos.js); os pontos vêm do processo
+  // do rosto (YuNet + mãos do MediaPipe em ONNX), e o motor desenha os PNGs numa camada (uAds) que entra por cima da imagem.
+  { id: 'adesivos', name: 'Adesivos', desc: 'Põe PNGs presos na cara, nos olhos, na boca, no nariz ou nas mãos de quem aparece na imagem (câmera, vídeo, celular), acompanhando o movimento, como filtro de Instagram. Acha rosto e mãos aqui no PC, sem internet, e não guarda nada. Vários ao mesmo tempo: o de cima da lista fica na frente.', adesivos: true,
+    params: [LIST('lado', 'Esquerdo/direito', ['Da pessoa', 'Como na imagem'], ['Person', 'Image']), { key: 'marca', label: 'Mostrar os pontos achados', def: 0, min: 0, max: 1, step: 1, unit: '', bool: true }],
+    glsl: `vec4 fx(vec2 uv){ vec4 b = tex(uv); vec4 s = texture(uAds, uv); return s + b * (1.0 - s.a); }` },
   { id: 'addsubtract', name: 'Add Subtract', desc: 'Soma ou tira um tanto de cada canal de cor.', params: [P('r', 'Vermelho', 0, -1, 1), P('g', 'Verde', 0, -1, 1), P('b', 'Azul', 0, -1, 1)],
     glsl: `vec4 fx(vec2 uv){ vec4 c = tex(uv); return pre(un(c) + vec3(r, g, b), c.a); }` },
   { id: 'automask', name: 'Auto Mask', desc: 'O brilho da própria imagem vira a transparência dela.', params: [P('invert', 'Inverter', 0, 0, 1, 1), P('gain', 'Ganho', 1, 0.2, 4, 0.05)],

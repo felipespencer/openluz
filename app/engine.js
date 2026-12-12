@@ -320,8 +320,8 @@ export class Engine {
     if (!pr) {
       // Opacidade do efeito (como no Resolume, todo efeito tem): mistura o resultado com o que entrou
       // efeito com { ring: true } (Delay RGB): recebe três quadros mais antigos da própria entrada, um por canal
-      const fs = FX_HEAD + 'uniform float uFxOp;\n' + (def.ring ? 'uniform sampler2D uDelR; uniform sampler2D uDelG; uniform sampler2D uDelB;\n' : '') + (def.stage ? 'uniform sampler2D uMid;\n' : '') + (def.strokes ? 'uniform sampler2D uFld; uniform vec2 uFldRes; uniform sampler2D uStk;\n' : '') + (def.mesh ? 'uniform sampler2D uMesh;\n' : '') + (def.hist ? 'uniform highp sampler2DArray uHist; uniform float uHistI; uniform float uHistN; uniform float uHistL;\n' : '') + (def.lut ? 'uniform highp sampler3D uLut; uniform float uLutN;\n' : '') + def.params.map(uDecl).join('\n') + '\n' + EFFECT_HELPERS + def.glsl + '\nvoid main(){ vec4 r = fx(v); o = uFxOp >= 1.0 ? r : mix(texture(uTex, v), r, uFxOp); }';
-      pr = this.program(VS_QUAD, fs, ['uTex', 'uPrev', 'uMid', 'uFld', 'uFldRes', 'uStk', 'uMesh', 'uRes', 'uTime', 'uFxOp', ...(def.ring ? ['uDelR', 'uDelG', 'uDelB'] : []), ...(def.hist ? ['uHist', 'uHistI', 'uHistN', 'uHistL'] : []), ...(def.lut ? ['uLut', 'uLutN'] : []), ...def.params.map(p => p.key)]); this.fxProg.set(def.id, pr);
+      const fs = FX_HEAD + 'uniform float uFxOp;\n' + (def.ring ? 'uniform sampler2D uDelR; uniform sampler2D uDelG; uniform sampler2D uDelB;\n' : '') + (def.stage ? 'uniform sampler2D uMid;\n' : '') + (def.strokes ? 'uniform sampler2D uFld; uniform vec2 uFldRes; uniform sampler2D uStk;\n' : '') + (def.mesh ? 'uniform sampler2D uMesh;\n' : '') + (def.adesivos ? 'uniform sampler2D uAds;\n' : '') + (def.hist ? 'uniform highp sampler2DArray uHist; uniform float uHistI; uniform float uHistN; uniform float uHistL;\n' : '') + (def.lut ? 'uniform highp sampler3D uLut; uniform float uLutN;\n' : '') + def.params.map(uDecl).join('\n') + '\n' + EFFECT_HELPERS + def.glsl + '\nvoid main(){ vec4 r = fx(v); o = uFxOp >= 1.0 ? r : mix(texture(uTex, v), r, uFxOp); }';
+      pr = this.program(VS_QUAD, fs, ['uTex', 'uPrev', 'uMid', 'uFld', 'uFldRes', 'uStk', 'uMesh', 'uAds', 'uRes', 'uTime', 'uFxOp', ...(def.ring ? ['uDelR', 'uDelG', 'uDelB'] : []), ...(def.hist ? ['uHist', 'uHistI', 'uHistN', 'uHistL'] : []), ...(def.lut ? ['uLut', 'uLutN'] : []), ...def.params.map(p => p.key)]); this.fxProg.set(def.id, pr);
       // efeito com { stage }: um primeiro passe gera uma imagem intermediária (uMid), que o { gauss } desfoca para o uPrev (CRT: a máscara de fósforo e o bloom dela)
       if (def.stage) pr.stage = this.program(VS_QUAD, FX_HEAD + def.params.map(uDecl).join('\n') + '\n' + EFFECT_HELPERS + 'uniform float uPass;\n' + def.stage + '\nvoid main(){ o = fx(v); }', ['uTex', 'uPrev', 'uPass', 'uRes', 'uTime', ...def.params.map(p => p.key)]);
     }
@@ -537,6 +537,56 @@ void main(){
     gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.quadVao);
     return A.t;
   }
+  // Adesivos (21-02): (1) quando adesivos.js pede (f._adPedir), lê a entrada deste efeito pela placa, sem esperar, para o
+  // detector de rosto e mãos (f._adRd, lado maior 640, de cima para baixo); (2) desenha f._adItens — { img, x, y (centro, fração
+  // da imagem, de cima para baixo), w (largura, fração da largura), ang (radianos, horário), a (0..1) }, já de baixo para cima —
+  // como quadriláteros texturizados numa camada transparente do tamanho da entrada (alfa pré-multiplicado). Cada PNG sobe para a
+  // placa uma vez. this.adVistos: os efeitos Adesivos desenhados agora (adesivos.js só trabalha para esses).
+  adesivosPass(f, src, w, h) {
+    const gl = this.gl;
+    (this.adVistos || (this.adVistos = new Map())).set(f, performance.now()); f._adWH = [w, h];
+    if (f._adPedir && !f._adRd) {
+      f._adPedir = false; const k = 640 / Math.max(w, h);
+      try { f._adRd = this.beginReadTex(src, Math.max(8, Math.round(w * k)), Math.max(8, Math.round(h * k)), null, 'readFboAd'); } catch { f._adRd = null; }
+    }
+    let A = this.adAlvo;
+    if (!A || A.w !== w || A.h !== h) { if (A) { gl.deleteFramebuffer(A.fb); gl.deleteTexture(A.t); } A = this.adAlvo = this.fbo(w, h); }
+    if (!this.adProg) {
+      this.adProg = this.program(`#version 300 es
+in vec2 aPos; in vec2 aLuv; out vec2 v; void main(){ v = aLuv; gl_Position = vec4(aPos, 0.0, 1.0); }`, `#version 300 es
+precision highp float; in vec2 v; out vec4 o; uniform sampler2D uImg; uniform float uA; void main(){ o = texture(uImg, v) * uA; }`, ['uImg', 'uA']);
+      const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, 16 * 4, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 16, 8);
+      this.adVao = vao; this.adBuf = b; this.adTex = new WeakMap(); this.adVert = new Float32Array(16);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, A.fb); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    const itens = f._adItens || [];
+    if (itens.length) {
+      gl.useProgram(this.adProg.p); gl.bindVertexArray(this.adVao); gl.bindBuffer(gl.ARRAY_BUFFER, this.adBuf);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(this.adProg.u.uImg, 0);
+      for (const it of itens) {
+        const im = it.img; if (!im || !im.complete || !im.naturalWidth || !(it.a > 0)) continue;
+        let t = this.adTex.get(im);
+        if (!t) {
+          t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+          const pm = gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);   // FLIP_Y já vem ligado do motor
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, pm);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          this.adTex.set(im, t);
+        }
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        const px = it.x * w, py = it.y * h, hw = it.w * w / 2, hh = hw * im.naturalHeight / im.naturalWidth, cs = Math.cos(it.ang || 0), sn = Math.sin(it.ang || 0), V = this.adVert;
+        // cantos: em cima à esquerda, em cima à direita, embaixo à esquerda, embaixo à direita (y para baixo); a imagem subiu virada (FLIP_Y): v = 1 é o topo
+        [[-hw, -hh, 0, 1], [hw, -hh, 1, 1], [-hw, hh, 0, 0], [hw, hh, 1, 0]].forEach(([dx, dy, u, vv], k) => {
+          const X = px + dx * cs - dy * sn, Y = py + dx * sn + dy * cs; V[k * 4] = X / w * 2 - 1; V[k * 4 + 1] = 1 - Y / h * 2; V[k * 4 + 2] = u; V[k * 4 + 3] = vv;
+        });
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, V); gl.uniform1f(this.adProg.u.uA, it.a); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+    }
+    gl.disable(gl.BLEND); gl.bindVertexArray(this.quadVao); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return A.t;
+  }
   // a textura 3D da LUT de um efeito LUT (lut.js): refeita quando a LUT muda
   lutTex(f) {
     const L = lutOf(f), gl = this.gl;
@@ -628,10 +678,12 @@ void main(){
       const fld = def.strokes ? this.strokesField(src, w, h, +this.paramValue(f, def.params.find(p => p.key === 'swirl'))) : null;   // Strokes: o campo de direção (brilho desfocado)
       const stk = def.strokes ? this.strokesPass(f, def, src, w, h, fld) : null;   // e a camada com as pinceladas da rodada
       const msh = def.mesh ? this.meshPass(f, def, src, w, h) : null;   // Sphere, Stingy Sphere: a malha 3D desenhada com profundidade (02-13)
+      const ads = def.adesivos ? this.adesivosPass(f, src, w, h) : null;   // Adesivos (21-02): os PNGs presos nos pontos, numa camada transparente
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fb); gl.viewport(0, 0, w, h);
       gl.useProgram(pr.p);
       if (fld) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, fld.t); gl.uniform1i(pr.u.uFld, 7); gl.uniform2f(pr.u.uFldRes, fld.w, fld.h); gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, stk); gl.uniform1i(pr.u.uStk, 8); }
       if (msh) { gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, msh); gl.uniform1i(pr.u.uMesh, 9); }
+      if (ads) { gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, ads); gl.uniform1i(pr.u.uAds, 10); }
       if (ring) for (let k = 0; k < 3; k++) { gl.activeTexture(gl.TEXTURE2 + k); gl.bindTexture(gl.TEXTURE_2D, ring[k]); gl.uniform1i(pr.u[['uDelR', 'uDelG', 'uDelB'][k]], 2 + k); }
       if (midTex) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, midTex); gl.uniform1i(pr.u.uMid, 2); }
       if (def.lut) { const T = this.lutTex(f); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_3D, T ? T.t : this.lutVazio()); gl.uniform1i(pr.u.uLut, 6); gl.uniform1f(pr.u.uLutN, T ? T.n : 0); }

@@ -23,6 +23,10 @@ const espera = new Map();   // id do pedido → clipe
 export const stats = { ms: 0, porSeg: 0, n: 0, t0: 0, ep: '', err: '' };
 // o processo do detector morreu: solta quem esperava resposta; o próximo quadro pede a porta de novo (e sobe outro processo)
 export function nativoSaiu() { port = null; pedindo = false; for (const c of espera.values()) c._faceBusy = false; espera.clear(); stats.err = 'o detector de rosto parou; reabrindo'; }
+// Adesivos (21-02): a mesma porta, repartida. Quem chama recebe as respostas 'pontos' (e erros de pedido com id em texto) e
+// a porta, ou null enquanto ela não abriu (ou depois que o processo caiu: aí basta chamar de novo, que reabre).
+const ouvintes = new Set();
+export function portaPontos(fn) { ouvintes.add(fn); abrir(); return port; }
 function abrir() {
   if (port || pedindo) return; const D = window.projDesktop; if (!D || !D.facePort) { stats.err = 'só no programa do Windows'; return; }
   pedindo = true;
@@ -32,6 +36,7 @@ function abrir() {
     port.onmessage = (ev) => {
       const m = ev.data || {};
       if (m.type === 'faces') { const c = espera.get(m.id); espera.delete(m.id); stats.ep = m.ep; stats.ms += (m.ms - stats.ms) * 0.2; stats.n++; if (c && c.face) { c._faces = m.faces; c._facesAt = performance.now(); c._faceBusy = false; } }
+      else if (m.type === 'pontos' || (m.type === 'err' && typeof m.id === 'string')) { for (const fn of ouvintes) fn(m); }   // Adesivos (21-02)
       else if (m.type === 'err') { stats.err = m.msg; const c = espera.get(m.id); espera.delete(m.id); if (c) c._faceBusy = false; }
       else if (m.type === 'ready' && !m.ok) stats.err = 'o detector não abriu: ' + (m.err || '');
     };

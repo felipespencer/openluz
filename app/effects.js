@@ -111,10 +111,10 @@ export const effectById = (id) => EFFECTS.find(e => e.id === id);
 // uma instância de efeito numa cadeia (clipe, camada ou composição)
 // Algodão-doce (18-02): efeitos que guardam quadros na placa (fila, rastro, quadro anterior) ou sobem um modelo de IA.
 // No modo leve não aparecem na lista, não entram por arrasto e, se a composição os tiver, o motor os pula.
-export const PESADOS = new Set(['backgroundremoval', 'bloom', 'delayrgb', 'trails', 'freeze', 'stopmotion', 'strokes', 'acuarela', 'gridcloner', 'warpspeed']);
+export const PESADOS = new Set(['backgroundremoval', 'bloom', 'delayrgb', 'trails', 'freeze', 'stopmotion', 'strokes', 'acuarela', 'gridcloner', 'warpspeed', 'adesivos']);
 export function mkFx(id) { const d = effectById(id); if (!d) return null; const params = {}; for (const p of d.params) params[p.key] = p.def; return { id: d.id, params, bypass: false, anim: {}, ...(d.v ? { v: d.v } : {}) }; }
 // cópia independente de uma instância de efeito (parâmetros e animações na batida)
 export const cloneFx = (f) => { const d = effectById(f.id);
   // efeito refeito com os controles do Resolume e instância gravada antes disso: os valores antigos não servem, volta ao padrão
   if (d && d.v && f.v !== d.v) return { ...mkFx(f.id), bypass: !!f.bypass, panim: {}, ...(f.iagen ? { iagen: true } : {}) };
-  return { ...Object.fromEntries(Object.entries(f).filter(([k]) => k[0] !== '_')), params: { ...f.params }, panim: JSON.parse(JSON.stringify(f.panim || {})) }; };   // o _ fica: a cópia não pode dividir textura e memória do recorte com o original
+  return { ...Object.fromEntries(Object.entries(f).filter(([k]) => k[0] !== '_')), params: { ...f.params }, panim: JSON.parse(JSON.stringify(f.panim || {})), ...(f.adesivos ? { adesivos: f.adesivos.map(a => ({ ...a })) } : {}) }; };   // Adesivos (21-02): a cópia tem a lista dela   // o _ fica: a cópia não pode dividir textura e memória do recorte com o original
