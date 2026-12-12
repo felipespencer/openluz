@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adesivos na câmera</title>
+<!-- Maquete do plano 21-01 (pedido do Felipe em 2026-12-11): PNG preso na cara, olho, boca, nariz ou mão na imagem da câmera,
+     como filtro de Instagram; vários ao mesmo tempo, com a ordem das camadas trocável. A prévia usa um rosto e mãos
+     desenhados que mexem devagar; no programa, os pontos vêm do YuNet (rosto) e do MediaPipe em ONNX (mãos) — ver 21-01-PROVA.md.
+     Abre direto pelo arquivo (file://). Nada pisca: o movimento é lento e contínuo. -->
+<style>
+  :root { --bg:#151515; --pan:#1f1f1f; --ln:#333; --tx:#ddd; --mut:#8b8b8b; --aqua:#7fd6c2; --lar:#ff8a2b; --verde:#5fd38a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#0c0c0c; color:var(--tx); font:12px "Segoe UI", system-ui, sans-serif; }
+  .nota { padding:8px 14px; color:var(--mut); border-bottom:1px solid #222; line-height:1.45; } .nota b { color:#eee; }
+  .abas { display:flex; gap:4px; padding:8px 14px 0; align-items:center; }
+  .abas span { color:var(--mut); margin-right:6px; }
+  .abas button { height:26px; }
+  .app { display:grid; grid-template-columns:1fr 340px; gap:10px; padding:10px 14px; }
+  .box { background:var(--pan); border:1px solid var(--ln); border-radius:4px; padding:8px; }
+  h3 { margin:0 0 6px; font-size:11px; color:var(--mut); text-transform:uppercase; letter-spacing:.06em; display:flex; justify-content:space-between; }
+  h3 small { text-transform:none; letter-spacing:0; color:#666; }
+  .tela { position:relative; background:#000; aspect-ratio:16/9; border:1px solid #2a2a2a; border-radius:2px; overflow:hidden; }
+  .tela canvas { width:100%; height:100%; display:block; }
+  button { height:24px; padding:0 8px; border:0; border-radius:2px; background:#3a3a3a; color:#ddd; cursor:pointer; font:inherit; }
+  button.on { background:var(--aqua); color:#111; font-weight:600; }
+  .painel { padding:0; align-self:start; }
+  .ph { font-weight:700; padding:6px 10px; background:#202a26; border-left:3px solid var(--aqua); }
+  .ph small { color:var(--mut); font-weight:400; margin-left:6px; }
+  .onde { padding:6px 10px; color:var(--mut); line-height:1.5; border-bottom:1px solid #2a2a2a; } .onde b { color:#ddd; }
+  .onde select { background:#2a2a2a; color:#ddd; border:1px solid #444; height:22px; font:inherit; }
+  .sec { padding:4px 10px 10px; border-top:1px solid #2a2a2a; }
+  .gh { font-size:10.5px; color:var(--aqua); font-weight:700; letter-spacing:.06em; margin:10px 0 4px; display:flex; align-items:center; justify-content:space-between; }
+  .gh button { height:20px; font-size:11px; font-weight:400; letter-spacing:0; }
+  .row { display:grid; grid-template-columns:92px 1fr 46px; gap:6px; align-items:center; margin:5px 0; }
+  .row > span:first-child { color:var(--mut); } .row output { color:#aaa; text-align:right; font-size:11px; }
+  .row.full { grid-template-columns:92px 1fr; }
+  input[type=range] { width:100%; accent-color:var(--aqua); }
+  .seg { display:flex; flex-wrap:wrap; gap:3px; } .seg button { height:22px; }
+  .liga { display:flex; align-items:center; gap:8px; padding:8px 10px; cursor:pointer; user-select:none; }
+  .liga i { width:30px; height:16px; border-radius:8px; background:#444; position:relative; display:block; flex:none; }
+  .liga i::after { content:""; position:absolute; left:2px; top:2px; width:12px; height:12px; border-radius:50%; background:#bbb; transition:left .15s; }
+  .liga.on i { background:var(--aqua); } .liga.on i::after { left:16px; background:#111; }
+  .liga b { font-size:12.5px; } .liga small { color:var(--mut); margin-left:auto; }
+  .lista { list-style:none; margin:0; padding:0; border:1px solid #2a2a2a; border-radius:3px; }
+  .lista li { display:grid; grid-template-columns:14px 34px 1fr 86px 20px 18px; gap:6px; align-items:center; padding:4px 6px; border-bottom:1px solid #262626; background:#1b1b1b; user-select:none; }
+  .lista li:last-child { border-bottom:0; }
+  .lista li.sel { background:#22302c; outline:1px solid var(--aqua); outline-offset:-1px; }
+  .lista li.arrastando { opacity:.5; }
+  .lista li.alvo-cima { box-shadow:inset 0 2px 0 var(--lar); } .lista li.alvo-baixo { box-shadow:inset 0 -2px 0 var(--lar); }
+  .lista .pega { cursor:grab; color:#666; text-align:center; font-size:13px; line-height:1; }
+  .lista img { width:34px; height:24px; object-fit:contain; background:repeating-conic-gradient(#2c2c2c 0 25%, #222 0 50%) 0 0/8px 8px; border-radius:2px; }
+  .lista .nome { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .lista .preso { color:var(--mut); font-size:11px; }
+  .lista .olho, .lista .tira { cursor:pointer; color:#999; text-align:center; } .lista .olho.off { color:#444; }
+  .lista .vazio { color:var(--mut); padding:10px; text-align:center; display:block; }
+  .dica { color:#666; font-size:11px; margin-top:4px; line-height:1.4; }
+  .menu { position:absolute; background:#262626; border:1px solid #444; border-radius:3px; padding:4px; display:none; z-index:5; box-shadow:0 6px 18px #0008; }
+  .menu.on { display:block; }
+  .menu button { display:flex; width:100%; justify-content:flex-start; gap:8px; align-items:center; background:transparent; height:26px; }
+  .menu button:hover { background:#333; }
+  .menu img { width:28px; height:20px; object-fit:contain; }
+  .off { opacity:.4; pointer-events:none; }
+  .baixo { grid-column:1 / 3; color:var(--mut); line-height:1.55; } .baixo b { color:#ddd; }
+  .marca { display:flex; align-items:center; gap:6px; margin-top:8px; color:var(--mut); }
+</style>
+</head>
+<body>
+<div class="nota"><b>Maquete: adesivos na câmera</b>. Cada PNG fica preso num ponto do corpo (cara, olho, os dois olhos, boca, nariz ou uma mão)
+e acompanha o movimento, girando junto. Vários ao mesmo tempo: <b>arraste a lista para trocar a ordem</b> (o de cima fica na frente).
+A prévia usa um rosto e mãos desenhados; no programa os pontos vêm da sua câmera, achados <b>aqui no PC</b>, sem internet e sem guardar nada.
+Use os <b>Exemplos</b> ou <b>+ PNG</b> para pôr um arquivo seu.</div>
+<div class="abas" id="abas"><span>Onde mora no programa:</span>
+  <button data-onde="camera" class="on">No clipe de câmera</button><button data-onde="efeito">Efeito</button><button data-onde="fonte">Fonte nova</button>
+</div>
+<div class="app">
+  <div class="box">
+    <h3>Prévia · o que a camada recebe <small id="medida"></small></h3>
+    <div class="tela"><canvas id="cv" width="960" height="540"></canvas></div>
+    <label class="marca"><input type="checkbox" id="pontos"> Mostrar os pontos achados (só na Prévia; a saída nunca mostra)</label>
+  </div>
+  <div class="box painel">
+    <div class="ph" id="cab">Câmera <small>Webcam · 1280 × 720</small></div>
+    <div class="onde" id="onde"></div>
+    <div class="liga on" id="liga"><i></i><b>Adesivos</b><small id="conta">2 adesivos</small></div>
+    <div class="sec" id="ctl">
+      <div class="gh">CAMADAS <span><button id="bEx">Exemplos ▾</button> <button id="bPng">+ PNG</button></span></div>
+      <ul class="lista" id="lista"></ul>
+      <div class="dica">Arraste pela ⋮⋮ para mudar a ordem: o de cima fica na frente. Clique para escolher qual ajustar.</div>
+      <div id="ajuste">
+        <div class="gh">PRESO EM</div>
+        <div class="seg" id="segPreso"></div>
+        <div class="dica">Olho e mão "esquerdo/direito" são os <b>seus</b>; com a câmera espelhada eles aparecem do lado em que você se vê.</div>
+        <div class="gh">POSIÇÃO</div>
+        <div class="row"><span>Tamanho</span><input type="range" min="0.2" max="4" step="0.01" data-k="tam"><output></output></div>
+        <div class="row"><span>Para o lado</span><input type="range" min="-1.5" max="1.5" step="0.01" data-k="dx"><output></output></div>
+        <div class="row"><span>Para cima</span><input type="range" min="-1.5" max="1.5" step="0.01" data-k="dy"><output></output></div>
+        <div class="row"><span>Giro</span><input type="range" min="-180" max="180" step="1" data-k="giro"><output></output></div>
+        <div class="row"><span>Opacidade</span><input type="range" min="0" max="1" step="0.01" data-k="opa"><output></output></div>
+        <div class="row full"><span>Gira junto</span><div class="seg" data-k="gira"><button data-v="1">Sim</button><button data-v="0">Não, fica em pé</button></div></div>
+        <div class="row full"><span>Se perder o ponto</span><div class="seg" data-k="perde"><button data-v="devagar">Some devagar</button><button data-v="hora">Some na hora</button><button data-v="fica">Fica parado</button></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="box baixo" id="baixo"></div>
+</div>
+<div class="menu" id="menuEx"></div>
+<input type="file" id="arq" accept="image/png,image/webp,image/gif" hidden>
+<script>
+// ---------- lugares onde um adesivo pode ficar preso ----------
+const LUGARES = [
+  ['cara', 'Cara'], ['olhoE', 'Olho esq.'], ['olhoD', 'Olho dir.'], ['olhos', 'Os dois olhos'],
+  ['boca', 'Boca'], ['nariz', 'Nariz'], ['maoE', 'Mão esq.'], ['maoD', 'Mão dir.'],
+];
+const NOME_LUGAR = Object.fromEntries(LUGARES);
+
+// ---------- adesivos de exemplo, desenhados aqui (no programa vêm de PNG) ----------
+function desenha(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c.toDataURL('image/png'); }
+const EXEMPLOS = [
+  { nome: 'Óculos', preso: 'olhos', tam: 1, dy: 0, url: desenha(240, 80, (g, w, h) => {
+      g.lineWidth = 9; g.strokeStyle = '#111'; g.fillStyle = 'rgba(255,60,140,.55)';
+      for (const x of [62, 178]) { g.beginPath(); g.roundRect(x - 52, 10, 104, 62, 22); g.fill(); g.stroke(); }
+      g.beginPath(); g.moveTo(114, 34); g.quadraticCurveTo(120, 24, 126, 34); g.stroke(); }) },
+  { nome: 'Bigode', preso: 'boca', tam: 1, dy: 0.35, url: desenha(240, 90, (g, w, h) => {
+      g.fillStyle = '#2a1a10'; g.beginPath(); g.moveTo(120, 30);
+      g.bezierCurveTo(90, 0, 40, 10, 8, 60); g.bezierCurveTo(50, 50, 80, 70, 120, 52);
+      g.bezierCurveTo(160, 70, 190, 50, 232, 60); g.bezierCurveTo(200, 10, 150, 0, 120, 30); g.fill(); }) },
+  { nome: 'Chapéu', preso: 'cara', tam: 1, dy: 0.85, url: desenha(240, 170, (g, w, h) => {
+      g.fillStyle = '#1d4fd8'; g.beginPath(); g.roundRect(60, 10, 120, 120, 14); g.fill();
+      g.fillStyle = '#ffd23f'; g.fillRect(60, 96, 120, 20);
+      g.fillStyle = '#1d4fd8'; g.beginPath(); g.ellipse(120, 140, 116, 26, 0, 0, 7); g.fill(); }) },
+  { nome: 'Coração', preso: 'olhoE', tam: 1, dy: 0, url: desenha(120, 110, (g, w, h) => {
+      g.fillStyle = '#ff2d55'; g.beginPath(); g.moveTo(60, 100);
+      g.bezierCurveTo(-20, 50, 20, -10, 60, 28); g.bezierCurveTo(100, -10, 140, 50, 60, 100); g.fill(); }) },
+  { nome: 'Estrela', preso: 'maoD', tam: 1, dy: 0.2, url: desenha(160, 160, (g, w, h) => {
+      g.fillStyle = '#ffcf33'; g.strokeStyle = '#a86b00'; g.lineWidth = 5; g.beginPath();
+      for (let i = 0; i < 10; i++) { const r = i % 2 ? 32 : 74, a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(80 + r * Math.cos(a), 84 + r * Math.sin(a)); }
+      g.closePath(); g.fill(); g.stroke(); }) },
+  { nome: 'Língua', preso: 'boca', tam: 0.8, dy: -0.4, url: desenha(120, 120, (g, w, h) => {
+      g.fillStyle = '#ff6f91'; g.beginPath(); g.moveTo(16, 10); g.lineTo(104, 10); g.lineTo(104, 60);
+      g.arc(60, 60, 44, 0, Math.PI); g.closePath(); g.fill();
+      g.strokeStyle = '#d6476b'; g.lineWidth = 5; g.beginPath(); g.moveTo(60, 20); g.lineTo(60, 70); g.stroke(); }) },
+];
+
+// ---------- estado ----------
+let nId = 1;
+const novo = (ex, nome, url) => ({ id: nId++, nome: nome || ex.nome, url: url || ex.url, img: carrega(url || ex.url),
+  preso: ex.preso, tam: ex.tam, dx: 0, dy: ex.dy, giro: 0, opa: 1, gira: '1', perde: 'devagar', visivel: true });
+function carrega(url) { const i = new Image(); i.src = url; return i; }
+const S = { onde: 'camera', ligado: true, pontos: false, sel: 0, adesivos: [novo(EXEMPLOS[2]), novo(EXEMPLOS[0])] };
+S.sel = S.adesivos[0].id;
+window.__estado = S;   // conferência por CDP
+
+// ---------- onde mora ----------
+const ONDE = {
+  camera: { cab: 'Câmera <small>Webcam · 1280 × 720</small>',
+    txt: 'Fica no painel do <b>clipe de câmera</b>, junto do Seguir rosto. Só serve para câmera; os adesivos vão com o clipe.' },
+  efeito: { cab: 'Efeito · Adesivos <small>na camada 2</small>',
+    txt: 'Vira o efeito <b>Adesivos</b> na lista de efeitos. Arrasta em qualquer camada ou clipe: acha rosto e mãos em <b>qualquer imagem</b> (câmera, vídeo, celular).' },
+  fonte: { cab: 'Fonte · Adesivos <small>clipe próprio</small>',
+    txt: 'Vira uma <b>fonte</b>: um clipe só de adesivos, transparente, que segue a câmera <select id="origem"><option>Webcam</option><option>Celular (câmera)</option></select>. Põe em cima de qualquer camada.' },
+};
+function mostraOnde() {
+  document.querySelectorAll('#abas button').forEach(b => b.classList.toggle('on', b.dataset.onde === S.onde));
+  document.getElementById('cab').innerHTML = ONDE[S.onde].cab;
+  document.getElementById('onde').innerHTML = ONDE[S.onde].txt;
+}
+document.getElementById('abas').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.onde = b.dataset.onde; mostraOnde(); });
+
+// ---------- lista com arrastar ----------
+const lista = document.getElementById('lista');
+function mostraLista() {
+  lista.innerHTML = '';
+  if (!S.adesivos.length) { lista.innerHTML = '<li style="display:block"><span class="vazio">Nenhum adesivo. Use Exemplos ou + PNG.</span></li>'; }
+  S.adesivos.forEach((a, i) => {
+    const li = document.createElement('li'); li.dataset.id = a.id; if (a.id === S.sel) li.classList.add('sel');
+    li.innerHTML = `<span class="pega" title="Arraste para mudar a ordem">⋮⋮</span><img src="${a.url}" alt=""><span class="nome">${a.nome}</span>
+      <span class="preso">${NOME_LUGAR[a.preso]}</span><span class="olho${a.visivel ? '' : ' off'}" title="Mostrar/esconder">👁</span><span class="tira" title="Tirar">✕</span>`;
+    lista.appendChild(li);
+  });
+  document.getElementById('conta').textContent = S.adesivos.length + (S.adesivos.length === 1 ? ' adesivo' : ' adesivos');
+  document.getElementById('ajuste').classList.toggle('off', !S.adesivos.some(a => a.id === S.sel));
+}
+let arr = null;   // { id, li }
+lista.addEventListener('pointerdown', e => {
+  const li = e.target.closest('li[data-id]'); if (!li) return; const id = +li.dataset.id;
+  if (e.target.classList.contains('olho')) { const a = S.adesivos.find(x => x.id === id); a.visivel = !a.visivel; mostraLista(); return; }
+  if (e.target.classList.contains('tira')) { S.adesivos = S.adesivos.filter(x => x.id !== id); if (S.sel === id) S.sel = S.adesivos[0] ? S.adesivos[0].id : 0; mostraLista(); mostraAjuste(); return; }
+  S.sel = id; mostraLista(); mostraAjuste();
+  if (e.target.classList.contains('pega')) { arr = { id }; lista.setPointerCapture(e.pointerId); lista.querySelector(`li[data-id="${id}"]`).classList.add('arrastando'); e.preventDefault(); }
+});
+function alvo(y) {
+  const lis = [...lista.querySelectorAll('li[data-id]')];
+  for (let i = 0; i < lis.length; i++) { const r = lis[i].getBoundingClientRect(); if (y < r.top + r.height / 2) return i; }
+  return lis.length;
+}
+lista.addEventListener('pointermove', e => {
+  if (!arr) return; const k = alvo(e.clientY), lis = [...lista.querySelectorAll('li[data-id]')];
+  lis.forEach((li, i) => { li.classList.toggle('alvo-cima', i === k); li.classList.toggle('alvo-baixo', k === lis.length && i === lis.length - 1); });
+});
+lista.addEventListener('pointerup', e => {
+  if (!arr) return; let k = alvo(e.clientY); const de = S.adesivos.findIndex(a => a.id === arr.id);
+  const [a] = S.adesivos.splice(de, 1); if (k > de) k--; S.adesivos.splice(k, 0, a); arr = null; mostraLista();
+});
+
+// ---------- acrescentar ----------
+const menu = document.getElementById('menuEx');
+menu.innerHTML = EXEMPLOS.map((x, i) => `<button data-i="${i}"><img src="${x.url}" alt="">${x.nome} <small style="color:#888;margin-left:auto">${NOME_LUGAR[x.preso]}</small></button>`).join('');
+document.getElementById('bEx').addEventListener('click', e => {
+  const r = e.target.getBoundingClientRect(); menu.style.left = (r.left + scrollX) + 'px'; menu.style.top = (r.bottom + scrollY + 2) + 'px'; menu.classList.toggle('on');
+});
+menu.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; poe(novo(EXEMPLOS[+b.dataset.i])); menu.classList.remove('on'); });
+document.addEventListener('pointerdown', e => { if (!menu.contains(e.target) && e.target.id !== 'bEx') menu.classList.remove('on'); });
+document.getElementById('bPng').addEventListener('click', () => document.getElementById('arq').click());
+document.getElementById('arq').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return; const url = URL.createObjectURL(f);
+  poe(novo({ preso: 'cara', tam: 1, dy: 0 }, f.name.replace(/\.[^.]+$/, ''), url)); e.target.value = '';
+});
+function poe(a) { S.adesivos.unshift(a); S.sel = a.id; mostraLista(); mostraAjuste(); }
+
+// ---------- ajuste do selecionado ----------
+const segPreso = document.getElementById('segPreso');
+segPreso.innerHTML = LUGARES.map(([k, n]) => `<button data-v="${k}">${n}</button>`).join('');
+const selA = () => S.adesivos.find(a => a.id === S.sel);
+const fmt = { tam: v => (+v).toFixed(2) + '×', dx: v => (+v).toFixed(2), dy: v => (+v).toFixed(2), giro: v => v + '°', opa: v => Math.round(v * 100) + '%' };
+function mostraAjuste() {
+  const a = selA(); if (!a) return;
+  segPreso.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === a.preso));
+  document.querySelectorAll('#ajuste input[type=range]').forEach(r => { r.value = a[r.dataset.k]; r.nextElementSibling.value = fmt[r.dataset.k](r.value); });
+  document.querySelectorAll('#ajuste .seg[data-k]').forEach(s => s.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === a[s.dataset.k])));
+}
+segPreso.addEventListener('click', e => { const b = e.target.closest('button'), a = selA(); if (!b || !a) return; a.preso = b.dataset.v; mostraLista(); mostraAjuste(); });
+document.querySelectorAll('#ajuste input[type=range]').forEach(r => r.addEventListener('input', () => { const a = selA(); if (!a) return; a[r.dataset.k] = +r.value; r.nextElementSibling.value = fmt[r.dataset.k](r.value); }));
+document.querySelectorAll('#ajuste .seg[data-k]').forEach(s => s.addEventListener('click', e => { const b = e.target.closest('button'), a = selA(); if (!b || !a) return; a[s.dataset.k] = b.dataset.v; mostraAjuste(); }));
+document.getElementById('liga').addEventListener('click', () => { S.ligado = !S.ligado; document.getElementById('liga').classList.toggle('on', S.ligado); document.getElementById('ctl').classList.toggle('off', !S.ligado); });
+document.getElementById('pontos').addEventListener('change', e => { S.pontos = e.target.checked; });
+
+// ---------- cena desenhada: rosto e mãos que mexem devagar ----------
+const cv = document.getElementById('cv'), g = cv.getContext('2d');
+function pontosDaCena(t) {
+  // rosto: anda pouco para os lados, inclina a cabeça; "esquerdo" = o da pessoa (aparece à direita na imagem sem espelho)
+  const fx = 480 + 70 * Math.sin(t * 0.35), fy = 245 + 14 * Math.sin(t * 0.5), roll = 0.22 * Math.sin(t * 0.42), fw = 150;
+  const R = (dx, dy) => [fx + dx * Math.cos(roll) - dy * Math.sin(roll), fy + dx * Math.sin(roll) + dy * Math.cos(roll)];
+  const olhoE = R(32, -18), olhoD = R(-32, -18), nariz = R(0, 12), boca = R(0, 48);
+  // mãos: a direita (da pessoa, à esquerda na imagem) acena; a esquerda faz um círculo lento mais embaixo
+  const mD = [210 + 30 * Math.sin(t * 0.6), 300 + 40 * Math.cos(t * 0.6)], aD = 0.35 * Math.sin(t * 1.1);
+  const mE = [760 + 45 * Math.cos(t * 0.45), 360 + 35 * Math.sin(t * 0.45)], aE = -0.25 + 0.2 * Math.sin(t * 0.7);
+  const P = {
+    cara:  { x: fx, y: fy, a: roll, w: fw },
+    olhoE: { x: olhoE[0], y: olhoE[1], a: roll, w: 44 },
+    olhoD: { x: olhoD[0], y: olhoD[1], a: roll, w: 44 },
+    olhos: { x: (olhoE[0] + olhoD[0]) / 2, y: (olhoE[1] + olhoD[1]) / 2, a: roll, w: 150 },
+    nariz: { x: nariz[0], y: nariz[1], a: roll, w: 34 },
+    boca:  { x: boca[0], y: boca[1], a: roll, w: 70 },
+    maoD:  { x: mD[0], y: mD[1], a: aD, w: 110 },
+    maoE:  { x: mE[0], y: mE[1], a: aE, w: 110 },
+  };
+  return { P, fx, fy, roll, fw, mD, aD, mE, aE };
+}
+function cena(c) {
+  // fundo e corpo
+  const gr = g.createLinearGradient(0, 0, 0, 540); gr.addColorStop(0, '#5a6470'); gr.addColorStop(1, '#3b424b'); g.fillStyle = gr; g.fillRect(0, 0, 960, 540);
+  g.fillStyle = '#c2552f'; g.beginPath(); g.ellipse(c.fx, 560, 200, 190, 0, Math.PI, 0); g.fill();
+  g.fillStyle = '#8d5a3b'; g.fillRect(c.fx - 26, c.fy + 70, 52, 60);
+  // cabeça
+  g.save(); g.translate(c.fx, c.fy); g.rotate(c.roll);
+  g.fillStyle = '#a56a45'; g.beginPath(); g.ellipse(0, 0, 75, 96, 0, 0, 7); g.fill();
+  g.fillStyle = '#231a14'; g.beginPath(); g.ellipse(0, -70, 76, 36, 0, Math.PI, 0); g.fill();
+  g.fillStyle = '#fff'; for (const x of [-32, 32]) { g.beginPath(); g.ellipse(x, -18, 14, 8, 0, 0, 7); g.fill(); }
+  g.fillStyle = '#2a1b12'; for (const x of [-32, 32]) { g.beginPath(); g.arc(x, -18, 5, 0, 7); g.fill(); }
+  g.strokeStyle = '#7a4a30'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, -6); g.lineTo(-6, 16); g.lineTo(4, 18); g.stroke();
+  g.strokeStyle = '#6e2f25'; g.lineWidth = 5; g.beginPath(); g.moveTo(-26, 46); g.quadraticCurveTo(0, 58, 26, 46); g.stroke();
+  g.restore();
+  for (const [p, a] of [[c.mD, c.aD], [c.mE, c.aE]]) mao(p, a);
+}
+function mao([x, y], a) {
+  g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = '#a56a45';
+  g.beginPath(); g.roundRect(-42, -30, 84, 80, 22); g.fill();
+  [-30, -10, 10, 30].forEach((dx, i) => { g.beginPath(); g.roundRect(dx - 9, -86 + (i === 0 || i === 3 ? 14 : 0), 18, 66, 9); g.fill(); });
+  g.save(); g.translate(-44, 10); g.rotate(-0.7); g.beginPath(); g.roundRect(-9, -46, 18, 50, 9); g.fill(); g.restore();
+  g.fillStyle = '#8d5a3b'; g.fillRect(-26, 48, 52, 60); g.restore();
+}
+const viuPor = {};   // por adesivo: quanto aparece (0..1), para "Some devagar"
+function desenhaAdesivo(a, c, t) {
+  const p = c.P[a.preso]; if (!p || !a.img.complete || !a.img.naturalWidth) return;
+  // a mão esquerda some um pouco de vez em quando (sai da imagem), para mostrar "se perder o ponto"
+  const perdido = a.preso === 'maoE' && (Math.sin(t * 0.3) > 0.85);
+  let v = viuPor[a.id] ?? 1;
+  if (perdido) v = a.perde === 'hora' ? 0 : a.perde === 'devagar' ? Math.max(0, v - 0.04) : v; else v = Math.min(1, v + 0.08);
+  viuPor[a.id] = v; if (v <= 0) return;
+  const gira = a.gira === '1' ? p.a : 0, w = p.w * a.tam, h = w * a.img.naturalHeight / a.img.naturalWidth;
+  // deslocamento em larguras do ponto, no eixo da cabeça/mão quando gira junto
+  const ox = a.dx * p.w, oy = -a.dy * p.w;
+  const x = p.x + ox * Math.cos(gira) - oy * Math.sin(gira), y = p.y + ox * Math.sin(gira) + oy * Math.cos(gira);
+  g.save(); g.globalAlpha = a.opa * v; g.translate(x, y); g.rotate(gira + a.giro * Math.PI / 180);
+  g.drawImage(a.img, -w / 2, -h / 2, w, h); g.restore();
+}
+function marcas(c) {
+  g.save(); g.fillStyle = '#5fd38a';
+  for (const k of ['olhoE', 'olhoD', 'nariz', 'boca']) { const p = c.P[k]; g.beginPath(); g.arc(p.x, p.y, 4, 0, 7); g.fill(); }
+  g.strokeStyle = '#5fd38a'; g.lineWidth = 2; g.save(); g.translate(c.fx, c.fy); g.rotate(c.roll); g.strokeRect(-80, -100, 160, 200); g.restore();
+  g.fillStyle = '#ff8a2b'; for (const k of ['maoD', 'maoE']) { const p = c.P[k]; g.beginPath(); g.arc(p.x, p.y, 5, 0, 7); g.fill(); }
+  g.restore();
+}
+let t0 = performance.now();
+function quadro(now) {
+  const t = (now - t0) / 1000, c = pontosDaCena(t); window.__cena = c;
+  cena(c);
+  if (S.ligado) for (let i = S.adesivos.length - 1; i >= 0; i--) if (S.adesivos[i].visivel) desenhaAdesivo(S.adesivos[i], c, t);   // de baixo para cima: o 1º da lista por último (na frente)
+  if (S.pontos) marcas(c);
+  requestAnimationFrame(quadro);
+}
+
+document.getElementById('baixo').innerHTML = `<b>Medido no seu PC</b> (21-01-PROVA.md): rosto com 5 pontos em 2,9 ms e mãos com 21 pontos em 3,5 ms na placa;
+os dois juntos a 157 vezes por segundo (52 sem placa). Com o filtro que já alisa o Seguir rosto, os pontos do rosto ficam parados (0,14 px).
+<b>Depois do aprovado</b>: o 21-02 põe isso no programa, no lugar que você escolher nas abas lá em cima.`;
+mostraOnde(); mostraLista(); mostraAjuste(); requestAnimationFrame(quadro);
+</script>
+</body>
+</html>

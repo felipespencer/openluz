@@ -84,6 +84,7 @@ Marco v0.3 (fases carregadas do v0.2; 7, 8 e 11 fechadas no v0.2):
 | 18 | Algodão-doce (modo super leve, 2 projetores) | 4/4 | 18-01 a 18-04 fechados em 2026-12-03 | - |
 | 19 | Democracia (banco de imagens que todos recebem) | 2/2 | Complete (repositório openluz-banco no ar, vazio) | 2026-12-04 |
 | 20 | Ampliar a Composição e a Prévia (⤢) | 1/1 | Complete | 2026-12-04 |
+| 21 | Adesivos na câmera (PNG preso na cara, olho, boca, mão) | 0/1 | 21-01 planejado (prova e maquete) | - |
 
 ## Phase Details
 
@@ -396,6 +397,18 @@ melhor"). Absorve a ideia "OpenLuz Leve" (mínimo 4 GB de RAM). Medir antes, maq
 - [x] 18-02: modo --algodao, recorte sob demanda, limites e avisos — fechado em 2026-12-03 (766 MB)
 - [x] 18-03: T Texto, ◉ Câmera, Espelhar e Cortar — fechado em 2026-12-03
 - [x] 18-04: no Algodão-doce o que não funciona some — fechado em 2026-12-03
+
+### Phase 21: Adesivos na câmera
+
+**Goal:** PNGs presos na imagem da câmera como filtro de Instagram: cada um preso na cara, num olho, nos dois olhos, na boca,
+no nariz ou numa mão, acompanhando o movimento; vários ao mesmo tempo, com a ordem das camadas trocável. Pedido do Felipe em
+2026-12-11. Recurso só do OpenLuz. 3D preso no rosto fica para depois.
+**Depends on:** nada (usa o YuNet do Seguir rosto, Fase 11)
+**Research:** Likely (detector de mão livre e rápido; os 5 pontos do YuNet)
+
+**Plans:**
+- [ ] 21-01: prova dos detectores (rosto e mão) e maquete adesivos-camera-mockup.html; aprovado antes de construir
+- [ ] 21-02: construir no programa (depois do aprovado)
 
 ## Ideias para um marco futuro
 
