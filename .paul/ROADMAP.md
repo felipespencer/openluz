@@ -358,7 +358,8 @@ modelo novo Fable 5.2). Primeiro só leitura; conserto depois, com as baterias r
 **Uso previsto (Felipe, 2026-11-30):** live para as redes sem projetores E também tudo junto (projetores e live ligados ao mesmo tempo: "quero que também fique tudo ligado"); medir o custo com os dois projetores e a live. Codificar pelo chip da placa (NVENC na RTX 2070 SUPER), com 720p para PC fraco. **Banda de saída escolhível** (bitrate da live, em Mbps), pedido de 2026-11-30. **Botão de destino** (pedido de 2026-11-30): a pessoa escolhe se sai só na live, só nos projetores ou nos dois.
 
 **Plans:**
-- [ ] 15-01: maquete do Saída › Transmitir (serviço, chave, formato, som, botão Ao vivo) e aprovação antes de construir — maquete feita em 2026-12-01 (transmitir-mockup.html), esperando o aprovado
+- [x] 15-01: maquete do Saída › Transmitir — aprovada em 2026-12-02 (confirmada em 2026-12-15)
+- [ ] 15-02: Transmitir no programa (RTMP/RTMPS pelo ffmpeg embarcado, janela da maquete, AO VIVO na barra) — planejado em 2026-12-15
 
 ### Phase 16: Conector para IAs
 
