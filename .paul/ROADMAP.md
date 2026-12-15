@@ -321,6 +321,7 @@ modelo novo Fable 5.2). Primeiro só leitura; conserto depois, com as baterias r
 - [x] 12-28: controle da câmera — resolução, quadros por segundo e ajustes — fechado em 2026-11-30
 - [ ] 12-29: formato das saídas (projetores, webcam virtual, REC; transmissão reservada para a Fase 15) — maquete em camera-mockup.html, sem o aprovado
 - [x] 12-38: atraso do Background Removal medido etapa por etapa; com câmera já em 1 quadro nas três qualidades — fechado em 2026-12-09 ("tá legal"; 591e4ed, sem push)
+- [x] 12-34: stress test de vídeo e áudio com os dois projetores — fechado em 2026-12-15 (3 h a 30 qps; comparação com o Resolume dispensada)
 - [ ] 12-39: recorte pega a cadeira atrás e pisca em partes (pedido de 2026-12-09); medir com a câmera nos dois programas antes
 - [ ] parado no "risco 1" (decisão do Felipe, 2026-11-14): C2, D, E, F só se ele pedir
 
