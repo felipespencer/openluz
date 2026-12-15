@@ -1315,3 +1315,10 @@ phase = 13
 plan = "13-07"
 at = "2026-12-03T22:00:00-03:00"
 note = "aprovado (\"gera a beta nova\")"
+
+[[entry]]
+action = "unify"
+phase = 21
+plan = "21-02"
+at = "2026-12-15T12:00:00-03:00"
+note = "aprovado (\"ta legal\" com a webcam); Fase 21 concluída"

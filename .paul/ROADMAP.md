@@ -84,7 +84,7 @@ Marco v0.3 (fases carregadas do v0.2; 7, 8 e 11 fechadas no v0.2):
 | 18 | Algodão-doce (modo super leve, 2 projetores) | 4/4 | 18-01 a 18-04 fechados em 2026-12-03 | - |
 | 19 | Democracia (banco de imagens que todos recebem) | 2/2 | Complete (repositório openluz-banco no ar, vazio) | 2026-12-04 |
 | 20 | Ampliar a Composição e a Prévia (⤢) | 1/1 | Complete | 2026-12-04 |
-| 21 | Adesivos na câmera (PNG preso na cara, olho, boca, mão) | 1/2 | 21-01 fechado (maquete aprovada, como efeito); 21-02 planejado | - |
+| 21 | Adesivos na câmera (PNG preso na cara, olho, boca, mão) | 2/2 | Complete (efeito Adesivos, sem publicar) | 2026-12-15 |
 
 ## Phase Details
 
@@ -408,7 +408,7 @@ no nariz ou numa mão, acompanhando o movimento; vários ao mesmo tempo, com a o
 
 **Plans:**
 - [x] 21-01: prova dos detectores (rosto e mão) e maquete adesivos-camera-mockup.html — fechado em 2026-12-11 ("aprovado, como efeito")
-- [ ] 21-02: efeito Adesivos no programa (planejado em 2026-12-11)
+- [x] 21-02: efeito Adesivos no programa — fechado em 2026-12-15 ("ta legal" com a webcam)
 
 ## Ideias para um marco futuro
 

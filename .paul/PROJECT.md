@@ -54,6 +54,7 @@ fbarretto). Pasta local `OneDrive/Documentos/projecionista-pc`, remote `origin`.
 - [x] Slices em polígono na Saída avançada (com lápis, pontos, Exportar SVG) — v0.2
 - [x] Saída avançada igual à Advanced Output do Resolume (28 diferenças do 07-03 fechadas) — v0.2
 - [x] Estável com dois projetores, 4K e efeitos nas duas saídas (12-18, 12-19) — v0.2
+- [x] Adesivos na câmera: PNGs presos na cara, olhos, boca, nariz e mãos, como efeito (local, YuNet + mãos do MediaPipe em ONNX) — Fase 21 (sem publicar)
 
 ### Active (In Progress)
 
@@ -129,6 +130,7 @@ teste `PROJ_TEST=<pasta> electron .`; CDP na porta 9333 para verificar a interfa
 | Webcam pela câmera virtual do OBS, sem câmera própria | A DLL assinada do OBS dispensa certificado; cada computador precisa do OBS instalado | 2026-11-02 | Active |
 | Corte da v0.2.0: Windows estável com o que existe | O programa nunca acabava | 2026-11-11 | Done (v0.2.0 publicada) |
 | Depth e Slice Delay fora da v0.3 | Decisão do Felipe | 2026-11-13 | Active |
+| Adesivos como efeito (não como fonte), detector só sobe com o efeito | Funciona em qualquer imagem; não pesa sem ele | 2026-12-11 | Active |
 
 ## Success Metrics
 
@@ -161,4 +163,4 @@ teste `PROJ_TEST=<pasta> electron .`; CDP na porta 9333 para verificar a interfa
 
 ---
 *PROJECT.md — Updated when requirements or context change*
-*Last updated: 2026-11-20 after v0.2 Automape e provas no equipamento*
+*Last updated: 2026-12-15 after Phase 21 (Adesivos na câmera)*
