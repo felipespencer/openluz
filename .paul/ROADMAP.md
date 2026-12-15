@@ -336,6 +336,9 @@ modelo novo Fable 5.2). Primeiro só leitura; conserto depois, com as baterias r
 - [x] 13-04: polígono no COMO-USAR e no rascunho das notas — fechado em 2026-11-16, só local
 - [x] 13-05: 0.3.0-beta.3 gerada e instalada no CAIOPRADO — fechado em 2026-11-16; publicada como pré-release em 2026-11-17
 - [x] 13-06: atualização automática pelo GitHub (procura ao abrir, baixa no fundo, instala ao fechar; menu e opção de desligar) — fechado em 2026-12-03 (11/11)
+- [x] 13-09: 0.3.0-beta.19 publicada (Adesivos) — fechado em 2026-12-15, sem selftest a pedido
+- [ ] 13-10: Microsoft Store (MSIX) e winget — planejado em 2026-12-15
+- [ ] 13-11: Uptodown, Softonic, AlternativeTo, SourceForge, Chocolatey e Scoop — a planejar
 
 ### Phase 14: Saída 3D
 
