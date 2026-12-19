@@ -10,7 +10,7 @@ export class Segmenter {
     this.native = false;   // vira true quando o processo nativo (onnxruntime-node + DirectML, pela porta do preload) responde
     this.size = 192; this.fps = 30;                                                                   // Baixa
     this.rvm = { 1: { W: 640, H: 384 }, 2: { W: 960, H: 544 }, ratio: 0.5, fps: 15 };                // WebGPU (reserva): Média, Alta (largura e altura múltiplas de 32: o grafo remendado exige)
-    this.nat = { ppmattingv2: { 1: { W: 480, H: 384 }, 2: { W: 480, H: 384 } }, fps: 32 };   // nativo (12-36): Média e Alta = PP-MattingV2 480×384, o tamanho do Medium do Resolume 7.29   // cadência dos pedidos: acima dos 30 do vídeo porque o tick (30 Hz) com a trava de 1/fps dava só ~24; os pedidos em voo (3) é que limitam
+    this.nat = { ppmattingv2: { 1: { W: 480, H: 384 }, 2: { W: 480, H: 384 } }, rvm: { 1: { W: 640, H: 384 }, 2: { W: 640, H: 384 } }, fps: 32 };   // Alta = mesmo tamanho: 704×384, 800×448 e 960×544 caem num degrau (~60 ms de modelo e limpeza, atraso 5–7 quadros) no programa, embora soltos rodem iguais   // 12-42: Média e Alta = RVM (ratio 0,5, quadro inteiro; ver kindOf); o PP-MattingV2 fica para voltar atrás   // nativo (12-36): Média e Alta = PP-MattingV2 480×384, o tamanho do Medium do Resolume 7.29   // cadência dos pedidos: acima dos 30 do vídeo porque o tick (30 Hz) com a trava de 1/fps dava só ~24; os pedidos em voo (3) é que limitam
     this.nextId = 1; this.pending = new Map(); this.worker = null;
     this.natFails = 0;   // sem valor inicial, o ++ dava NaN e a queda para a reserva nunca disparava antes da primeira máscara
     this.reaberturas = 0;
@@ -19,7 +19,8 @@ export class Segmenter {
   // que modelo roda para este efeito: nativo → fast / ppmattingv2; WebGPU → fast / precise (RVM)
   // 12-36: a Alta também é o PP-MattingV2 480×384: no Resolume 7.29 a Alta saiu quase igual à Média (1 a 7/255 de diferença em 10 fotos) e só
   // treme menos; o MODNet que usávamos perdia os braços (IoU 0,61 no f05). A Alta aqui = mesmo modelo, mais suavidade no tempo (seg-post).
-  kindOf(f) { const q = this.quality(f); if (this.native) return q <= 0 ? 'fast' : 'ppmattingv2'; return q >= 1 && this.gpu && !this.noPrecise ? 'precise' : 'fast'; }
+  kindOf(f) { const q = this.quality(f); if (this.native) return q <= 0 ? 'fast' : 'rvm';   // 12-42: RVM (decisão do Felipe, 2026-12-18; 12-40/12-41: cadeira 3,8% contra 67,5%, braços e dedos inteiros)
+     return q >= 1 && this.gpu && !this.noPrecise ? 'precise' : 'fast'; }
   dims(kind, q) { if (kind === 'fast') return [this.size, this.size]; const qq = Math.max(1, Math.min(2, q)); if (kind === 'precise') { const d = this.rvm[qq]; return [d.W, d.H]; } const d = this.nat[kind][qq]; return [d.W, d.H]; }
   fpsOf(kind) { return this.native ? this.nat.fps : kind === 'precise' ? this.rvm.fps : this.fps; }
   start() {

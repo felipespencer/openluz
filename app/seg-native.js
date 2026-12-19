@@ -3,7 +3,8 @@
 //   Qualidade Baixa — PP-HumanSeg (PaddleSeg, Apache 2.0, vendor/pphumanseg): 192×192, fundo/pessoa.
 //   Média e Alta — PP-MattingV2 (PaddleSeg, Apache 2.0, vendor/ppmattingv2) em 480×384, o tamanho do Medium do Resolume (12-36);
 //   a Alta difere só na suavidade no tempo (seg-post). O MODNet-HRNet 640 (vendor/modnet-hrnet) ficou sem uso.
-//   (RVM, vendor/rvm, fica para a reserva pela WebGPU na janela.)
+//   12-42 (2026-12-18): Média e Alta agora são o RVM (vendor/rvm, GPL-3.0), 640×384 nas duas (tamanho maior cai num degrau de ~60 ms no programa, ver 12-42-MEDIDAS), ratio 0,5, quadro inteiro, com a memória
+//   recorrente por efeito; o PP-MattingV2 e o detector de pessoa seguem aqui, sem uso no padrão, para voltar atrás. Na WebGPU o RVM também é a reserva.
 // Recebe o quadro já no tamanho do modelo como RGBA (Uint8), devolve a máscara 0..255 já limpa, na ordem do
 // efeito do Resolume 7.28: máscara dura, suavidade no tempo (com portão de movimento), fechar buracos
 // (inundação), filtrar pontinhos (componentes conexos), borda suave (desfoque), refinar borda (erosão). O refino guiado pela imagem fica no shader do efeito, na hora de esticar.
@@ -82,6 +83,7 @@ async function run(msg) {
   const { id, fx, rgba, W, H, kind, ratio, params, reset } = msg;
   let e = st.get(fx); if (!e) { e = { rec: null }; st.set(fx, e); }
   if (reset) e.rec = null;
+  if (kind === 'rvm' && e.recKey !== W + 'x' + H) { e.rec = null; e.recKey = W + 'x' + H; }   // trocou de qualidade (tamanho): a memória do RVM é do tamanho antigo
   const key = modelKey(kind, W), M = MODELS[key], s = sess[key]; const T = { t0: performance.now() }; if (msg.ts) msg.ts.modeloIni = (performance.timeOrigin + performance.now());
   const src = tensor(rgba, W, H, M.k, M.b); T.prep = performance.now();
   let outP;
@@ -144,12 +146,13 @@ function send(m, transfer) { if (port) port.postMessage(m, transfer || []); }
 let warmed = false;
 async function warm() {
   if (warmed || !ort) return; warmed = true;
-  for (const [kind, n, nh] of [['fast', 192, 192], ['ppmattingv2', 480, 384], ['pessoa', DS, DS]]) {
+  for (const [kind, n, nh] of [['fast', 192, 192], ['rvm', 640, 384]]) {   // 12-42: Média e Alta = RVM (o PP-MattingV2 e o detector ficam fora do aquecimento)
     try {
       if (!sess[kind]) { if (failed[kind]) continue; await load(kind); if (!sess[kind]) continue; }
       while (busy) await new Promise(r => setTimeout(r, 50));
       busy = true; const t0 = performance.now();
-      try { const s = sess[kind]; await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', new Float32Array(3 * n * nh), [1, 3, nh, n]) }); send({ type: 'warm', kind, n, ms: Math.round(performance.now() - t0) }); }
+      try { const s = sess[kind], x = new ort.Tensor('float32', new Float32Array(3 * n * nh), [1, 3, nh, n]); const z = () => new ort.Tensor('float32', new Float32Array([0]), [1, 1, 1, 1]);
+        await s.run(kind === 'rvm' ? { src: x, downsample_ratio: new ort.Tensor('float32', new Float32Array([0.5]), [1]), r1i: z(), r2i: z(), r3i: z(), r4i: z() } : { [s.inputNames[0]]: x }); send({ type: 'warm', kind, n, ms: Math.round(performance.now() - t0) }); }
       finally { busy = false; }
     } catch (e) { send({ type: 'err', msg: 'Aquecimento do recorte (' + kind + ' ' + n + '): ' + (e.message || e) }); }
   }
