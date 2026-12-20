@@ -16,6 +16,7 @@ import { LaserModule } from './laser.js';
 import { Panels } from './panels.js';
 import { Browser } from './browser.js';
 import { Recorder } from './record.js';
+import { Live, liveDialog } from './live.js';
 import { mkFx, cloneFx } from './effects.js';
 import { AUTOPILOT, GROUP, XFADE, serializeComposition, deserializeComposition, SETTINGS } from './composition.js';
 import { Menubar, openDialog, askText, confirmBox, installShortcuts, shortcutsDialog } from './menus.js';
@@ -1450,7 +1451,7 @@ function montPinta(m, desenhar) {
 // Prévia vazia (12-33): o que está no ar, no canvas de cada tela; a que não está sendo desenhada pelo laço (saída fechada) é desenhada aqui
 function montNoAr(m) {
   montPinta(m, (sc) => {
-    const vista = saidaAberta(sc) || (ao.open && ao.curScreen() === sc) || recorder.tela === sc;
+    const vista = saidaAberta(sc) || (ao.open && ao.curScreen() === sc) || recorder.tela === sc || live.tela === sc;
     if (!vista) { montSujou = true; screenCanvas(sc); engine.renderScreen(sc, state.layers, state.screens); engine.blit(sc.ctx, sc.w, sc.h); }
     return sc.cv && sc.cv.width ? [sc.cv, 0, 0, sc.cv.width, sc.cv.height] : null;
   });
@@ -1755,9 +1756,9 @@ function saidasDialog() {
       body.appendChild(K.pselect('Quadros/s', 'Quadros/s da gravação|Acima dos quadros/s da composição, repete quadros.', [['30', '30'], ['60', '60']], String(s.rec.fps), v => { s.rec.fps = +v; }));
       body.appendChild(K.pseg('Qualidade', 'Qualidade da gravação|Mais qualidade, arquivo maior.', [['low', 'Baixa'], ['normal', 'Normal'], ['high', 'Alta']], recorder.opts.preset, v => { recorder.opts.preset = v; }));
       body.appendChild(K.pselect('Formato', 'Formato|WebM sai na hora. MP4 (H.264) toca em qualquer lugar e é convertido ao parar, pela placa de vídeo quando der.', [['webm', 'WebM (leve, sai na hora)'], ['mp4', 'MP4 H.264 (converte ao parar)']], s.rec.fmt, v => { s.rec.fmt = v; }));
-      body.appendChild(K.phead('Transmissão ao vivo', 'Transmissão ao vivo|YouTube, Instagram, Twitch… Entra com a Fase 15.'));
-      body.appendChild(K.prow('Serviço', 'Transmissão|Ainda não existe: fica aqui quando a Fase 15 for feita.', el('span', 'pinfo', 'em breve (Fase 15)')));
-      body.appendChild(K.prow('Banda de saída', 'Banda de saída|Quantos megabits por segundo a live manda (ex.: 3, 4,5, 6 Mbps). Entra com a Fase 15.', el('span', 'pinfo', 'em breve (Fase 15)')));
+      body.appendChild(K.phead('Transmissão ao vivo', 'Transmissão ao vivo|YouTube, Instagram, Twitch… Tudo da live fica em OUTPUT › Transmitir.'));
+      { const [lw, lh] = live.tamanho(), b = el('button', '', 'Abrir Transmitir…'); b.type = 'button'; b.onclick = () => liveDialog(live);
+        body.appendChild(K.prow('Live', 'Live|Serviço, chave, imagem, banda e som da live ficam na janela Transmitir.', el('span', 'pinfo', live.noAr ? 'AO VIVO agora' : (live.temChave[live.o.servico] ? live.o.servico : 'sem chave') + ' · ' + lw + '×' + lh + ' · ' + String(live.o.banda).replace('.', ',') + ' Mbps'), b)); }
     },
     buttons: [{ label: 'Cancelar' }, { label: 'OK', primary: true, fn: () => {
       if (c.w !== state.settings.w || c.h !== state.settings.h || c.fps !== state.settings.fps) { markUndo(); applySettings({ ...state.settings, w: c.w, h: c.h, fps: c.fps }); render(); }
@@ -1965,6 +1966,17 @@ function renderRecBtn() {
 }
 const recorder = new Recorder({ compCanvas: monCanvas, screens: () => state.screens, screenCanvas, desktop: D, toast, onChange: () => { if (browser.tab === 'rec') browser.render(); renderRecBtn(); }, dir: window.__recDir || '', toClip: recordingToClip });
 $('btnRec').onclick = () => { if (recorder.state === 'idle') recorder.start(); else recorder.stop(); };
+// Transmitir ao vivo (15-02): a live usa o mesmo desenho da Composição (ou de um projetor) que o REC; AO VIVO na barra enquanto está no ar
+function renderLiveTag() {
+  const t = $('liveTag'); if (!t) return; t.hidden = !live.noAr;
+  t.classList.toggle('voltando', live.fase !== 'no-ar'); $('liveT').textContent = live.fase === 'no-ar' ? live.tempo() : live.fase === 'voltando' ? 'voltando…' : 'conectando…';
+  t.title = live.saude() + ' · clique para abrir a janela Transmitir';
+}
+const live = new Live({ compCanvas: monCanvas, screens: () => state.screens, screenCanvas, audio, desktop: D, toast, onChange: renderLiveTag,
+  saidasAbertas: () => state.screens.some(s => s.win && !s.win.closed), fechaSaidas: () => closeOutputs(), abreSaidas: () => openOutputs() });
+window.__live = live; window.__serializa = () => serializeComposition(state, laser, COLS);   // baterias (tools/live-check.mjs): a chave não pode ir na composição
+setInterval(() => { if (live.noAr) renderLiveTag(); }, 1000);
+$('liveTag').onclick = () => liveDialog(live);
 const browser = new Browser({ iaDialog: (depois) => iaDialog(depois),
   desktop: D, toast, setDrag: (d) => { drag = d; }, preview: previewFile, recorder, comps, prepareFile, preparingFile: (p) => preparingNow.has(p) ? preparingNow.get(p) : null,
   putInSelection: (d) => { const s = state.sel || { l: state.selLayer, c: 0 }; const col = state.sel ? s.c : state.layers[s.l].clips.findIndex(c => !c); dropInto(s.l, col < 0 ? 0 : col, d, null, false); },
@@ -2177,6 +2189,7 @@ const menuDefsTodos = () => [
     { label: 'Mostrar saídas (trazer para a frente)', disabled: !open, fn: () => openOutputs() },
     { label: 'Projetores…', fn: () => projectorWizard(false) },
     { label: 'Formato das saídas…', fn: () => saidasDialog() },
+    { label: live.noAr ? 'Transmitir… (AO VIVO)' : 'Transmitir…', foraAlgo: false, disabled: !live.disponivel, fn: () => liveDialog(live) },
     { label: 'Avançada…', fn: () => ao.show() },
     { label: 'Automape… · em desenvolvimento', foraAlgo: true, fn: () => automape.open() }, '-',
     { label: 'Identificar telas', fn: () => { ao.identify(); if (!open) toast('Abra a saída para ver o nome em cada tela'); } },
@@ -2354,7 +2367,7 @@ function frame() {
   if (window.__tap) try { window.__tap(engine, now); } catch { }   // só testes (tools/estresse): lê a composição deste quadro
   webcam.tick();
   // monitor e prévia são cópias de 1080p: com saídas abertas (e sem gravar), o monitor vai a cada 2 quadros e a prévia a cada 3
-  const nOut = state.screens.filter(sc => sc.win && !sc.win.closed).length, gravando = recorder.state === 'recording';
+  const nOut = state.screens.filter(sc => sc.win && !sc.win.closed).length, gravando = recorder.state === 'recording' || live.noAr;   // a live (15-02) copia o monitor: ele vai todo quadro
   if (!nOut || gravando || loop.frames % 2 === 0) { if (state.testCard) engine.cardToCanvas(); engine.blit(monCtx); }   // Test Card ligado: o quadro Composição mostra o test card, como as saídas (pedido de 2026-11-16)
   thumbSources();
   const pc = previewCell();
@@ -2369,7 +2382,7 @@ function frame() {
   // telas que outro slice usa como fonte vão primeiro e são desenhadas mesmo fechadas (sem copiar para janela nenhuma)
   const pedidas = engine.need ? engine.need.screens : new Set(), ordem = pedidas.size ? [...state.screens].sort((a, b) => pedidas.has(b.uid) - pedidas.has(a.uid)) : state.screens;
   for (const sc of ordem) {
-    const open = sc.win && !sc.win.closed, vista = open || (ao.open && ao.curScreen() === sc) || recorder.tela === sc;   // a tela que está sendo gravada é desenhada mesmo com a saída fechada
+    const open = sc.win && !sc.win.closed, vista = open || (ao.open && ao.curScreen() === sc) || recorder.tela === sc || live.tela === sc;   // a tela que está sendo gravada é desenhada mesmo com a saída fechada
     if (!vista && !(pedidas.has(sc.uid) && sc.enabled)) continue;
     try { if (vista) screenCanvas(sc); engine.renderScreen(sc, state.layers, state.screens); if (vista) engine.blit(sc.ctx, sc.w, sc.h); }
     catch (e) { loopErro(e, 'tela ' + (sc.name || sc.id)); }   // o erro de uma tela não tira as outras do ar
@@ -2380,6 +2393,7 @@ function frame() {
   if (!ALGODAO && (pvVazia ? (!nOut || loop.frames % 3 === 0) : pvQuadro)) try { const m = montQuadro('prevScr', pvVazia || previaMontavel(pc), pvVazia); if (m) pvVazia ? montNoAr(m) : montPrevia(m, !!pc); } catch (e) { loopErro(e, 'Prévia nos projetores'); }
   // as montagens desenham telas na placa: no fim do quadro o motor volta a mostrar a composição
   if (montSujou) { montSujou = false; engine.copyTo(engine.comp.t, engine.W, engine.H); }
+  if (live.noAr || live.previa) try { live.quadro(); } catch (e) { loopErro(e, 'live'); }   // quadro pronto: a live leva este (15-02)
   tickAutopilot(now);
 }
 const webcam = new WebcamOut(engine, D);

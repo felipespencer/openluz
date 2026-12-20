@@ -83,6 +83,17 @@ contextBridge.exposeInMainWorld('projDesktop', {
     show: (path) => ipcRenderer.invoke('rec:show', path),
     mp4: (path) => ipcRenderer.invoke('rec:mp4', path),
   },
+  // Transmitir ao vivo (15-02): o vídeo e o som gravados pela página vão em pedaços para o ffmpeg, que manda ao serviço
+  live: {
+    config: () => ipcRenderer.invoke('live:config'),
+    salvar: (o) => ipcRenderer.invoke('live:salvar', o),
+    verChave: (servico) => ipcRenderer.invoke('live:verChave', servico),
+    begin: (o) => ipcRenderer.invoke('live:begin', o),
+    chunk: (id, bytes) => ipcRenderer.invoke('live:chunk', id, bytes),
+    end: (id) => ipcRenderer.invoke('live:end', id),
+    upload: () => ipcRenderer.invoke('live:upload'),
+    onEstado: (fn) => ipcRenderer.on('live:estado', (_e, s) => fn(s)),
+  },
 });
 contextBridge.exposeInMainWorld('projLaser', {
   discover: () => ipcRenderer.invoke('laser:discover'),

@@ -37,6 +37,9 @@ export class AudioEngine {
     this.buf = new Uint8Array(this.analyser.frequencyBinCount);
     return ac;
   }
+  // Transmitir ao vivo (15-02): uma saída do master em MediaStream, só enquanto a live existe; o que se ouve não muda
+  liveDest() { const ac = this.ensure(); const d = ac.createMediaStreamDestination(); this.master.connect(d); return d; }
+  soltaDest(d) { try { this.master.disconnect(d); } catch { } }
   // liga um clipe de vídeo ao grafo (uma vez por elemento; depois disso o som só sai por aqui)
   attach(c) {
     const el = c.el; if (!el || !(el instanceof HTMLMediaElement) || c.srcNode) return;

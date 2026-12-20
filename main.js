@@ -198,13 +198,18 @@ const presetFile = (name) => {
   return path.join(PRESET_DIR(), safe + '.json');
 };
 
+// Baterias com imagem (PROJ_ESCONDIDO=1): o programa e as saídas abrem transparentes e sem pegar o mouse, para rodar clipes
+// de teste (que piscam) sem nada aparecer na tela de quem está no PC. O desenho continua igual: a captura é a mesma.
+const ESCONDIDO = process.env.PROJ_ESCONDIDO ? { opacity: 0, skipTaskbar: true, focusable: false } : {};
 function createMain() {
   const win = new BrowserWindow({
     width: 1600, height: 900, minWidth: 1100, minHeight: 680,
     backgroundColor: '#1b1c1f', title: 'OpenLuz', autoHideMenuBar: true,
     webPreferences: { ...PREFS, preload: path.join(APP_DIR, 'preload.js'), additionalArguments: ALGODAO ? ['--algodao'] : [] },
+    ...ESCONDIDO,
   });
   mainWin = win;
+  if (process.env.PROJ_ESCONDIDO) win.setIgnoreMouseEvents(true);
   win.webContents.on('render-process-gone', (_e, d) => {
     lastCrash = 'a janela caiu: ' + d.reason + ' (código ' + d.exitCode + ')'; logLine('janela', lastCrash + ' — reabrindo');
     if (d.reason !== 'clean-exit' && d.reason !== 'killed' && !win.isDestroyed()) setTimeout(() => { try { win.webContents.reload(); } catch { } }, 500);
@@ -227,13 +232,15 @@ function createMain() {
     const livre = (d) => !taken.has(d.id) || taken.get(d.id).isDestroyed();   // janela já destruída não segura o monitor
     if (want === 'auto') ext = screen.getAllDisplays().find(d => d.id !== main.id && livre(d)) || null;
     else if (want !== 'window') ext = screen.getAllDisplays().find(d => String(d.id) === want) || null;
-    const base = { backgroundColor: '#000000', title: 'OpenLuz — saída', autoHideMenuBar: true, webPreferences: PREFS };
+    if (process.env.PROJ_ESCONDIDO) ext = null;   // escondido: nunca em tela cheia num monitor (janela comum, transparente)
+    const base = { backgroundColor: '#000000', title: 'OpenLuz — saída', autoHideMenuBar: true, webPreferences: PREFS, ...ESCONDIDO };
     const opts = ext
       ? { ...base, x: ext.bounds.x, y: ext.bounds.y, width: ext.bounds.width, height: ext.bounds.height, fullscreen: true, frame: false }
       : { ...base, width: 960, height: 540 };
     return { action: 'allow', overrideBrowserWindowOptions: opts };
   });
   win.webContents.on('did-create-window', (child, { options }) => {
+    if (process.env.PROJ_ESCONDIDO) child.setIgnoreMouseEvents(true);
     outWins.add(child); child.on('closed', () => { outWins.delete(child); acordado(outWins.size > 0); });
     acordado(true);
     if (!options.fullscreen) return;
@@ -418,13 +425,17 @@ app.whenReady().then(async () => {
   // o caminho oficial do Chromium: a janela de controle pede getDisplayMedia e este tratador entrega a fonte escolhida
   // (getUserMedia com chromeMediaSourceId de uma página derruba o processo principal: NOTREACHED)
   let nextPick = null;   // { key } (página escondida) ou { srcId } (tela/janela), escolhido logo antes do pedido
-  ipcMain.handle('capture:pick', (_e, pick) => { nextPick = pick && typeof pick === 'object' ? pick : null; return true; });
+  // som do PC sem o do próprio OpenLuz (15-04): o Windows só separa por programa a partir do build 20348; antes disso vem tudo junto
+  const SOM_SEM_PROPRIO = process.platform === 'win32' && +(require('os').release().split('.')[2] || 0) >= 20348;
+  ipcMain.handle('capture:pick', (_e, pick) => { nextPick = pick && typeof pick === 'object' ? pick : null; return nextPick && nextPick.loopback ? SOM_SEM_PROPRIO : true; });
   session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
     const pick = nextPick; nextPick = null;
     const quem = String((request && request.frame && request.frame.url) || (request && request.securityOrigin) || '');
     if (!quem.startsWith('app://projecionista')) { logLine('captura', 'pedido de captura de tela recusado para ' + quem.slice(0, 80)); return callback({}); }   // só a janela de controle captura tela e janela
     try {
       // página: a janela fora da tela não entra na lista do desktopCapturer; vai direto pelo id da janela
+      // Som do PC da live (15-03): o som que sai nas caixas (loopback do Windows); a imagem vem junto por exigência do Chromium e a página a descarta
+      if (pick && pick.loopback) { const telas = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }); return callback(telas[0] ? { video: telas[0], audio: SOM_SEM_PROPRIO ? 'loopbackWithoutChrome' : 'loopback' } : {}); }
       if (pick && pick.key) { const w = webPages.get(String(pick.key)); if (w && !w.isDestroyed()) return callback({ video: { id: w.getMediaSourceId(), name: w.getTitle() } }); }
       const list = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 0, height: 0 } });
       const s = (pick && pick.srcId && list.find(x => x.id === pick.srcId)) || list.find(x => x.id.startsWith('screen'));
@@ -671,6 +682,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('lizu:abrirOpenLuz', () => { abrirOpenLuz(); });
   const win = SO_LIZU ? null : createMain();
   // atualização automática pelo GitHub (13-06): só no instalado; procura ao abrir, instala ao fechar
+  require('./live-main.js').instalarLive({ ipcMain, janela: () => mainWin, achaFfmpeg: findFfmpeg, log: (k, m) => logLine(k, m) });   // Transmitir ao vivo (15-02)
   require('./atualizar-main.js').instalarAtualizador({ app, ipcMain, janela: () => mainWin, prefsFile: PREFS_FILE, log: (k, m) => logLine(k, m) });
   if (SO_LIZU) abrirLizu();
   // Background Removal nativo: um utilityProcess roda os modelos no onnxruntime-node com DirectML (como o Resolume);

@@ -769,3 +769,30 @@ body.algodao #btnLaser, body.algodao #midiState, body.algodao #aoAutomape{ displ
 .admenu{ position:fixed; z-index:9999; background:#262626; border:1px solid #444; border-radius:3px; padding:4px; box-shadow:0 6px 18px #0008; min-width:190px; }
 .admenu button{ display:flex; width:100%; gap:8px; align-items:center; background:transparent; border:0; color:#ddd; height:28px; padding:0 6px; cursor:pointer; font:inherit; font-size:12px; }
 .admenu button:hover{ background:#333; } .admenu img{ width:30px; height:22px; object-fit:contain; } .admenu small{ margin-left:auto; color:#888; }
+
+/* Transmitir ao vivo (15-02): etiqueta AO VIVO na barra (o ponto não pisca) e a janela */
+.liveTag{ display:inline-flex; align-items:center; gap:6px; color:#fff; background:#d32f2f; border-radius:3px; padding:2px 8px; font-weight:700; font-size:12px; cursor:pointer; font-variant-numeric:tabular-nums; } .liveTag[hidden]{ display:none; }
+.liveTag i{ width:8px; height:8px; border-radius:50%; background:#fff; } .liveTag b{ font-weight:700; } .liveTag.voltando{ background:#8a5a12; }
+/* janela Transmitir (15-04): rótulos numa coluna de 140 px, notas alinhadas com os valores, linhas que crescem com o conteúdo, nada cortado */
+.liveDlg .dbody{ padding:6px 12px 8px; } .liveDlg .dbody .prow{ grid-template-columns:140px minmax(0,1fr); height:auto; min-height:26px; align-items:center; }
+.liveDlg .prow .pl{ white-space:nowrap; overflow:visible; } .liveDlg .phead{ margin:6px -12px 2px; padding-left:12px; }
+.liveDlg .pv .seg{ max-width:none; } .liveDlg .pv .seg button{ height:24px; padding:0 8px; overflow:visible; text-overflow:clip; }
+.liveDlg .dbody .prow:has(.liveCanal){ padding:6px 0; align-items:start; } .liveDlg .prow:has(.liveCanal) .pl{ line-height:20px; }
+.liveDlg .nota{ margin:0 0 6px 145px; font-size:11.5px; line-height:1.4; color:var(--dim, #9a9ca2); } .liveDlg .nota.aviso{ color:var(--warn, #e2b13c); }
+.liveDlg .livePalco{ width:300px; max-width:100%; height:200px; margin:4px 0 8px 145px; background:#111214; border:1px solid #2c2d31; display:flex; align-items:center; justify-content:center; }
+.liveDlg .livePrevia{ position:relative; background:#000; outline:1px solid #3a3b41; } .liveDlg .livePrevia canvas{ display:block; width:100%; height:100%; } .liveDlg .livePrevia span{ position:absolute; left:5px; top:3px; font-size:10px; color:#fff; opacity:.75; text-shadow:0 0 3px #000; pointer-events:none; }
+.liveDlg .liveNet{ display:flex; gap:8px; align-items:center; } .liveDlg .liveNet span{ flex:1; color:#9a9ca2; } .liveDlg .liveNet span.ok{ color:#3fd0b6; }
+.liveDlg .liveChave{ display:flex; gap:6px; } .liveDlg .liveChave input{ flex:1; min-width:0; }
+.liveDlg .liveCanal{ display:flex; flex-direction:column; align-items:stretch; gap:5px; min-width:0; width:100%; } .liveDlg .liveCanal.off input[type=range], .liveDlg .liveCanal.off .livePct{ opacity:.4; }
+.liveDlg .liveLinha{ display:flex; gap:8px; align-items:center; min-width:0; } .liveDlg .liveLinha input[type=range]{ flex:1; min-width:0; accent-color:#3fd0b6; margin:0; }
+.liveDlg .livePct{ width:48px; text-align:right; color:#e6e6e6; font-variant-numeric:tabular-nums; }
+.liveDlg .liveLiga{ width:34px; height:18px; flex:none; border-radius:9px; border:1px solid #3a3b41; background:#26272b; position:relative; padding:0; cursor:pointer; }
+.liveDlg .liveLiga::after{ content:""; position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%; background:#8a8c92; transition:left .12s; }
+.liveDlg .liveLiga.on{ background:#3fd0b6; border-color:#3fd0b6; } .liveDlg .liveLiga.on::after{ left:18px; background:#06251d; }
+.liveDlg .liveMed{ height:12px; width:100%; align-self:stretch; background:#101113; border:1px solid #2c2d31; position:relative; overflow:hidden; } .liveDlg .liveMed.grande{ flex:1; width:auto; height:16px; }
+.liveDlg .liveMed::after{ content:""; position:absolute; inset:0; background:repeating-linear-gradient(90deg, transparent 0 7px, #101113 7px 9px); }
+.liveDlg .liveMed i{ position:absolute; inset:0; background:linear-gradient(90deg, #2fae6a 0 70.6%, #e2b13c 70.6% 88.2%, #e04545 88.2%); clip-path:inset(0 100% 0 0); }
+.liveDlg .liveCanal select{ max-width:100%; } .liveDlg .liveSomEst.bom{ color:#3fd0b6; }
+.liveDlg .livePe{ display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0 2px; margin-top:6px; border-top:1px solid #2c2d31; }
+.liveDlg .liveSaude{ font-size:12px; color:#9a9ca2; font-variant-numeric:tabular-nums; }
+.liveDlg .liveBotao{ height:34px; padding:0 18px; border:0; border-radius:4px; font-weight:700; font-size:14px; cursor:pointer; background:#d32f2f; color:#fff; white-space:nowrap; } .liveDlg .liveBotao.parar{ background:#5a2020; } .liveDlg .liveBotao:disabled{ opacity:.45; cursor:default; }

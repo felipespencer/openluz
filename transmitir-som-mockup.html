@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquete: Som da live (15-04)</title>
+<meta name="claude:search" content="Maquete da parte de Som da janela Transmitir ao vivo de um programa de projeção. Mostra uma mesinha de som com três entradas (som do programa, som do PC e microfone), cada uma com chave de ligar, volume e medidor, e um medidor do som que vai na live. Tela escura, números de mentira.">
+<style>
+  :root{ --bg:#0d0d0f; --bg2:#1b1b1e; --bg3:#26272b; --line:#2c2d31; --txt:#e6e6e6; --dim:#9a9ca2; --live:#3fd0b6; --accent:#e2b13c; --rec:#ff3b3b; color-scheme:dark; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--bg); color:var(--txt); font:13px/1.45 system-ui, "Segoe UI", sans-serif; padding:16px; }
+  h1{ font-size:17px; margin:0 0 4px; } .intro{ margin:0 0 14px; color:var(--dim); max-width:900px; }
+  .wrap{ display:flex; gap:24px; flex-wrap:wrap; align-items:flex-start; }
+  .dlg{ width:600px; max-width:100%; background:var(--bg2); border:1px solid #3a3b41; box-shadow:0 10px 40px rgba(0,0,0,.5); }
+  .tit{ padding:8px 12px; background:#141518; border-bottom:1px solid var(--line); font-weight:600; }
+  .some{ padding:6px 12px; color:#6f7177; font-size:12px; border-bottom:1px solid var(--line); }
+  .sec{ padding:5px 10px; background:#202125; color:var(--dim); font-size:11px; letter-spacing:.06em; text-transform:uppercase; }
+  .canal{ display:grid; grid-template-columns:34px 118px minmax(0,1fr) 46px; gap:8px; align-items:center; padding:7px 10px 2px; }
+  .canal.off .nome, .canal.off .vol, .canal.off .pct{ opacity:.4; }
+  .nome b{ display:block; font-weight:600; } .nome small{ color:var(--dim); font-size:11px; }
+  .chave{ width:34px; height:18px; border-radius:9px; border:1px solid #3a3b41; background:var(--bg3); position:relative; cursor:pointer; padding:0; }
+  .chave::after{ content:""; position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%; background:#8a8c92; transition:left .12s; }
+  .chave.on{ background:var(--live); border-color:var(--live); } .chave.on::after{ left:18px; background:#06251d; }
+  input[type=range]{ width:100%; accent-color:var(--live); margin:0; }
+  .pct{ text-align:right; font-variant-numeric:tabular-nums; color:var(--txt); }
+  .med{ grid-column:3 / 5; height:6px; background:#101113; border:1px solid var(--line); position:relative; overflow:hidden; }
+  .med i{ position:absolute; inset:0 auto 0 0; width:0; background:linear-gradient(90deg,#2f9c88 0 70%, #c9a038 70% 90%, #c44 90%); background-size:var(--w,400px) 100%; }
+  .sub{ grid-column:3 / 5; color:var(--dim); font-size:11.5px; padding-bottom:5px; }
+  .sub select{ height:22px; background:var(--bg3); color:var(--txt); border:1px solid #3a3b41; max-width:100%; }
+  .saida{ border-top:1px solid var(--line); margin-top:4px; padding:8px 10px 10px; display:grid; grid-template-columns:160px minmax(0,1fr) 70px; gap:8px; align-items:center; }
+  .saida .med{ grid-column:auto; height:10px; } .saida b{ font-weight:600; }
+  .estado{ grid-column:1 / 4; font-size:12px; color:var(--dim); } .estado.ok{ color:var(--live); } .estado.warn{ color:var(--accent); }
+  .side{ max-width:380px; color:var(--dim); } .side h2{ color:var(--accent); font-size:13px; margin:4px 0 6px; } .side ul{ margin:0; padding-left:18px; } .side li{ margin:5px 0; } .side b{ color:var(--txt); }
+</style>
+</head>
+<body>
+<h1>Som da live: uma mesinha no lugar dos seis botões</h1>
+<p class="intro">Maquete só da parte de <b>Som</b> da janela Transmitir. Os medidores aqui se mexem de mentira. Liga, desliga e mexe nos volumes para ver como fica.</p>
+<div class="wrap">
+  <div class="dlg">
+    <div class="tit">Transmitir ao vivo</div>
+    <div class="some">… Destino, Serviço, Imagem e Banda continuam como estão …</div>
+    <div class="sec">Som</div>
+
+    <div class="canal" data-c="pc">
+      <button class="chave on" aria-label="Ligar som do PC"></button>
+      <div class="nome"><b>Som do PC</b><small>tudo que sai nas caixas</small></div>
+      <input class="vol" type="range" min="0" max="150" value="100" aria-label="Volume do som do PC"><span class="pct">100%</span>
+      <div></div><div></div><div class="med"><i></i></div>
+      <div></div><div></div><div class="sub">Navegador, Spotify, os clipes do OpenLuz: o que você ouve é o que vai.</div>
+    </div>
+
+    <div class="canal off" data-c="clipes">
+      <button class="chave" aria-label="Ligar só os clipes"></button>
+      <div class="nome"><b>Só os clipes</b><small>som do OpenLuz</small></div>
+      <input class="vol" type="range" min="0" max="150" value="100" aria-label="Volume dos clipes"><span class="pct">100%</span>
+      <div></div><div></div><div class="med"><i></i></div>
+      <div></div><div></div><div class="sub" id="clipesNota">Já vai junto no Som do PC. Ligue este no lugar para a live não pegar os avisos do Windows nem outros programas.</div>
+    </div>
+
+    <div class="canal off" data-c="mic">
+      <button class="chave" aria-label="Ligar microfone"></button>
+      <div class="nome"><b>Microfone</b><small>sua voz</small></div>
+      <input class="vol" type="range" min="0" max="150" value="100" aria-label="Volume do microfone"><span class="pct">100%</span>
+      <div></div><div></div><div class="med"><i></i></div>
+      <div></div><div></div><div class="sub"><select aria-label="Qual microfone"><option>Microfone padrão do Windows</option><option>Microfone (USB Audio)</option><option>Microfone do notebook</option></select></div>
+    </div>
+
+    <div class="saida">
+      <b>Vai na live</b><div class="med" id="medSaida"><i></i></div><span class="pct" id="db">−12 dB</span>
+      <div class="estado ok" id="estado">Som bom.</div>
+    </div>
+  </div>
+
+  <div class="side">
+    <h2>O que muda</h2>
+    <ul>
+      <li>Cada som tem a sua <b>chave</b>, o seu <b>volume</b> e o seu <b>medidor</b>: você vê se está chegando som antes de entrar ao vivo.</li>
+      <li><b>Som do PC</b> e <b>Só os clipes</b> não ligam juntos, porque o som do PC já traz os clipes (dobraria).</li>
+      <li>O <b>microfone</b> deixa escolher qual é.</li>
+      <li><b>Vai na live</b> mostra a mistura final e avisa se está mudo ou alto demais.</li>
+      <li>Tudo vale <b>na hora, com a live no ar</b>. Hoje só vale na próxima live.</li>
+      <li>O que sai nas caixas não muda.</li>
+    </ul>
+    <p style="margin-top:12px">Responda <b>aprovado</b> ou diga o que muda.</p>
+  </div>
+</div>
+<script>
+const canais = [...document.querySelectorAll('.canal')].map(n => ({ n, id: n.dataset.c, ch: n.querySelector('.chave'), vol: n.querySelector('.vol'), pct: n.querySelector('.pct'), bar: n.querySelector('.med i'), niv: 0 }));
+const por = (id) => canais.find(c => c.id === id);
+const base = { pc: 0.55, clipes: 0.45, mic: 0.35 };
+function liga(c, on) { c.ch.classList.toggle('on', on); c.n.classList.toggle('off', !on); }
+for (const c of canais) {
+  c.ch.onclick = () => {
+    const on = !c.ch.classList.contains('on'); liga(c, on);
+    if (on && c.id === 'pc') liga(por('clipes'), false);
+    if (on && c.id === 'clipes') liga(por('pc'), false);
+    document.getElementById('clipesNota').textContent = por('pc').ch.classList.contains('on') ? 'Já vai junto no Som do PC. Ligue este no lugar para a live não pegar os avisos do Windows nem outros programas.' : 'Só o som dos clipes do OpenLuz. Outros programas não entram.';
+  };
+  c.vol.oninput = () => { c.pct.textContent = c.vol.value + '%'; };
+}
+let t = 0;
+setInterval(() => {
+  t += 0.25; let soma = 0;
+  for (const c of canais) {
+    const on = c.ch.classList.contains('on');
+    const alvo = on ? Math.min(1, base[c.id] * (c.vol.value / 100) * (0.75 + 0.25 * Math.sin(t * (c.id === 'mic' ? 1.7 : 1.1) + c.id.length))) : 0;
+    c.niv += (alvo - c.niv) * 0.25; c.bar.style.width = (c.niv * 100).toFixed(1) + '%'; c.bar.style.setProperty('--w', c.bar.parentNode.clientWidth + 'px');
+    soma += c.niv;
+  }
+  const s = Math.min(1, soma), m = document.querySelector('#medSaida i'); m.style.width = (s * 100).toFixed(1) + '%'; m.style.setProperty('--w', m.parentNode.clientWidth + 'px');
+  const db = s < 0.01 ? null : Math.round(20 * Math.log10(s) * 1.6);
+  document.getElementById('db').textContent = db == null ? '—' : (db >= 0 ? '0' : '−' + Math.abs(db)) + ' dB';
+  const e = document.getElementById('estado'), algum = canais.some(c => c.ch.classList.contains('on'));
+  if (!algum) { e.className = 'estado warn'; e.textContent = 'Nada ligado: a live vai muda.'; }
+  else if (s < 0.03) { e.className = 'estado warn'; e.textContent = 'Não está chegando som. Confira se tem algo tocando e os volumes.'; }
+  else if (s > 0.9) { e.className = 'estado warn'; e.textContent = 'Alto demais: vai distorcer. Baixe um dos volumes.'; }
+  else { e.className = 'estado ok'; e.textContent = 'Som bom.'; }
+}, 120);
+</script>
+</body>
+</html>

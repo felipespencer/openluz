@@ -5,7 +5,7 @@
 // Saída: tools/algodao-medir-resultado.json e uma linha por situação no terminal.
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs'; import path from 'node:path';
-const PROJ = 'C:/Users/felip/OneDrive/Documentos/projecionista-pc';
+const PROJ = 'C:/Users/felip/projetos/projecionista-pc';
 const COPIA = 'D:/algodao-medir/openluz', VAZIO = 'D:/algodao-medir/vazio', UD = 'D:/algodao-medir/userdata';
 const EXE = path.join(PROJ, 'node_modules/electron/dist/electron.exe');
 const PORT = 9333, base = 'http://127.0.0.1:' + PORT, MED = +(process.env.MED || 30);
