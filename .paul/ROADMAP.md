@@ -359,7 +359,11 @@ modelo novo Fable 5.2). Primeiro só leitura; conserto depois, com as baterias r
 
 **Plans:**
 - [x] 15-01: maquete do Saída › Transmitir — aprovada em 2026-12-02 (confirmada em 2026-12-15)
-- [ ] 15-02: Transmitir no programa (RTMP/RTMPS pelo ffmpeg embarcado, janela da maquete, AO VIVO na barra) — planejado em 2026-12-15
+- [x] 15-02: Transmitir no programa (RTMP/RTMPS pelo ffmpeg embarcado, janela da maquete, AO VIVO na barra) — fechado em 2026-12-20
+- [x] 15-03: conserto depois do teste no Instagram (prévia, Sua internet, Som do PC, endereço do Instagram) — fechado em 2026-12-20
+- [x] 15-04: mesinha de som da live (Som do PC, Clipes e Microfone juntos, volume e medidor) — fechado em 2026-12-20; publicada na 0.3.0-beta.20
+
+**Status:** ✅ Fase 15 completa em 2026-12-20
 
 ### Phase 16: Conector para IAs
 
