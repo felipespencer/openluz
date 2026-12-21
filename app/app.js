@@ -1164,7 +1164,7 @@ function previewFile(path, name) { previewPath = path; previewName = name; state
 state.screens = M.defaultScreens(COMP_W, COMP_H);
 let displays = [];
 if (D && D.onDisplays) D.onDisplays((d) => { displays = d; renderScreens(); if (ao.open) ao.renderProps(); toast(d.length === 1 ? 'Só o monitor de controle ligado' : d.length + ' monitores ligados'); });   // projetor ligado ou tirado com o programa aberto (achado 36)
-if (D) D.displays().then(async (d) => { displays = d; renderScreens(); try { const p = await D.prefs.get(); const test = await D.isTest(); if (!p.noWizard && !test) { projectorWizard(true); D.prefs.set({ ...p, noWizard: true }).catch(() => { }); } } catch { } }).catch(() => { });   // visto uma vez, não volta sozinho ("perguntar sempre" no próprio assistente religa)
+if (D) D.displays().then(async (d) => { displays = d; renderScreens(); try { const p = await D.prefs.get(); const test = await D.isTest(); if (p.projAoAbrir !== false && !test) projectorWizard(true); } catch { } }).catch(() => { });   // abre toda vez com projetor ligado (pedido de 2026-12-20); "Ao abrir o programa" no próprio assistente desliga
 
 // ---------- assistente de projetores ----------
 // Ao abrir (e no menu OUTPUT → Projetores…): um desenho com os projetores como retângulos que se
@@ -1188,11 +1188,13 @@ function projectorWizard(auto, depois) {   // depois: o que abrir quando este fe
   let any = false;
   for (const s of sel) { const sc = state.screens.find(c => c.device === s.d.id), sl = sc && sc.items.find(i => i.type === 'slice'); if (sl) { s.x = sl.in.x; s.y = sl.in.y; s.vertical = sl.in.h > sl.in.w; any = true; } }
   if (!any) projArrange(sel, 'row'); projNormalize(sel);
-  const o = { open: true, ask: false, drag: null };
+  const o = { open: true, ask: true, drag: null };
+  if (D) D.prefs.get().then(p => { if (p.projAoAbrir === false && o.ask) { o.ask = false; if (o.redo) o.redo(); } }).catch(() => { });
   const colors = ['#39ff14', '#6ec1ff', '#ffb02e', '#ff2d90', '#bf5af2', '#ff9500'];
   openDialog({
     title: 'Projetores', width: 820, onClose: depois || null,
     build: (body, K, redo) => {
+      o.redo = redo;
       body.appendChild(el('p', 'dtext', 'Arraste cada projetor para o lugar dele. ↻ vira em pé ou deitado. Encoste as bordas para emendar; sobreponha um pouco para a emenda suave (soft edge). A composição é o retângulo que envolve todos.'));
       const cv = el('canvas', 'projCv'); cv.width = 720; cv.height = 400; body.appendChild(cv);
       const info = el('p', 'dtext projInfo'); body.appendChild(info);
@@ -1244,7 +1246,7 @@ function projectorWizard(auto, depois) {   // depois: o que abrir quando este fe
       body.appendChild(K.pcheck('Abrir saídas', 'Abrir saídas|Já abre a saída em cada projetor ao confirmar.', o.open, v => { o.open = v; }, o.open ? 'abre ao confirmar' : 'só monta'));
       body.appendChild(K.pcheck('Ao abrir o programa', 'Perguntar|Desmarcado, o assistente fica só no menu OUTPUT → Projetores….', o.ask, v => { o.ask = v; }, o.ask ? 'perguntar sempre' : 'não perguntar mais'));
     },
-    buttons: [{ label: auto || depois ? 'Pular' : 'Cancelar' }, { label: 'Montar', primary: true, fn: () => { applyProjectors(sel.filter(s => s.use), o); if (D) D.prefs.get().then(p => D.prefs.set({ ...p, noWizard: !o.ask })).catch(() => { }); } }],
+    buttons: [{ label: auto || depois ? 'Pular' : 'Cancelar' }, { label: 'Montar', primary: true, fn: () => { applyProjectors(sel.filter(s => s.use), o); if (D) D.prefs.get().then(p => D.prefs.set({ ...p, projAoAbrir: o.ask })).catch(() => { }); } }],
   });
 }
 // monta a composição e as telas a partir do desenho: list = [{ d, vertical, x, y }]
