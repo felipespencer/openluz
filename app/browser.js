@@ -257,13 +257,13 @@ export class Browser {
   // ---------- Gravar ----------
   // ---------- ✦ Claude (16-04): conversa com o Claude, que mexe no programa pelas ferramentas do conector ----------
   renderClaude(P) {
-    const D = window.projDesktop, ch = this.chat || (this.chat = { msgs: [], nivel: 'mexer', modelo: 'claude-opus-5-5', ocupado: false, texto: '' });
+    const D = window.projDesktop, ch = this.chat || (this.chat = { msgs: [], nivel: 'mexer', modelo: 'claude-opus-5-6', ocupado: false, texto: '' });
     if (!D || !D.claudeChat) { P.appendChild(el('div', 'vazio', 'O Claude só funciona no programa instalado no Windows.')); return; }
     if (!this.chatLigado) { this.chatLigado = true; D.claudeChat.onEvento((ev) => this.claudeEvento(ev)); }
     const topo = el('div', 'ccTopo');
     const nv = el('select'); for (const [v, t] of [['mexer', 'Pode mexer'], ['ver', 'Só ver']]) { const o = el('option', '', t); o.value = v; nv.appendChild(o); } nv.value = ch.nivel; nv.onchange = () => { ch.nivel = nv.value; };
     nv.title = 'Pode mexer: o Claude põe clipes no ar, mexe em camadas e efeitos. Só ver: ele só olha.';
-    const md = el('select'); for (const [v, t] of [['claude-opus-5-5', 'Opus 5.5'], ['claude-sonnet-5-5', 'Sonnet 5.5']]) { const o = el('option', '', t); o.value = v; md.appendChild(o); } md.value = ch.modelo; md.onchange = () => { ch.modelo = md.value; };
+    const md = el('select'); for (const [v, t] of [['claude-opus-5-6', 'Opus 5.6'], ['claude-sonnet-5-5', 'Sonnet 5.5']]) { const o = el('option', '', t); o.value = v; md.appendChild(o); } md.value = ch.modelo; md.onchange = () => { ch.modelo = md.value; };
     md.title = 'Modelo do Claude. Os dois gastam crédito da API (a chave de Configuração › IA).';
     const nova = el('button', '', 'Nova conversa'); nova.type = 'button'; nova.disabled = ch.ocupado; nova.onclick = async () => { if (await D.claudeChat.nova()) { ch.msgs = []; this.render(); } };
     topo.append(nv, md, nova); P.appendChild(topo);

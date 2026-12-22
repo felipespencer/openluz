@@ -2,7 +2,7 @@
 // no processo principal, com a chave do Claude que já está no cofre (Configuração › IA); as ferramentas são as mesmas do
 // conector MCP (app/mcp.js) e rodam na janela, pelo mesmo caminho (conector.executa). Manual loop da Messages API: o
 // programa é local e cada ferramenta mexe na janela aberta, então o laço precisa morar aqui.
-const MODELOS = [['claude-opus-5-5', 'Claude Opus 5.5'], ['claude-sonnet-5-5', 'Claude Sonnet 5.5']];
+const MODELOS = [['claude-opus-5-6', 'Claude Opus 5.6'], ['claude-sonnet-5-5', 'Claude Sonnet 5.5']];
 const SISTEMA = `Você é o assistente do OpenLuz, um programa livre de VJ e projeção mapeada, aberto agora no computador da pessoa.
 Você controla o programa pelas ferramentas: veja o estado antes de mexer, faça o que foi pedido e diga em uma ou duas frases o que
 fez. Camadas e colunas são numeradas como na tela (camada 1 é a de baixo, coluna 1 a da esquerda). Fale em português do Brasil,

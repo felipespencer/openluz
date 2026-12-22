@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const { spawn } = require('node:child_process');
 
 const SERVICOS = ['gemini', 'groq', 'ollama', 'claude'];
-const CLAUDE_MODELO = 'claude-opus-5-5';
+const CLAUDE_MODELO = 'claude-opus-5-6';
 // Onde pegar a chave de cada serviço (o Ollama não tem chave: é a página de baixar). Lista fixa: a página só manda o nome.
 const SITES = {
   gemini: 'https://aistudio.google.com/apikey',
@@ -124,6 +124,8 @@ async function pedir(s, modelo, k, { system, user, schema }) {
     }
     if (r.stop_reason === 'refusal') throw new Error('o Claude recusou este pedido');
     if (r.stop_reason === 'max_tokens') throw new Error('a resposta passou do tamanho máximo');
+    // Opus 5.6: a resposta pode parar sem seguir o formato pedido (vem com status 200); o que veio é descartado
+    if (r.stop_reason === 'schema_enforcement_failed') throw new Error('o Claude não conseguiu responder no formato que o programa precisa; tente de novo');
     const b = r.content.find(x => x.type === 'text'); if (!b) throw new Error('o Claude não devolveu texto');
     return jsonDe(b.text);
   }
