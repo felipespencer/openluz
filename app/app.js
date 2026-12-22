@@ -86,7 +86,7 @@ try { engine = new Engine(COMP_W, COMP_H); }
 catch (e) {
   // a placa de vídeo pode estar reiniciando (o processo de GPU acabou de cair): tenta de novo por 8 s, depois reabre o programa
   logW('webgl', 'WebGL2 indisponível ao abrir: ' + e.message);
-  document.body.insertAdjacentHTML('beforeend', '<div id="glWait" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#1b1c1f;color:#d6d7db;font:14px Segoe UI;z-index:9999">A placa de vídeo está reiniciando… aguarde</div>');
+  document.body.insertAdjacentHTML('beforeend', '<div id="glWait" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0e0e0e;color:#ececec;font:14px Segoe UI;z-index:9999">A placa de vídeo está reiniciando… aguarde</div>');
   let n = 0; const again = () => { try { engine = new Engine(COMP_W, COMP_H); location.reload(); } catch { if (++n < 8) setTimeout(again, 1000); else { logW('webgl', 'WebGL2 não voltou; reabrindo o programa'); if (D && D.log) D.log.relaunch(); } } };
   setTimeout(again, 1000);
   throw e;
@@ -1190,7 +1190,7 @@ function projectorWizard(auto, depois) {   // depois: o que abrir quando este fe
   if (!any) projArrange(sel, 'row'); projNormalize(sel);
   const o = { open: true, ask: true, drag: null };
   if (D) D.prefs.get().then(p => { if (p.projAoAbrir === false && o.ask) { o.ask = false; if (o.redo) o.redo(); } }).catch(() => { });
-  const colors = ['#39ff14', '#6ec1ff', '#ffb02e', '#ff2d90', '#bf5af2', '#ff9500'];
+  const colors = ['#ffdf00', '#00c2d1', '#ff7a1a', '#ff2d95', '#bf5af2', '#ff9500'];
   openDialog({
     title: 'Projetores', width: 820, onClose: depois || null,
     build: (body, K, redo) => {
@@ -1396,7 +1396,7 @@ setInterval(() => renderScreens(true), 1000);
 // sobrepõem. Sem nenhuma tela ligada com slice, os quadros mostram a imagem inteira.
 // var (não const): o renderScreens roda antes desta linha na montagem; a vista só começa com projPronto, no fim do arquivo
 var projSugFechada = '', projPronto = false, monts = {}, montSujou = false;
-const MONT_CORES = ['#3fd0b6', '#e2b13c', '#6ec1ff', '#ff2d90', '#bf5af2', '#ff9500'];
+const MONT_CORES = ['#ffdf00', '#00c2d1', '#ff7a1a', '#ff2d95', '#bf5af2', '#ff9500'];
 // onde a tela fica na montagem, em pixels da composição: a caixa das entradas dela, com a forma do projetor; rot desfaz o giro
 // da saída (projetor em pé que o Windows vê deitado)
 function montGeo(sc) {
