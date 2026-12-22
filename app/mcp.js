@@ -34,6 +34,29 @@ export const FERRAMENTAS = [
   T('bpm', 'BPM', 'Muda o BPM do relógio (20 a 500).', { valor: { type: 'number', minimum: 20, maximum: 500 } }, ['valor']),
   T('salvar_composicao', 'Salvar composição', 'Salva a composição com um nome.', { nome: { type: 'string' } }, ['nome']),
   T('abrir_composicao', 'Abrir composição', 'Abre uma composição salva (a atual é substituída; Ctrl+Z não volta isso).', { nome: { type: 'string' } }, ['nome']),
+  // 16-05: grade e clipe (controle total, parte 1)
+  T('criar_camada', 'Criar camada', 'Cria uma camada nova em cima de todas (ou acima da camada indicada).', { acima_de: num('Cria logo acima desta camada.'), nome: { type: 'string' } }),
+  T('renomear_camada', 'Renomear camada', 'Troca o nome da camada.', { camada: CAMADA, nome: { type: 'string' } }, ['camada', 'nome']),
+  T('duplicar_camada', 'Duplicar camada', 'Duplica a camada com os clipes, efeitos e ajustes.', { camada: CAMADA }, ['camada']),
+  T('apagar_camada', 'Apagar camada', 'Apaga a camada e os clipes dela em todos os decks.', { camada: CAMADA }, ['camada']),
+  T('criar_coluna', 'Criar coluna', 'Cria uma coluna vazia depois da coluna indicada (sem ela, no fim).', { depois_de: num('Cria logo depois desta coluna.') }),
+  T('duplicar_coluna', 'Duplicar coluna', 'Duplica a coluna com os clipes.', { coluna: COLUNA }, ['coluna']),
+  T('apagar_coluna', 'Apagar coluna', 'Apaga a coluna e os clipes dela.', { coluna: COLUNA }, ['coluna']),
+  T('criar_deck', 'Criar deck', 'Cria um deck vazio depois do atual e passa para ele.', { nome: { type: 'string' } }),
+  T('trocar_deck', 'Trocar deck', 'Passa para outro deck (nome ou número, 1 é o primeiro). O que está no ar continua tocando.', { deck: { type: 'string' } }, ['deck']),
+  T('duplicar_deck', 'Duplicar deck', 'Duplica um deck (sem deck, o atual) e passa para a cópia.', { deck: { type: 'string' } }),
+  T('renomear_deck', 'Renomear deck', 'Troca o nome de um deck (sem deck, o atual).', { deck: { type: 'string' }, nome: { type: 'string' } }, ['nome']),
+  T('apagar_deck', 'Apagar deck', 'Apaga um deck e os clipes dele.', { deck: { type: 'string' } }, ['deck']),
+  T('criar_grupo', 'Criar grupo', 'Cria um grupo com as camadas indicadas.', { camadas: { type: 'array', items: { type: 'integer', minimum: 1 }, minItems: 1 }, nome: { type: 'string' } }, ['camadas']),
+  T('tirar_do_grupo', 'Tirar do grupo', 'Tira a camada do grupo em que está.', { camada: CAMADA }, ['camada']),
+  T('ajustar_clipe', 'Ajustar clipe', 'Muda só o que vier: velocidade (0,06 a 16), loop (loop, vai_e_volta, ao_acaso, uma_vez, uma_vez_e_some), direcao (frente, tras), parado (true pausa), entrada e saida em segundos, x e y (-200 a 200, 100 = meia tela), escala em % (1 a 1000), giro em graus, opacidade (0 a 1), volume (0 a 1), mudo. Um clipe no ar muda na hora.', {
+    camada: CAMADA, coluna: COLUNA, velocidade: { type: 'number', minimum: 0.0625, maximum: 16 }, loop: { type: 'string', enum: ['loop', 'vai_e_volta', 'ao_acaso', 'uma_vez', 'uma_vez_e_some'] },
+    direcao: { type: 'string', enum: ['frente', 'tras'] }, parado: { type: 'boolean' }, entrada: { type: 'number', minimum: 0 }, saida: { type: 'number', minimum: 0 },
+    x: { type: 'number', minimum: -200, maximum: 200 }, y: { type: 'number', minimum: -200, maximum: 200 }, escala: { type: 'number', minimum: 1, maximum: 1000 }, giro: { type: 'number', minimum: -3600, maximum: 3600 },
+    opacidade: { type: 'number', minimum: 0, maximum: 1 }, volume: { type: 'number', minimum: 0, maximum: 1 }, mudo: { type: 'boolean' } }, ['camada', 'coluna']),
+  T('mover_clipe', 'Mover clipe', 'Move o clipe de uma casa para outra (se a outra tiver clipe, os dois trocam).', { camada: CAMADA, coluna: COLUNA, para_camada: CAMADA, para_coluna: COLUNA }, ['camada', 'coluna', 'para_camada', 'para_coluna']),
+  T('copiar_clipe', 'Copiar clipe', 'Copia o clipe de uma casa para outra, com efeitos e ajustes.', { camada: CAMADA, coluna: COLUNA, para_camada: CAMADA, para_coluna: COLUNA }, ['camada', 'coluna', 'para_camada', 'para_coluna']),
+  T('limpar_casa', 'Limpar casa', 'Tira o clipe da casa (se estiver no ar, sai do ar).', { camada: CAMADA, coluna: COLUNA }, ['camada', 'coluna']),
 ];
 
 const achaPor = (lista, q) => { const s = String(q || '').trim().toLowerCase(); return lista.find(x => x.id.toLowerCase() === s) || lista.find(x => x.name.toLowerCase() === s) || lista.find(x => x.name.toLowerCase().includes(s)); };
@@ -47,6 +70,12 @@ export function ligaConector(P, D) {
   const li = (n) => { const L = S.layers.length; if (!(n >= 1 && n <= L)) throw new Error('não existe a camada ' + n + ' (há ' + L + ')'); return L - n; };
   const col = (n) => { const C = P.cols(); if (!(n >= 1 && n <= C)) throw new Error('não existe a coluna ' + n + ' (há ' + C + ')'); return n - 1; };
   const nomeCam = (i) => S.layers.length - i;
+  const deck = (q) => { const s = String(q ?? '').trim(), n = parseInt(s, 10); if (String(n) === s && n >= 1 && n <= S.decks.length) return n - 1; const k = S.decks.findIndex(d => d.name.toLowerCase() === s.toLowerCase()); const k2 = k >= 0 ? k : S.decks.findIndex(d => d.name.toLowerCase().includes(s.toLowerCase())); if (k2 < 0 || !s) throw new Error('não achei o deck ' + q + '; há: ' + S.decks.map((d, i) => (i + 1) + ' ' + d.name).join(', ')); return k2; };
+  const LOOPS = { loop: 'loop', vai_e_volta: 'bounce', ao_acaso: 'random', uma_vez: 'once', uma_vez_e_some: 'onceclear' }, LOOP_NOME = Object.fromEntries(Object.entries(LOOPS).map(([k, v]) => [v, k]));
+  const clipInfo = (c) => { const t = c.transform || {}, o = { velocidade: c.speed ?? 1, opacidade: c.opacity ?? 1 };
+    if (c.tr && c.dur > 0) Object.assign(o, { loop: LOOP_NOME[c.tr.mode] || c.tr.mode, direcao: c.tr.dir < 0 ? 'tras' : 'frente', parado: !c.tr.playing, entrada: +(+c.tr.in || 0).toFixed(2), saida: +(+c.tr.out || 0).toFixed(2), duracao: +c.dur.toFixed(2) });
+    if (t.x || t.y || (t.scale ?? 1) !== 1 || t.rot) Object.assign(o, { x: Math.round((t.x || 0) * 100), y: Math.round((t.y || 0) * 100), escala: Math.round((t.scale ?? 1) * 100), giro: t.rot || 0 });
+    if (c.audio && (c.audio.vol !== 1 || c.audio.mute)) Object.assign(o, { volume: c.audio.vol, mudo: !!c.audio.mute }); return o; };
   const fxInfo = (f) => { const d = P.EFFECTS.find(e => e.id === f.id); return { efeito: d ? d.name : f.id, desligado: !!f.bypass, parametros: Object.fromEntries((d ? d.params : []).map(p => [p.key, f.params[p.key]])) }; };
   const dono = (a) => { const i = li(a.camada), L = S.layers[i]; if (a.coluna == null) return { holder: L, onde: 'camada ' + a.camada }; const c = L.clips[col(a.coluna)]; if (!c) throw new Error('a casa camada ' + a.camada + ', coluna ' + a.coluna + ' está vazia'); return { holder: c, onde: 'clipe da camada ' + a.camada + ', coluna ' + a.coluna }; };
   const achaFx = (h, q) => { const l = h.fx || []; const n = parseInt(q, 10); if (n >= 1 && n <= l.length && String(n) === String(q).trim()) return l[n - 1]; const d = achaPor(P.EFFECTS, q); return d && l.find(f => f.id === d.id); };
@@ -58,7 +87,9 @@ export function ligaConector(P, D) {
       camadas: S.layers.map((L, i) => { const no = L.on >= 0 && L.clips[L.on];
         return { camada: nomeCam(i), nome: L.name, no_ar: no ? { coluna: L.on + 1, clipe: no.name } : null, opacidade: +(L.opacity ?? 1).toFixed(3), mistura: L.blend || 'alpha',
           transicao: { segundos: L.transition || 0, modo: L.transMode || 'alpha' }, efeitos: (L.fx || []).map(fxInfo),
-          clipes: L.clips.map((c, j) => c && { coluna: j + 1, nome: c.name, tipo: c.kind, efeitos: (c.fx || []).map(fxInfo) }).filter(Boolean) }; }),
+          grupo: L.group != null ? ((S.groups.find(g => g.id === L.group) || {}).name || null) : null,
+          clipes: L.clips.map((c, j) => c && { coluna: j + 1, nome: c.name, tipo: c.kind, efeitos: (c.fx || []).map(fxInfo), ...clipInfo(c) }).filter(Boolean) }; }),
+      decks: S.decks.map((d, i) => ({ deck: i + 1, nome: d.name, atual: i === S.deck })), grupos: S.groups.map(g => g.name),
       telas: S.screens.map(sc => ({ nome: sc.name, largura: sc.w, altura: sc.h, ligada: sc.enabled, saida_aberta: !!(sc.win && !sc.win.closed) })),
     }),
     ver_composicao: (a) => {
@@ -114,6 +145,53 @@ export function ligaConector(P, D) {
     bpm: (a) => { S.bpm.bpm = a.valor; return 'BPM ' + a.valor; },
     salvar_composicao: async (a) => { const ok = await P.comps.save(a.nome); if (ok === false) throw new Error('não salvou'); return 'composição salva como ' + a.nome; },
     abrir_composicao: async (a) => { await P.comps.open(a.nome); return 'composição ' + a.nome + ' aberta'; },
+    // 16-05: grade e clipe
+    criar_camada: (a) => { const at = a.acima_de != null ? li(a.acima_de) : 0; const L = P.insertLayer(at, a.nome); if (!L) throw new Error('não deu para criar (limite de camadas do Algodão-doce)'); return 'camada ' + nomeCam(S.layers.indexOf(L)) + ' criada (' + L.name + ')'; },
+    renomear_camada: (a) => { S.layers[li(a.camada)].name = String(a.nome); return 'camada ' + a.camada + ' agora se chama ' + a.nome; },
+    duplicar_camada: (a) => { const n = S.layers.length; P.duplicateLayer(li(a.camada)); if (S.layers.length === n) throw new Error('não deu para duplicar (limite de camadas do Algodão-doce)'); return 'camada ' + a.camada + ' duplicada; a cópia é a camada ' + (a.camada + 1); },
+    apagar_camada: (a) => { const i = li(a.camada); if (S.layers.length <= 1) throw new Error('é a única camada; não dá para apagar'); P.removeLayer(i); return 'camada ' + a.camada + ' apagada; agora há ' + S.layers.length; },
+    criar_coluna: (a) => { const at = a.depois_de != null ? col(a.depois_de) + 1 : P.cols(); P.insertColumn(at); return 'coluna ' + (at + 1) + ' criada'; },
+    duplicar_coluna: (a) => { P.duplicateColumn(col(a.coluna)); return 'coluna ' + a.coluna + ' duplicada; a cópia é a coluna ' + (a.coluna + 1); },
+    apagar_coluna: (a) => { const j = col(a.coluna); if (P.cols() <= 1) throw new Error('é a única coluna; não dá para apagar'); P.removeColumn(j); return 'coluna ' + a.coluna + ' apagada; agora há ' + P.cols(); },
+    criar_deck: (a) => { const d = P.addDeck(S.deck + 1, a.nome); return 'deck ' + d.name + ' criado e aberto'; },
+    trocar_deck: (a) => { const i = deck(a.deck); P.switchDeck(i); return 'deck ' + S.decks[i].name + ' aberto'; },
+    duplicar_deck: (a) => { P.duplicateDeck(a.deck != null ? deck(a.deck) : S.deck); return 'deck duplicado; aberto ' + S.decks[S.deck].name; },
+    renomear_deck: (a) => { const d = S.decks[a.deck != null ? deck(a.deck) : S.deck]; const velho = d.name; d.name = String(a.nome); return 'deck ' + velho + ' agora se chama ' + d.name; },
+    apagar_deck: (a) => { const i = deck(a.deck); if (S.decks.length <= 1) throw new Error('é o único deck; não dá para apagar'); const nome = S.decks[i].name; P.removeDeck(i); return 'deck ' + nome + ' apagado'; },
+    criar_grupo: (a) => {
+      const Ls = [...new Set(a.camadas)].map(n => S.layers[li(n)]); if (Ls.some(L => L.group != null)) throw new Error('uma das camadas já está num grupo; tire antes com tirar_do_grupo');
+      const g = P.newGroup(S.layers.indexOf(Ls[0]), a.nome); if (!g) throw new Error('não deu para criar o grupo');
+      for (const L of Ls.slice(1)) P.setLayerGroup(S.layers.indexOf(L), g.id);
+      return 'grupo ' + g.name + ' criado com as camadas ' + Ls.map(L => nomeCam(S.layers.indexOf(L))).join(', '); },
+    tirar_do_grupo: (a) => { const i = li(a.camada); if (S.layers[i].group == null) throw new Error('a camada ' + a.camada + ' não está em grupo'); P.setLayerGroup(i, null); return 'camada ' + a.camada + ' tirada do grupo'; },
+    ajustar_clipe: (a) => {
+      const i = li(a.camada), L = S.layers[i], c = L.clips[col(a.coluna)]; if (!c) throw new Error('a casa camada ' + a.camada + ', coluna ' + a.coluna + ' está vazia');
+      const faixa = { velocidade: [0.0625, 16], x: [-200, 200], y: [-200, 200], escala: [1, 1000], giro: [-3600, 3600], opacidade: [0, 1], volume: [0, 1], entrada: [0, 1e9], saida: [0, 1e9] };
+      for (const [k, [mn, mx]] of Object.entries(faixa)) if (a[k] != null && !(typeof a[k] === 'number' && a[k] >= mn && a[k] <= mx)) throw new Error(k + ' tem de ser um número de ' + String(mn).replace('.', ',') + ' a ' + mx + ' (veio ' + a[k] + ')');
+      if (a.loop != null && !LOOPS[a.loop]) throw new Error('loop tem de ser: ' + Object.keys(LOOPS).join(', '));
+      if (a.direcao != null && !['frente', 'tras'].includes(a.direcao)) throw new Error('direcao tem de ser frente ou tras');
+      const feito = [], t = c.transform || (c.transform = { x: 0, y: 0, scale: 1, sx: 1, sy: 1, rot: 0 });
+      if (a.velocidade != null) { c.speed = a.velocidade; feito.push('velocidade ' + a.velocidade + '×'); }
+      if (a.loop != null) { c.tr.mode = LOOPS[a.loop]; feito.push('loop ' + a.loop.replace(/_/g, ' ')); }
+      if (a.direcao != null) { c.tr.dir = a.direcao === 'tras' ? -1 : 1; feito.push('direção ' + (a.direcao === 'tras' ? 'para trás' : 'para frente')); }
+      if (a.parado != null) { c.tr.playing = !a.parado; feito.push(a.parado ? 'pausado' : 'tocando'); }
+      if (a.entrada != null || a.saida != null) {
+        const dur = c.dur || 0, ent = a.entrada ?? c.tr.in, sai = a.saida ?? c.tr.out;
+        if (!(dur > 0)) throw new Error('este clipe não tem duração (só vídeo tem entrada e saída)');
+        if (ent >= sai || sai > dur + 0.001) throw new Error('entrada tem de ser menor que a saída, e a saída até ' + dur.toFixed(2) + ' s');
+        c.tr.in = ent; c.tr.out = sai; feito.push('trecho ' + ent.toFixed(2) + ' a ' + sai.toFixed(2) + ' s'); }
+      if (a.x != null) { t.x = a.x / 100; feito.push('x ' + a.x); }
+      if (a.y != null) { t.y = a.y / 100; feito.push('y ' + a.y); }
+      if (a.escala != null) { t.scale = a.escala / 100; feito.push('escala ' + a.escala + '%'); }
+      if (a.giro != null) { t.rot = a.giro; feito.push('giro ' + a.giro + '°'); }
+      if (a.opacidade != null) { c.opacity = a.opacidade; feito.push('opacidade ' + a.opacidade); }
+      if (a.volume != null || a.mudo != null) { c.audio = c.audio || { vol: 1, pan: 0, mute: false }; if (a.volume != null) { c.audio.vol = a.volume; feito.push('volume ' + a.volume); } if (a.mudo != null) { c.audio.mute = a.mudo; feito.push(a.mudo ? 'mudo' : 'com som'); } }
+      if (c.el || c.player) { const g = S.groups.find(x => x.id === L.group); try { P.C.setRate(c, (S.speed ?? 1) * ((g && g.speed) ?? 1)); P.C.applyAudio(c); } catch { } }
+      if (P.panels && P.panels.render) P.panels.render();
+      return 'clipe ' + c.name + ': ' + (feito.join(', ') || 'nada mudou'); },
+    mover_clipe: (a) => { const fl = li(a.camada), fc = col(a.coluna), tl = li(a.para_camada), tc = col(a.para_coluna); if (!S.layers[fl].clips[fc]) throw new Error('a casa de origem está vazia'); P.moveClip(fl, fc, tl, tc, false); return 'clipe movido para camada ' + a.para_camada + ', coluna ' + a.para_coluna; },
+    copiar_clipe: (a) => { const fl = li(a.camada), fc = col(a.coluna), tl = li(a.para_camada), tc = col(a.para_coluna); if (!S.layers[fl].clips[fc]) throw new Error('a casa de origem está vazia'); P.moveClip(fl, fc, tl, tc, true); return 'clipe copiado para camada ' + a.para_camada + ', coluna ' + a.para_coluna; },
+    limpar_casa: (a) => { const i = li(a.camada), j = col(a.coluna); const c = S.layers[i].clips[j]; if (!c) throw new Error('a casa já está vazia'); P.clearCell(i, j); if (S.layers[i].clips[j]) throw new Error('não limpou (grupo travado?)'); return 'casa camada ' + a.camada + ', coluna ' + a.coluna + ' limpa (' + c.name + ')'; },
   };
 
   D.mcp.onChamada(async ({ id, nome, args, nivel }) => {
