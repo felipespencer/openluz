@@ -2433,7 +2433,7 @@ window.projecionista = { renderProjView, putCamera, putTextoRiso, putTextoEstilo
   probeScreen: (sc, pts) => engine.probeScreen(sc, state.layers, state.screens, pts),
   serialize: () => serializeComposition(state, laser, COLS), load: loadComposition, reset: resetComposition,
   askClose, clipMenuItems,
-  screens: () => state.screens, setScreens, openOutputs, displays: () => displays, setDisplaysTeste: (d) => { displays = d; renderProjView(); }, /* 12-22: a bateria monta arranjos de monitores */ outWins: () => state.screens.map(sc => sc.win).filter(w => w && !w.closed) };
+  screens: () => state.screens, setScreens, openOutputs, closeOutputs, displays: () => displays, setDisplaysTeste: (d) => { displays = d; renderProjView(); }, /* 12-22: a bateria monta arranjos de monitores */ outWins: () => state.screens.map(sc => sc.win).filter(w => w && !w.closed) };
 projPronto = true; renderProjView();
 if (!ALGODAO) ligaConector(window.projecionista, D);   // conector para IAs (Fase 16): as ferramentas ficam prontas; o servidor só liga se a pessoa ligar   // vista Projetores: agora ao, recorder e o laço já existem
 // depois de "Reabrir no modo …": abre a composição que estava aberta

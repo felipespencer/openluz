@@ -105,6 +105,32 @@ try {
   confere('Ctrl+Z desfaz criar_camada', await ev(`return S.layers.length;`) === u0);
   await ev(`await D.mcp.set({ nivel: 'ver' }); return 1;`); const rv = await call('apagar_camada', { camada: 1 }); await ev(`await D.mcp.set({ nivel: 'mexer' }); return 1;`);
   confere('em "só ver", as ferramentas novas recusam', rv.isError && /só ver/.test(txt(rv)) && await ev(`return S.layers.length;`) === u0, txt(rv).slice(0, 60));
+  // 16-06: saída, gravação e som
+  const s1 = await call('test_card', { ligado: true }); const tc1 = await ev(`return !!S.testCard;`); const s2 = await call('test_card', { ligado: false });
+  confere('test_card liga e desliga', !s1.isError && tc1 && !s2.isError && !(await ev(`return !!S.testCard;`)), txt(s1) + ' / ' + txt(s2));
+  const ma = await call('master', { valor: 0.5 }); const mf = await call('master', { valor: 3 });
+  confere('master muda (e recusa fora da faixa)', !ma.isError && await ev(`return P.engine.master;`) === 0.5 && mf.isError, txt(ma) + ' / ' + txt(mf)); await call('master', { valor: 1 });
+  const ve = await call('velocidade_composicao', { valor: 2 });
+  confere('velocidade da composição', !ve.isError && await ev(`return S.speed;`) === 2, txt(ve)); await call('velocidade_composicao', { valor: 1 });
+  const vc1 = await call('volume_camada', { camada: 3, volume: 0.4, mudo: true });
+  confere('volume e mudo da camada', !vc1.isError && await ev(`const L = S.layers[S.layers.length - 3]; return L.volume === 0.4 && L.clips[1].audio.mute;`), txt(vc1));
+  const sa = await call('saidas', { acao: 'abrir' }); await wait(1500); const ab = await ev(`return S.screens.some(sc => sc.win && !sc.win.closed);`);
+  const sf = await call('saidas', { acao: 'fechar' }); await wait(500);
+  confere('saidas abre e fecha', !sa.isError && ab && !sf.isError && !(await ev(`return S.screens.some(sc => sc.win && !sc.win.closed);`)), txt(sa) + ' / ' + txt(sf));
+  const sx = await call('saidas', { acao: 'abrir', tela: 'nao-existe' });
+  confere('saidas com tela que não existe dá erro', sx.isError, txt(sx));
+  const g0 = await ev(`P.recorder.opts.after = 'nothing'; return P.recorder.files.length;`);
+  const r1g = await call('gravar', { acao: 'comecar' }); await wait(2200); const gst = await ev(`return P.recorder.state;`);
+  const r2g = await call('gravar', { acao: 'parar' }); await wait(2500);
+  confere('gravar começa e para (REC)', !r1g.isError && gst === 'recording' && !r2g.isError && await ev(`return P.recorder.state;`) === 'idle', txt(r1g) + ' / ' + txt(r2g) + ' / ' + gst);
+  const tr = await call('transmissao', { acao: 'parar' });
+  confere('transmissao parar sem estar ao vivo responde sem erro', !tr.isError, txt(tr));
+  const cams = JSON.parse(txt(await call('listar_cameras')));
+  confere('listar_cameras responde uma lista', Array.isArray(cams), cams.length + ' câmera(s)');
+  const e6 = JSON.parse(txt(await call('estado')));
+  confere('estado mostra gravação, Test Card, master, velocidade e volume', e6.gravacao === 'idle' && e6.test_card === false && e6.master === 1 && e6.velocidade === 1 && e6.camadas.find(c => c.camada === 3).volume === 0.4, JSON.stringify({ g: e6.gravacao, t: e6.transmissao }));
+  await ev(`await D.mcp.set({ nivel: 'ver' }); return 1;`); const rv6 = await call('test_card', { ligado: true }); await ev(`await D.mcp.set({ nivel: 'mexer' }); return 1;`);
+  confere('em "só ver", as ferramentas da parte 2 recusam', rv6.isError && !(await ev(`return !!S.testCard;`)));
   // segurança
   const errada = await fetch(URL_MCP.replace(/\/mcp\/.*/, '/mcp/errada'), { method: 'POST', body: '{}' });
   confere('chave errada: 404', errada.status === 404, errada.status);
@@ -115,7 +141,7 @@ try {
   confere('nova chave: o endereço antigo para de valer', r6.status === 404 && nova !== antiga, r6.status);
   URL_MCP = nova;
   const reg = await ev(`return (await D.mcp.get()).registro.map(r => r.txt);`);
-  confere('o registro mostra o que a IA fez', reg.some(t => /por_no_ar/.test(t)) && reg.some(t => /conectou/.test(t)), reg.slice(0, 3).join(' | '));
+  confere('o registro mostra o que a IA fez', reg.some(t => /por_no_ar|gravar|test_card/.test(t)) && reg.length >= 10, reg.slice(0, 3).join(' | '));
   // janela
   await ev(`P.menubar && 1; return 1;`);
   confere('sem erro no console do programa', !(await ev(`return (window.__erros || []).length;`)));

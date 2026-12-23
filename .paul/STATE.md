@@ -16,7 +16,7 @@ mapeamento de nível profissional.
 
 ## Current Position
 
-16-05 (MCP com controle total, parte 1: grade e clipe) FECHADO em 2026-12-22 ("aprovado"; 16-05-SUMMARY.md; commit local). Próximo: 16-06 (REC, saídas, projetores, câmera, transmissão, áudio), depois 16-07 (endereço fixo).
+16-05 (MCP com controle total, parte 1: grade e clipe) FECHADO em 2026-12-22 ("aprovado"; 16-05-SUMMARY.md; commit local). 16-06 (parte 2: REC, saídas, Test Card, webcam, transmissão, câmera, master, velocidade, volume) FECHADO em 2026-12-22 (escolha "Beta.24" no pedido de publicar; 16-06-SUMMARY.md); 0.3.0-beta.24 publicada com as partes 1 e 2. Próximo: 16-07 (endereço fixo).
 22-01 (visual próprio: tema preto/amarelo bandeira/magenta/ciano, cantos e gel Aqua) FECHADO em 2026-12-22: Felipe "gostei"; 22-01-SUMMARY.md; commit local na efeitos-resolume, sem push nem beta. Pendente: atualizar o design system no Claude Design.
 Milestone: v0.3 Igual ao Resolume e redondo (v0.3.0) — aberto em 2026-11-20; v0.2 fechado (MILESTONES.md)
 Phase: 2 (Efeitos do Resolume) — Planning; fases 1, 2, 9, 10, 13 e 14 com checkpoints abertos (ver Loop Position)

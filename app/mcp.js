@@ -57,6 +57,17 @@ export const FERRAMENTAS = [
   T('mover_clipe', 'Mover clipe', 'Move o clipe de uma casa para outra (se a outra tiver clipe, os dois trocam).', { camada: CAMADA, coluna: COLUNA, para_camada: CAMADA, para_coluna: COLUNA }, ['camada', 'coluna', 'para_camada', 'para_coluna']),
   T('copiar_clipe', 'Copiar clipe', 'Copia o clipe de uma casa para outra, com efeitos e ajustes.', { camada: CAMADA, coluna: COLUNA, para_camada: CAMADA, para_coluna: COLUNA }, ['camada', 'coluna', 'para_camada', 'para_coluna']),
   T('limpar_casa', 'Limpar casa', 'Tira o clipe da casa (se estiver no ar, sai do ar).', { camada: CAMADA, coluna: COLUNA }, ['camada', 'coluna']),
+  // 16-06: saída, gravação e som (controle total, parte 2)
+  T('gravar', 'Gravar (REC)', 'Começa ou para a gravação, como o botão REC (o que acontece depois segue o ajuste do REC: vira clipe, abre a pasta...).', { acao: { type: 'string', enum: ['comecar', 'parar'] } }, ['acao']),
+  T('saidas', 'Saídas dos projetores', 'Abre ou fecha as janelas de saída (todas, ou uma tela pelo nome; veja estado.telas).', { acao: { type: 'string', enum: ['abrir', 'fechar'] }, tela: { type: 'string' } }, ['acao']),
+  T('test_card', 'Test Card', 'Liga ou desliga o Test Card (grade de alinhamento) na saída.', { ligado: { type: 'boolean' } }, ['ligado']),
+  T('webcam_virtual', 'Webcam virtual', 'Liga ou desliga a webcam virtual (a composição como câmera no Meet, pela câmera do OBS).', { ligada: { type: 'boolean' } }, ['ligada']),
+  T('transmissao', 'Transmissão ao vivo', 'Começa ou para a live no serviço já configurado em OUTPUT › Transmitir (endereço e chave ficam com a pessoa; o conector não mexe neles).', { acao: { type: 'string', enum: ['comecar', 'parar'] } }, ['acao']),
+  T('listar_cameras', 'Listar câmeras', 'Câmeras ligadas no computador.', {}, [], false),
+  T('colocar_camera', 'Colocar câmera', 'Põe uma câmera (nome ou número de listar_cameras) numa casa.', { camada: CAMADA, coluna: COLUNA, camera: { type: 'string' }, no_ar: { type: 'boolean' } }, ['camada', 'coluna', 'camera']),
+  T('master', 'Master', 'Brilho geral de tudo que sai (0 a 1).', { valor: { type: 'number', minimum: 0, maximum: 1 } }, ['valor']),
+  T('velocidade_composicao', 'Velocidade da composição', 'Multiplica a velocidade de todos os vídeos (0,1 a 4).', { valor: { type: 'number', minimum: 0.1, maximum: 4 } }, ['valor']),
+  T('volume_camada', 'Volume da camada', 'Volume (0 a 1) e mudo da camada.', { camada: CAMADA, volume: { type: 'number', minimum: 0, maximum: 1 }, mudo: { type: 'boolean' } }, ['camada']),
 ];
 
 const achaPor = (lista, q) => { const s = String(q || '').trim().toLowerCase(); return lista.find(x => x.id.toLowerCase() === s) || lista.find(x => x.name.toLowerCase() === s) || lista.find(x => x.name.toLowerCase().includes(s)); };
@@ -70,6 +81,9 @@ export function ligaConector(P, D) {
   const li = (n) => { const L = S.layers.length; if (!(n >= 1 && n <= L)) throw new Error('não existe a camada ' + n + ' (há ' + L + ')'); return L - n; };
   const col = (n) => { const C = P.cols(); if (!(n >= 1 && n <= C)) throw new Error('não existe a coluna ' + n + ' (há ' + C + ')'); return n - 1; };
   const nomeCam = (i) => S.layers.length - i;
+  const faixa = (nome, v, mn, mx) => { if (!(typeof v === 'number' && isFinite(v) && v >= mn && v <= mx)) throw new Error(nome + ' tem de ser um número de ' + String(mn).replace('.', ',') + ' a ' + mx + ' (veio ' + v + ')'); return v; };
+  const cameras = async () => { try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput').map((d, i) => ({ numero: i + 1, id: d.deviceId, nome: d.label || ('Câmera ' + (i + 1)) })); } catch { return []; } };
+  const espera = (ms) => new Promise(r => setTimeout(r, ms));
   const deck = (q) => { const s = String(q ?? '').trim(), n = parseInt(s, 10); if (String(n) === s && n >= 1 && n <= S.decks.length) return n - 1; const k = S.decks.findIndex(d => d.name.toLowerCase() === s.toLowerCase()); const k2 = k >= 0 ? k : S.decks.findIndex(d => d.name.toLowerCase().includes(s.toLowerCase())); if (k2 < 0 || !s) throw new Error('não achei o deck ' + q + '; há: ' + S.decks.map((d, i) => (i + 1) + ' ' + d.name).join(', ')); return k2; };
   const LOOPS = { loop: 'loop', vai_e_volta: 'bounce', ao_acaso: 'random', uma_vez: 'once', uma_vez_e_some: 'onceclear' }, LOOP_NOME = Object.fromEntries(Object.entries(LOOPS).map(([k, v]) => [v, k]));
   const clipInfo = (c) => { const t = c.transform || {}, o = { velocidade: c.speed ?? 1, opacidade: c.opacity ?? 1 };
@@ -87,8 +101,10 @@ export function ligaConector(P, D) {
       camadas: S.layers.map((L, i) => { const no = L.on >= 0 && L.clips[L.on];
         return { camada: nomeCam(i), nome: L.name, no_ar: no ? { coluna: L.on + 1, clipe: no.name } : null, opacidade: +(L.opacity ?? 1).toFixed(3), mistura: L.blend || 'alpha',
           transicao: { segundos: L.transition || 0, modo: L.transMode || 'alpha' }, efeitos: (L.fx || []).map(fxInfo),
-          grupo: L.group != null ? ((S.groups.find(g => g.id === L.group) || {}).name || null) : null,
+          volume: L.volume ?? 1, grupo: L.group != null ? ((S.groups.find(g => g.id === L.group) || {}).name || null) : null,
           clipes: L.clips.map((c, j) => c && { coluna: j + 1, nome: c.name, tipo: c.kind, efeitos: (c.fx || []).map(fxInfo), ...clipInfo(c) }).filter(Boolean) }; }),
+      gravacao: P.recorder ? P.recorder.state : null, test_card: !!S.testCard, webcam_virtual: !!(P.webcam && P.webcam.on), master: +(S.master ?? 1).toFixed(3), velocidade: S.speed ?? 1,
+      transmissao: window.__live ? { fase: window.__live.fase || 'parado', servico: window.__live.o && window.__live.o.servico, destino: window.__live.o && window.__live.o.destino } : null,
       decks: S.decks.map((d, i) => ({ deck: i + 1, nome: d.name, atual: i === S.deck })), grupos: S.groups.map(g => g.name),
       telas: S.screens.map(sc => ({ nome: sc.name, largura: sc.w, altura: sc.h, ligada: sc.enabled, saida_aberta: !!(sc.win && !sc.win.closed) })),
     }),
@@ -145,6 +161,40 @@ export function ligaConector(P, D) {
     bpm: (a) => { S.bpm.bpm = a.valor; return 'BPM ' + a.valor; },
     salvar_composicao: async (a) => { const ok = await P.comps.save(a.nome); if (ok === false) throw new Error('não salvou'); return 'composição salva como ' + a.nome; },
     abrir_composicao: async (a) => { await P.comps.open(a.nome); return 'composição ' + a.nome + ' aberta'; },
+    // 16-06: saída, gravação e som
+    gravar: async (a) => { const R = P.recorder;
+      if (a.acao === 'comecar') { if (R.state !== 'idle') return 'já está ' + (R.state === 'armed' ? 'armado, esperando para gravar' : 'gravando'); R.start(); await espera(300); return R.state === 'recording' || R.state === 'starting' ? 'gravando (' + (R.opts.source === 'comp' ? 'Composição' : R.opts.source) + ')' : R.state === 'armed' ? 'REC armado: começa ' + (R.opts.start === 'after' ? 'em ' + R.opts.startSecs + ' s' : 'no próximo disparo') : 'não começou (' + R.state + ')'; }
+      if (R.state === 'idle') return 'não estava gravando'; R.stop(); await espera(600); return 'gravação parada' + (R.opts.after === 'clip' ? '; vira clipe na grade' : ''); },
+    saidas: (a) => { const telas = S.screens.filter(sc => !a.tela || sc.name.toLowerCase() === String(a.tela).toLowerCase() || sc.name.toLowerCase().includes(String(a.tela).toLowerCase()));
+      if (!telas.length) throw new Error('não achei a tela ' + a.tela + '; há: ' + S.screens.map(sc => sc.name).join(', '));
+      if (a.acao === 'abrir') { if (!telas.some(sc => sc.enabled)) throw new Error('a tela está desligada na Saída avançada'); P.openOutputs(a.tela ? telas : undefined); return 'saída aberta: ' + telas.filter(sc => sc.enabled).map(sc => sc.name).join(', '); }
+      if (!a.tela) { P.closeOutputs(); return 'saídas fechadas'; }
+      for (const sc of telas) if (sc.win && !sc.win.closed) { sc.win.close(); sc.win = null; } P.renderProjView && P.renderProjView(); return 'saída fechada: ' + telas.map(sc => sc.name).join(', '); },
+    test_card: (a) => { if (!!S.testCard !== !!a.ligado) P.toggleTestCard(); return 'Test Card ' + (S.testCard ? 'ligado' : 'desligado'); },
+    webcam_virtual: async (a) => { const W = P.webcam; if (!W) throw new Error('webcam virtual não existe neste modo');
+      if (!a.ligada) { if (W.on) await W.desligar(); return 'webcam virtual desligada'; }
+      if (W.on) return 'webcam virtual já está ligada'; const r = await W.ligar();
+      if (r && r.ok) return 'webcam virtual ligada: no Meet, escolha "OBS Virtual Camera"';
+      throw new Error({ 'sem-obs': 'falta o OBS Studio instalado neste computador (é de graça; não precisa ficar aberto)', ocupada: 'a câmera virtual já está em uso (OBS aberto com a câmera virtual ligada?)' }[r && r.motivo] || ('não deu para ligar: ' + ((r && r.erro) || 'motivo desconhecido'))); },
+    transmissao: async (a) => { const L = window.__live; if (!L || !L.disponivel) throw new Error('a transmissão não está disponível neste computador');
+      if (a.acao === 'parar') { if (!L.noAr) return 'não estava ao vivo'; L.stop(); return 'transmissão parada'; }
+      if (L.noAr) return 'já está ao vivo (' + L.fase + ')'; await L.start(); await espera(500);
+      if (!L.noAr) throw new Error('não entrou ao vivo: ' + ((L.info && L.info.msg) || 'confira o destino, o endereço e a chave em OUTPUT › Transmitir (o conector não mexe neles)'));
+      return 'entrando ao vivo no ' + (L.o.servico) + ' (' + L.fase + ')'; },
+    listar_cameras: async () => texto((await cameras()).map(({ numero, nome }) => ({ numero, nome }))),
+    colocar_camera: async (a) => { const i = li(a.camada), j = col(a.coluna), l = await cameras(); if (!l.length) throw new Error('nenhuma câmera ligada no computador');
+      const q = String(a.camera).trim(), n = parseInt(q, 10), cam = (String(n) === q && l[n - 1]) || l.find(c => c.nome.toLowerCase() === q.toLowerCase()) || l.find(c => c.nome.toLowerCase().includes(q.toLowerCase()));
+      if (!cam) throw new Error('não achei a câmera ' + a.camera + '; há: ' + l.map(c => c.numero + ' ' + c.nome).join(', '));
+      await P.putCamera(i, j, { id: cam.id, label: cam.nome }); if (!S.layers[i].clips[j]) throw new Error('não consegui abrir a câmera ' + cam.nome);
+      if (a.no_ar) P.trigger(i, j); return cam.nome + ' na camada ' + a.camada + ', coluna ' + a.coluna + (a.no_ar ? ', no ar' : ''); },
+    master: (a) => { S.master = faixa('valor', a.valor, 0, 1); P.engine.master = S.master * (S.opacity ?? 1); return 'master ' + Math.round(S.master * 100) + '%'; },
+    velocidade_composicao: (a) => { S.speed = faixa('valor', a.valor, 0.1, 4);
+      for (const L of S.layers) { const g = S.groups.find(x => x.id === L.group); for (const c of [...L.clips, L.ghost]) if (c && c.kind === 'video' && (c.el || c.player)) { try { P.C.setRate(c, S.speed * ((g && g.speed) ?? 1)); } catch { } } }
+      return 'velocidade da composição ' + S.speed + '×'; },
+    volume_camada: (a) => { const L = S.layers[li(a.camada)], feito = [];
+      if (a.volume != null) { L.volume = faixa('volume', a.volume, 0, 1); feito.push('volume ' + Math.round(L.volume * 100) + '%'); }
+      if (a.mudo != null) { for (const c of L.clips) if (c && c.audio) c.audio.mute = !!a.mudo; feito.push(a.mudo ? 'mudo' : 'com som'); }
+      return 'camada ' + a.camada + ': ' + (feito.join(', ') || 'nada mudou'); },
     // 16-05: grade e clipe
     criar_camada: (a) => { const at = a.acima_de != null ? li(a.acima_de) : 0; const L = P.insertLayer(at, a.nome); if (!L) throw new Error('não deu para criar (limite de camadas do Algodão-doce)'); return 'camada ' + nomeCam(S.layers.indexOf(L)) + ' criada (' + L.name + ')'; },
     renomear_camada: (a) => { S.layers[li(a.camada)].name = String(a.nome); return 'camada ' + a.camada + ' agora se chama ' + a.nome; },

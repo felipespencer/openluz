@@ -381,7 +381,7 @@ criar um conector no openluz pra claude e pras outras ias". Absorve a parte de M
 - [ ] 16-04: Claude dentro do OpenLuz (aba ✦ Claude, chave da API) — feito em 2026-12-01, falta o olhar do Felipe
 - [ ] 16-03: ferramentas gratuitas que leem MCP (LM Studio, Open WebUI, modelos locais pelo Ollama)
 - [x] 16-05: controle total, parte 1: grade e clipe (camadas, colunas, decks, grupos, propriedades do clipe) — fechado em 2026-12-22 ("aprovado")
-- [ ] 16-06: controle total, parte 2: REC, saídas e projetores, Test Card, webcam virtual, transmissão, câmera, master e áudio
+- [x] 16-06: controle total, parte 2: REC, saídas, Test Card, webcam virtual, transmissão, câmera, master e áudio — fechado em 2026-12-22, sai na 0.3.0-beta.24
 - [ ] 16-07: controle de qualquer lugar: endereço fixo pela internet e ligar sozinho ao abrir (escolha: ngrok ou Cloudflare)
 
 ### Phase 17: OpenLuz Lízu
